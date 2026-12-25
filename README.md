@@ -37,18 +37,18 @@ The first `create` takes a few minutes, later ones seconds.
 
 ## Commands
 
-| | |
+| Command | What it does |
 | --- | --- |
-| `orbs` | all of it on one screen |
-| `orbs create [NAME]` | make an orb; without a name it gets one, like `orb-velvet-comet` |
-| `orbs shell NAME` | open its shell |
-| `orbs run NAME CMD...` | run a command in it |
-| `orbs list` | the orbs |
-| `orbs top` | what each one uses, live |
-| `orbs priority NAME high --for 30m` | a bigger part of the pool, for a time |
-| `orbs logs NAME` | how it was made, also when it is gone |
-| `orbs gc NAME --in 2h` | destroy it later |
-| `orbs destroy NAME` | delete it and everything in it, now |
+| `orbs` | All of it on one screen |
+| `orbs create [NAME]` | Make an orb; without a name it gets one, like `orb-velvet-comet` |
+| `orbs shell NAME` | Open its shell |
+| `orbs run NAME CMD...` | Run a command in it |
+| `orbs list` | The orbs |
+| `orbs top` | What each one uses, live |
+| `orbs priority NAME high --for 30m` | A bigger part of the pool, for a time |
+| `orbs logs NAME` | How it was made, also when it is gone |
+| `orbs gc NAME --in 2h` | Destroy it later |
+| `orbs destroy NAME` | Delete it and everything in it, now |
 
 [All commands](https://alexeightsix.github.io/orbchestra/#commands)
 

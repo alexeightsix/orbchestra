@@ -18,7 +18,7 @@
   color-scheme: light dark;
   --deck: #fbfdfd; --ink: #10282e; --quiet: #48626a; --line: #cadde1; --well: #e8f3f5;
   --link: #075e6e; --water: #0b6b7c; --deep: #085766; --foam: #fff; --rope: #cf3a24; --warn: #a92a17;
-  --ropes: color-mix(in srgb, var(--foam) 62%, var(--water)) 0 14px, var(--water) 14px 18px;
+  --ropes: color-mix(in srgb, var(--foam) 45%, var(--water)) 0 10px, transparent 10px 16px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -146,7 +146,7 @@ main { position: relative; }
   body { display: grid; grid-template-columns: 236px minmax(0, 1fr); }
   .pool { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
   .pool::after { /* a lane rope, open where the text belongs to the row */
-    content: ""; position: absolute; inset: 0 0 0 auto; width: 6px;
+    content: ""; position: absolute; inset: 0 0 0 auto; width: 3px;
     background: repeating-linear-gradient(var(--ropes));
   }
   .pool a { flex: 1 1 0; min-height: 0; padding: 0 24px; transition: flex-grow .2s linear, background-color .2s, color .2s; }
@@ -297,7 +297,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <section class="chapter" id="start"><h2><a href="#start">Orbchestra</a></h2><div class="body">
 <section class="part"><h3 id="what"><a href="#what">What it is</a></h3><div>
 <h1 class="lead">Orbchestra runs coding agents in orbs: NixOS machines that you make for a task and destroy after it.</h1>
-<p>All orbs are copies of one machine that you describe in Nix. They share one pool of CPU and memory.</p>
+<p>An agent can install and break anything in an orb, and your own computer stays as it was. NixOS is a Linux that is set up from a file, so all orbs are copies of one machine that you describe in Nix. They share one pool of CPU and memory.</p>
 <p>The command is <code class="whole">orbs</code>. If you are a coding agent, or want yours to make orbs, start with <a href="#agents">For agents</a>. The code is on <a href="https://github.com/alexeightsix/orbchestra">GitHub</a>.</p>
 </div></section>
 <section class="part"><h3 id="first"><a href="#first">First orb</a></h3><div>

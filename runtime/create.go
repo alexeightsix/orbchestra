@@ -190,17 +190,18 @@ func (r *Runtime) sayBase(orb string, j *job, line string) {
 }
 
 // flakeSource is the flake's source on this machine, so private and local ones work too.
+// Not from "flake metadata": the path that it names may not be in the store yet.
 func flakeSource(flake string) (string, error) {
 	out, err := driver.Run("nix", "--extra-experimental-features", "nix-command flakes",
-		"flake", "metadata", "--json", "--refresh", flake)
+		"flake", "prefetch", "--json", "--refresh", flake)
 	if err != nil {
 		return "", err
 	}
-	var found struct{ Path string }
+	var found struct{ StorePath string }
 	if err := json.Unmarshal([]byte(out), &found); err != nil {
 		return "", err
 	}
-	return found.Path, nil
+	return found.StorePath, nil
 }
 
 // rebuild applies a build to a machine, and tells it to the orb that it is for.

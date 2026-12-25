@@ -41,10 +41,24 @@ BODIES = {
     "setPriority": {"priority": "high", "for": "30m"},
     "deleteOrbLater": {"in": "2h"},
     "changeSetting": {"key": "orbstack.cpu", "value": 8},
-    "saveTailscaleKey": {"tailscale_key": "tskey-auth-..."},
+    "saveTailscaleKey": {"tailscale_key": "tskey-auth-k1a2b3c4d5CNTRL-x9y8z7w6"},
     "endRun": {"code": 0},
     "setPrompt": {"text": "Be brief."},
     "setAgentPrompt": {"text": "Be brief."},
+}
+
+# Values that look real, by the name of the field. A field without one gets a value of its type.
+SAMPLES = {
+    "address": "100.101.102.103", "argv": ["ssh", "-t", "orb-fix-login"], "busy": "Xcode", "busy_app": "Xcode", "busy_cpu": 2, "block": "orb-fix-login", "choices": ["low", "normal", "high"],
+    "client": "orbs", "code": 0, "command": ["uname", "-a"], "cores": 4, "default": 0, "description": "Cores for all orbs.",
+    "error": "the build failed", "from": "macbook", "gc_at": "2026-05-04T17:30:00Z", "gc_left": 7200,
+    "id": "3f9c1e5a-7c1d-4b0e-9a61-0c2d5e8b7a42", "job": "7f3a9c2e", "key": "orbstack.cpu", "log": (["building the machine"], "building the machine\nready"),
+    "max": 64, "max_cores": 4, "max_memory": 8192, "memory": 8192, "method": "POST", "min": 1, "ms": 412,
+    "name": "orb-fix-login", "operation": "runInOrb", "orb": "orb-fix-login", "parents": ["zsh", "tmux"], "params": {"priority": "high", "for": "30m"},
+    "path": "/v1/orbs/orb-fix-login/run", "pid": 4242, "priority": "normal", "priority_until": "2026-05-04T16:00:00Z",
+    "program": "/usr/bin/orbs", "providers": [{"name": "claude", "set": False}], "set": True, "setting": "orbstack.cpu",
+    "state": "running", "status": 200, "text": "Be brief.", "time": "2026-05-04T15:30:00Z", "type": "int",
+    "url": "https://login.tailscale.com/a/abc123", "user": "alex", "value": 8, "waiting": "OrbStack has 8 cores and 16384 MiB. It gets 10 and 20480 when it restarts: orbctl stop.", "zero": "all",
 }
 
 METHODS = "get post put patch delete".split()
@@ -82,6 +96,11 @@ class Docs:
         return " or ".join(kind) if isinstance(kind, list) else kind
 
     def sample(self, schema, name=""):
+        if "$ref" not in schema:
+            options = SAMPLES.get(name, ())
+            for option in options if isinstance(options, tuple) else (options,):
+                if self.fits(option, schema):
+                    return option
         for key in ("example", "const", "default"):
             if key in schema:
                 return schema[key]
@@ -100,6 +119,13 @@ class Docs:
         if kind == "array":
             return [self.sample(schema["items"])]
         return {"string": "...", "integer": 0, "number": 0.5, "boolean": False}.get(kind)
+
+    def fits(self, value, schema):
+        """A list for an array, a dict for an object, a string for a string; any value for no type."""
+        kind = schema.get("type")
+        kind = kind[0] if isinstance(kind, list) else kind
+        shapes = {"array": list, "object": dict, "string": str, "integer": int, "number": (int, float), "boolean": bool}
+        return kind is None or isinstance(value, shapes[kind])
 
     def fields(self, schema):
         """Those that must be there first."""

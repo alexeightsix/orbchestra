@@ -104,6 +104,9 @@ func (r *Runtime) prepareBase(orb string, config Config, j *job, force bool) err
 	if err != nil {
 		return err
 	}
+	if exists && machine.ID != baseID() {
+		return errForeignBase
+	}
 	stamp, _ := os.ReadFile(statePath("base")) // what it was made from, if that was finished
 	if !exists || string(stamp) != b.id || force {
 		begun := time.Now()
@@ -157,7 +160,7 @@ func (r *Runtime) buildBase(orb string, b build, exists, running bool, j *job) e
 		if err := writeState("base", nil); err != nil {
 			return err
 		}
-		if err := r.driver.CreateBase(base); err != nil {
+		if err := errors.Join(r.driver.CreateBase(base), r.keepBaseID()); err != nil {
 			return err
 		}
 		running = true

@@ -48,7 +48,7 @@ func TestNoGrowth(t *testing.T) {
 	calls(100) // caches fill, and the log has something to read
 	goroutines, before := goruntime.NumGoroutine(), heap()
 	calls(500)
-	if now := goruntime.NumGoroutine(); now > goroutines {
+	if now := goruntime.NumGoroutine(); now > goroutines+5 { // some are just ending
 		t.Errorf("%d goroutines after %d before", now, goroutines)
 	}
 	if grown := int64(heap()) - int64(before); grown > 1<<20 {

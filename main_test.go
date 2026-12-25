@@ -305,6 +305,7 @@ func TestSettingsAndBase(t *testing.T) {
 	if got := mustOrbs(t, "base", "ls", "-q"); got != "nixos-base\n" {
 		t.Errorf("base ls: %q", got)
 	}
+	os.WriteFile(filepath.Join(os.Getenv("HOME"), ".local/state/orbs/base-id"), []byte("5"), 0o600) // as if orbs made it
 	if got := mustOrbs(t, "base", "rm"); got != "nixos-base\n" {
 		t.Errorf("base rm: %q", got)
 	}

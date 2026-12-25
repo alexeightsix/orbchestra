@@ -3,6 +3,8 @@ package runtime
 import (
 	"os"
 	"time"
+
+	"github.com/alexeightsix/orbchestra/driver"
 )
 
 // Base is the machine that all orbs are copied from.
@@ -74,12 +76,14 @@ func (r *Runtime) DeleteBase() error {
 	}
 	r.base.Lock() // not while an orb is copied from it
 	defer r.base.Unlock()
-	if _, exists, err := r.find(base); err != nil {
+	if m, exists, err := r.find(base); err != nil {
 		return err
 	} else if !exists {
 		return fail(404, "There is no base: the next orb makes it.")
+	} else if m.ID == "" || m.ID != baseID() {
+		return errForeignBase
 	}
-	if err := r.driver.Delete(base); err != nil {
+	if err := r.deleteMachine(base, baseID()); err != nil {
 		return err
 	}
 	if err := os.Remove(statePath("base")); err != nil && !os.IsNotExist(err) {
@@ -87,4 +91,24 @@ func (r *Runtime) DeleteBase() error {
 	}
 	record(base, time.Now().Format(time.DateTime)+" deleted")
 	return nil
+}
+
+// errForeignBase is for a machine with the name of the base that orbs has no record of making.
+var errForeignBase = fail(409, "There is a machine %s that orbs didn't make, so it is neither used nor deleted. Rename or delete it yourself.", base)
+
+// baseID is the ID of the machine that was made as the base, or "".
+func baseID() string {
+	id, _ := os.ReadFile(statePath("base-id"))
+	return string(id)
+}
+
+// keepBaseID records the base that was just made, also when that failed halfway: there was
+// none before, so what is there now is ours.
+func (r *Runtime) keepBaseID() error {
+	driver.Forget(r.driver)
+	m, exists, err := r.find(base)
+	if err != nil || !exists {
+		return err
+	}
+	return writeState("base-id", []byte(m.ID))
 }

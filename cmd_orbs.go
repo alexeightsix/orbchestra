@@ -341,12 +341,10 @@ func pruneCommand() *cobra.Command {
 			if !force && !agreed(fmt.Sprintf("These orbs are stopped. Deleting them deletes all that is in them:\n  %s\nAre you sure?", strings.Join(found.Orbs, "\n  "))) {
 				return exitCode(1)
 			}
-			var pruned runtime.Pruned
-			err := call("POST", "/v1/orbs/prune", map[string]any{"filter": filters}, &pruned)
-			for _, name := range pruned.Orbs {
-				fmt.Println(name)
-			}
-			return err
+			// Those that were shown, and not one that stopped meanwhile. One that runs again is refused.
+			return eachOrb(found.Orbs, func(name string) (string, error) {
+				return name, call("DELETE", orbPath(name), nil, nil)
+			})
 		},
 	}
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "Do not ask")

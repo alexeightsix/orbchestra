@@ -675,3 +675,17 @@ func TestEachLineBackwards(t *testing.T) {
 		t.Errorf("read %d lines, want %d, and the same", len(got), len(lines))
 	}
 }
+
+// The base is deleted by its ID too: its name alone may be someone else's machine.
+func TestDeleteBaseOnlyOurs(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	f := &fake{machines: []driver.Machine{{ID: "theirs", Name: base}}}
+	r := New(f)
+	if err := r.DeleteBase(); !errors.Is(err, errForeignBase) || len(f.machines) != 1 {
+		t.Fatalf("a base without a record: %v, %d machines left", err, len(f.machines))
+	}
+	writeState("base-id", []byte("theirs"))
+	if err := r.DeleteBase(); err != nil || len(f.machines) != 0 {
+		t.Fatalf("our base: %v, %d machines left", err, len(f.machines))
+	}
+}

@@ -385,7 +385,9 @@ func (h *handover) told(orb, folder, branch string) string {
 }
 
 // start begins the agent in the orb's shell, which is the one that its tab shows: the shell
-// is a dtach session that `orbs shell` finds again.
+// is a dtach session that `orbs shell` finds again. Nothing shows it yet, so it has no size,
+// and an agent takes that for 80x24. A tab of just that size would then change nothing, and
+// stay empty: so it begins with another size.
 func (h *handover) start(to side, folder string, command []string, say func(string)) error {
 	_, err := to.Run(append([]string{"sh", "-c", startAgent, "--", folder}, command...)...)
 	if err != nil {
@@ -398,6 +400,6 @@ func (h *handover) start(to side, folder string, command []string, say func(stri
 const startAgent = `folder=$1
 shift
 shell=$(getent passwd "$(id -un)" | cut -d: -f7)
-cd ~ && dtach -n .orbs-shell -r winch "$shell" -ic 'cd "$1" || exit 1; shift; "$@"; exec "$0"' "$shell" "$folder" "$@"
+cd ~ && dtach -n .orbs-shell -r winch "$shell" -ic 'stty rows 50 cols 200; cd "$1" || exit 1; shift; "$@"; exec "$0"' "$shell" "$folder" "$@"
 sleep 1
 [ -S .orbs-shell ]`

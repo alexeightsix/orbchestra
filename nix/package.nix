@@ -20,6 +20,7 @@ buildGoModule {
 
   # The Rex plugin runs orbs by its full path.
   postInstall = ''
+    mv $out/bin/orbchestra $out/bin/orbs # Go names it after the project
     mkdir -p $out/share/orbs
     cp -r rex $out/share/orbs/rex
     grep -rl @orbs@ $out/share/orbs/rex | while read -r file; do

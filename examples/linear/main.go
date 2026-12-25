@@ -2,7 +2,9 @@
 // with Claude Code working on the ticket. When the ticket is closed, its orb is deleted an hour
 // later.
 //
-//	LINEAR_API_KEY=lin_api_... go run ./examples/linear
+//	cd examples/linear
+//	go generate                  # makes the client of the Orbchestra API: orbs.gen.go
+//	LINEAR_API_KEY=lin_api_... go run .
 //	orbs shell linear-eng-123    # watch the agent, or help it
 //
 // Whoever can add the label or edit such a ticket tells the agent what to do, with every login
@@ -28,13 +30,15 @@ import (
 	"os"
 	"strings"
 	"time"
-
-	"github.com/alexeightsix/orbchestra/client"
 )
+
+// The client comes from the API's description. Its code is not in the repository.
+//
+//go:generate go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 -package main -generate types,client -o orbs.gen.go ../../docs/openapi.json
 
 func main() {
 	ctx := context.Background()
-	orbs := client.New()
+	orbs := connectToOrbs()
 	for {
 		tickets, err := ticketsWithLabel(ctx, "orb")
 		if err != nil {
@@ -50,9 +54,9 @@ func main() {
 }
 
 // update makes, marks or keeps the ticket's orb, whichever the ticket needs now.
-func update(ctx context.Context, orbs *client.Client, ticket Ticket) error {
-	orb, err := orbs.Get(ctx, ticket.orbName())
-	if client.IsNotFound(err) {
+func update(ctx context.Context, orbs *Orbs, ticket Ticket) error {
+	orb, err := orbs.get(ctx, ticket.orbName())
+	if isNotFound(err) {
 		if ticket.isClosed() {
 			return nil
 		}
@@ -62,19 +66,20 @@ func update(ctx context.Context, orbs *client.Client, ticket Ticket) error {
 		return err
 	}
 
-	if ticket.isClosed() && !orb.WillBeDeleted() {
-		return orb.DeleteIn(ctx, time.Hour)
+	willBeDeleted := orb.GcAt != nil
+	if ticket.isClosed() && !willBeDeleted {
+		return orbs.deleteIn(ctx, orb.Name, time.Hour)
 	}
-	if !ticket.isClosed() && orb.WillBeDeleted() { // it was opened again
-		return orb.Keep(ctx)
+	if !ticket.isClosed() && willBeDeleted { // it was opened again
+		return orbs.keep(ctx, orb.Name)
 	}
 	return nil
 }
 
 // startAgent makes the orb and returns when the agent has begun.
-func startAgent(ctx context.Context, orbs *client.Client, ticket Ticket) error {
+func startAgent(ctx context.Context, orbs *Orbs, ticket Ticket) error {
 	log.Printf("%s: making %s", ticket.Identifier, ticket.orbName())
-	orb, err := orbs.Create(ctx, ticket.orbName())
+	orb, err := orbs.create(ctx, ticket.orbName())
 	if err != nil {
 		return err
 	}
@@ -85,7 +90,7 @@ this machine is deleted when the ticket is closed.
 %s
 
 %s`, ticket.Identifier, ticket.Title, ticket.URL, ticket.Description)
-	return orb.StartInShell(ctx, "claude", task)
+	return orbs.startInShell(ctx, orb.Name, "claude", task)
 }
 
 // Ticket is an issue, with the names that Linear's API has for its fields.

@@ -259,7 +259,7 @@ func call(method, path string, body, answer any) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Orbs-Client", clientName)
+	req.Header.Set("Orbs-Client", cmp.Or(os.Getenv("ORBS_CLIENT"), clientName)) // a program that runs orbs can name itself
 	from, _, _ := strings.Cut(os.Getenv("SSH_CONNECTION"), " ")
 	for name, value := range map[string]string{"Orbs-From": from, "Orbs-Block": os.Getenv("REX_BLOCK")} {
 		if value != "" && plain(value) == value {

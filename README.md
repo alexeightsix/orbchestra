@@ -6,6 +6,11 @@ CPU and memory. The command is `orbs`.
 
 **[Documentation](https://alexeightsix.github.io/orbchestra/)**
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ui-dark.png">
+  <img src="docs/images/ui-light.png" width="730" alt="The orbs command: the pool and each orb, with its state, priority, cores and memory">
+</picture>
+
 ## Install
 
 On a Mac with Apple silicon (macOS 15 or newer), Ubuntu (24.04 or newer), Debian (13 or newer)

@@ -54,7 +54,7 @@ in
     environment.systemPackages = [ cfg.package ];
     environment.pathsToLink = [ "/share/orbs" ];
     launchd.user.agents = {
-      orbs = agent "daemon" "${cfg.package}/bin/orbs serve";
+      orbs = agent "daemon" "${cfg.package}/bin/orbs system serve";
       orbs-rex = lib.mkIf cfg.rex.enable (
         agent "rex" "${lib.escapeShellArg cfg.rex.command} do --autostart=false ${cfg.package}/share/orbs/rex/watch.lua --all"
       );

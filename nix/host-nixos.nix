@@ -111,7 +111,7 @@ in
         pkgs.procps
       ];
       serviceConfig = {
-        ExecStart = "${cfg.package}/bin/orbs serve";
+        ExecStart = "${cfg.package}/bin/orbs system serve";
         User = cfg.user;
         SupplementaryGroups = [ "incus-admin" ];
         Restart = "always";

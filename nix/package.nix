@@ -1,7 +1,16 @@
-{ buildGoModule, lib }:
+{
+  buildGoModule,
+  installShellFiles,
+  lib,
+}:
+let
+  version = "0.1.0";
+in
 buildGoModule {
   pname = "orbs";
-  version = "0.1.0";
+  inherit version;
+  ldflags = [ "-X main.version=${version}" ];
+  nativeBuildInputs = [ installShellFiles ];
 
   src = lib.fileset.toSource {
     root = ../.;
@@ -15,11 +24,15 @@ buildGoModule {
       (lib.fileset.difference (lib.fileset.fileFilter (file: file.hasExt "go") ../.) ../examples) # a module of its own
     ];
   };
-  vendorHash = "sha256-pbA/AlBz3cQYRTMnQ/qBPcinYOKokrBLNhkbRTq54gE=";
+  vendorHash = "sha256-n58Qmiv3gik1qkuXQFbQ+soeOQtUz1dUocEAJepqp/E=";
 
   # The Rex plugin runs orbs by its full path.
   postInstall = ''
     mv $out/bin/orbchestra $out/bin/orbs # Go names it after the project
+    installShellCompletion --cmd orbs \
+      --bash <($out/bin/orbs completion bash) \
+      --zsh <($out/bin/orbs completion zsh) \
+      --fish <($out/bin/orbs completion fish)
     mkdir -p $out/share/orbs
     cp -r rex $out/share/orbs/rex
     grep -rl @orbs@ $out/share/orbs/rex | while read -r file; do

@@ -13,6 +13,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/exec"
@@ -259,9 +260,13 @@ func call(method, path string, body, answer any) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Orbs-Client", clientName)
+	req.Header.Set("Orbs-Client", cmp.Or(os.Getenv("ORBS_CLIENT"), clientName)) // a program that runs orbs can name itself
 	from, _, _ := strings.Cut(os.Getenv("SSH_CONNECTION"), " ")
-	for name, value := range map[string]string{"Orbs-From": from, "Orbs-Block": os.Getenv("REX_BLOCK")} {
+	machine := "" // a loopback address says nothing about it, so the orb's SSH client tells (nix/machine.nix)
+	if address, err := netip.ParseAddr(from); err == nil && address.IsLoopback() {
+		machine = os.Getenv("LC_ORBS_NAME")
+	}
+	for name, value := range map[string]string{"Orbs-From": from, "Orbs-Machine": machine, "Orbs-Block": os.Getenv("REX_BLOCK")} {
 		if value != "" && plain(value) == value {
 			req.Header.Set(name, value)
 		}
@@ -540,6 +545,7 @@ func runIn(path string, command []string) error {
 	signal.Notify(signals, os.Interrupt, syscall.SIGQUIT, syscall.SIGTERM, syscall.SIGHUP)
 	err := run.Start()
 	if err != nil {
+		call("POST", path+"/"+answer.ID, map[string]int{"code": 127}, nil) // it never ran, and the log should not wait for it
 		return err
 	}
 	go func() {
@@ -617,7 +623,7 @@ func logLine(l runtime.LogLine) string {
 		result = "failed"
 	}
 	took := (time.Duration(l.MS) * time.Millisecond).String()
-	parts := []string{l.Time.Local().Format(time.DateTime), pad(result, 6), pad(took, 8), cmp.Or(l.Operation, l.Method+" "+l.Path)}
+	parts := []string{l.Time.Local().Format(time.DateTime), fmt.Sprintf("%-8s", result), fmt.Sprintf("%-8s", took), cmp.Or(l.Operation, l.Method+" "+l.Path)}
 	add := func(text string) { parts = append(parts, text) }
 	if l.Orb != "" {
 		add(l.Orb)

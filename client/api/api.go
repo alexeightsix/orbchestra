@@ -254,7 +254,7 @@ type Caller struct {
 	// Client What it calls itself, in the header Orbs-Client. daemon: orbs did it by itself.
 	Client string `json:"client,omitempty"`
 
-	// From The machine that has that address, if it is one of the driver's.
+	// From The machine that has that address, if it is one of the driver's. For a loopback address, the name that its SSH client sends in the header Orbs-Machine.
 	From string `json:"from,omitempty"`
 
 	// Parents What started that program, and what started that, and so on.

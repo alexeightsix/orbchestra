@@ -65,7 +65,7 @@ rm -rf /var/lib/tailscale/* /etc/machine-id /etc/ssh/ssh_host_*; systemd-machine
 	} else if err := r.keepPriority(m.ID, j.priority); err != nil {
 		return err
 	}
-	if err := r.unfinished(name, false); err != nil {
+	if err := r.unfinished(name, ""); err != nil {
 		return err
 	}
 	if config.Tailscale {
@@ -105,16 +105,30 @@ func (r *Runtime) copyBase(name string, config Config, j *job) error {
 		}
 	}
 	r.say(name, j, "Making "+name+"...")
+	return r.cloneBase(name)
+}
+
+// cloneBase makes the orb's machine. It is recorded as ours, with its ID, only once it is
+// there: if the clone fails, the name may be someone else's, and nothing is deleted.
+func (r *Runtime) cloneBase(name string) error {
 	if _, exists, err := r.find(name); err != nil {
 		return err
 	} else if exists { // made by someone else meanwhile
 		return fmt.Errorf("%s already exists", name)
 	}
-	// From here on it is deleted if anything fails.
-	if err := r.unfinished(name, true); err != nil {
+	if err := r.driver.Clone(base, name); err != nil {
+		note(name, "a machine that the failed clone left is not deleted: nothing says it is ours")
 		return err
 	}
-	return r.driver.Clone(base, name)
+	m, exists, err := r.find(name)
+	if err != nil {
+		return err
+	}
+	if !exists || m.ID == "" {
+		return fmt.Errorf("the driver gave %s no ID, so orbs can't tell it from another machine", name)
+	}
+	// From here on it is deleted if anything fails.
+	return r.unfinished(name, m.ID)
 }
 
 // buildBase makes the base if there is none, and applies b to it. It runs then.

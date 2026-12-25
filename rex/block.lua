@@ -14,7 +14,8 @@ end
 
 -- What the API answers, or its error. Empty lists have to be marked, or they turn into {}.
 local function api(method, path, body)
-  local r = exec({ orbs, "api", method, "/v1/" .. path, body and rex.json.encode(body) }, 60)
+  -- env gives the API log a name for this plugin, in place of "orbs api".
+  local r = exec({ "env", "ORBS_CLIENT=rex-orbs", orbs, "api", method, "/v1/" .. path, body and rex.json.encode(body) }, 60)
   if r.timed_out then error("No answer within 60 seconds. It may still be going on.", 0) end
   if not r.ok then error((r.stderr:gsub("^orbs: ", ""):gsub("%s+$", "")), 0) end
   return rex.json.decode(r.stdout)
@@ -66,8 +67,10 @@ method("keep", { name = "string" }, "Take that mark away.", function(a) return a
 method("exec", { name = "string", command = "array", root = "boolean?", timeout = "integer?" },
   'Run a command in an orb, such as ["uname","-a"], without a shell. Answers stdout, stderr, code and timed_out. timeout is in seconds, 30 by default and at most 120. Give rex a longer --timeout too: its own is 10s.',
   function(a)
-    local argv = api("POST", orb(a.name, "/exec"), { command = a.command, root = a.root }).argv
-    local r = exec(argv, math.max(1, math.min(a.timeout or 30, 120)))
+    local started = api("POST", orb(a.name, "/exec"), { command = a.command, root = a.root })
+    local r = exec(started.argv, math.max(1, math.min(a.timeout or 30, 120)))
+    -- The API log says how it ended. A command that timed out has no code, and a failure here is no reason to fail.
+    if r.code then pcall(api, "POST", orb(a.name, "/exec/" .. started.id), { code = r.code }) end
     return { stdout = r.stdout, stderr = r.stderr, code = r.code, timed_out = r.timed_out or false }
   end)
 method("logs", { name = "string" }, "The log of how an orb was made or updated, also after it failed.",

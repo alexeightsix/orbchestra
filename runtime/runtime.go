@@ -3,7 +3,6 @@
 package runtime
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -72,10 +71,10 @@ type Runtime struct {
 	driver     driver.Driver
 	mu         sync.Mutex // jobs, shown and held. Never locked while the driver works: that can take long
 	jobs       map[string]*job
-	held       map[string]*sync.Mutex // see hold
-	priorities map[string]priority    // by the machine's ID, as marks: a rename doesn't change that
-	marks      map[string]time.Time   // when to destroy it, see gc.go
-	ending     map[string]string      // the state of those being stopped or destroyed
+	held       map[string]*nameLock // see hold
+	priorities map[string]priority  // by the machine's ID, as marks: a rename doesn't change that
+	marks      map[string]time.Time // when to destroy it, see gc.go
+	ending     map[string]string    // the state of those being stopped or destroyed
 	shown      *Pool
 	runs       map[string]run // commands that may still end, by ID
 	calls      callLog
@@ -84,10 +83,10 @@ type Runtime struct {
 }
 
 func New(d driver.Driver) *Runtime {
-	r := &Runtime{driver: d, jobs: map[string]*job{}, held: map[string]*sync.Mutex{}, ending: map[string]string{}, runs: map[string]run{}, calls: callLog{lines: make(chan LogLine, 1000)},
+	r := &Runtime{driver: d, jobs: map[string]*job{}, held: map[string]*nameLock{}, ending: map[string]string{}, runs: map[string]run{}, calls: callLog{lines: make(chan LogLine, 1000)},
 		priorities: readJSON[priority]("priorities.json"), marks: readJSON[time.Time]("gc.json")}
 	// Being made when the daemon last stopped, so never finished: Sweep removes them.
-	for _, name := range readUnfinished() {
+	for name := range readUnfinished() {
 		if valid.MatchString(name) {
 			r.jobs[name] = &job{state: "failed", err: "It was interrupted while being made.", left: true}
 		}
@@ -135,24 +134,37 @@ func CleanName(name string) (string, error) {
 	return name, nil
 }
 
-// hold makes other requests that change these orbs wait until release.
+// nameLock is the lock of one name, and how many hold or wait for it.
+type nameLock struct {
+	sync.Mutex
+	users int
+}
+
+// hold makes other requests that change these orbs wait until release. A lock is kept only
+// while someone uses it, so the locks of orbs that are gone don't pile up.
 func (r *Runtime) hold(names ...string) (release func()) {
 	slices.Sort(names) // the same order for all, or two could wait for each other
 	names = slices.Compact(names)
-	var locks []*sync.Mutex
+	var locks []*nameLock
 	for _, name := range names {
 		r.mu.Lock()
 		if r.held[name] == nil {
-			r.held[name] = &sync.Mutex{}
+			r.held[name] = &nameLock{}
 		}
 		lock := r.held[name]
+		lock.users++ // before the wait, so nobody removes it from under us
 		r.mu.Unlock()
 		lock.Lock()
 		locks = append(locks, lock)
 	}
 	return func() {
-		for _, lock := range locks {
+		for i, lock := range locks {
 			lock.Unlock()
+			r.mu.Lock()
+			if lock.users--; lock.users == 0 {
+				delete(r.held, names[i])
+			}
+			r.mu.Unlock()
 		}
 	}
 }
@@ -296,9 +308,9 @@ func (r *Runtime) destroy(o Orb) (err error) {
 	defer r.end(name, "destroying")()
 	if _, left := r.state(name); left {
 		err = r.removeRest(name)
-	} else if o.State != "failed" && o.ID != "" {
+	} else if o.State != "failed" {
 		r.quietly(name, "tailscale", "logout") // or it stays in the tailnet's list
-		err = r.driver.Delete(name)
+		err = r.deleteMachine(name, o.ID)
 	}
 	if err != nil {
 		return err
@@ -348,6 +360,8 @@ func (r *Runtime) Rename(name, new string) (Orb, error) {
 	r.forget(name)
 	os.Rename(logPath(name), logPath(new))
 	r.quietly(new, "tailscale", "set", "--hostname="+new)
+	// The file that nix/machine.nix writes at boot, so that SSH sends the new name at once.
+	r.quietly(new, "sh", "-c", `echo "SetEnv LC_ORBS_NAME=$1" >/run/orbs-ssh.conf.new && mv /run/orbs-ssh.conf.new /run/orbs-ssh.conf`, "--", new)
 	return r.Get(new)
 }
 
@@ -616,16 +630,35 @@ func (r *Runtime) sweep(name string) {
 	}
 }
 
-// removeRest deletes a half-made machine, for who holds the orb.
-func (r *Runtime) removeRest(name string) error {
-	if _, exists, err := r.find(name); err != nil {
-		return err
-	} else if exists {
-		if err := r.driver.Delete(name); err != nil {
-			return err
-		}
+// errOther says that a machine has the name of ours, but is another.
+var errOther = errors.New("it is another machine than the one that was made")
+
+// deleteMachine deletes the machine that has this name and this ID, and nothing else: the
+// name alone may have been taken by someone else meanwhile.
+func (r *Runtime) deleteMachine(name, id string) error {
+	if id == "" {
+		note(name, "not deleted: the driver gave it no ID, so it can't be sure that it is ours")
+		return fail(409, "%s has no ID from the driver, so orbs doesn't delete it.", name)
 	}
-	if err := r.unfinished(name, false); err != nil {
+	m, exists, err := r.find(name)
+	if err != nil || !exists {
+		return err
+	}
+	if m.ID != id {
+		note(name, "not deleted: it has another ID than the machine that orbs made")
+		return errOther
+	}
+	return r.driver.Delete(name)
+}
+
+// removeRest deletes a half-made machine, for who holds the orb. Only the machine that was
+// recorded goes: if the name is another's now, ours is gone already.
+func (r *Runtime) removeRest(name string) error {
+	err := r.deleteMachine(name, readUnfinished()[name])
+	if err != nil && !errors.Is(err, errOther) {
+		return err
+	}
+	if err := r.unfinished(name, ""); err != nil {
 		return err
 	}
 	note(name, "removed what was left of it")
@@ -633,41 +666,34 @@ func (r *Runtime) removeRest(name string) error {
 	return nil
 }
 
-// unfinished says whether the orb has a machine that nobody may use yet.
-func (r *Runtime) unfinished(name string, is bool) error {
-	if err := writeUnfinished(name, is); err != nil {
+// unfinished says which machine of the orb nobody may use yet, by its ID. "" is none.
+func (r *Runtime) unfinished(name, id string) error {
+	if err := writeUnfinished(name, id); err != nil {
 		return err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if j := r.jobs[name]; j != nil {
-		j.left = is
+		j.left = id != ""
 	}
 	return nil
 }
 
-func readUnfinished() (names []string) {
-	data, err := os.ReadFile(statePath("unfinished.json"))
-	if err == nil {
-		err = json.Unmarshal(data, &names)
-	}
-	if err != nil && !os.IsNotExist(err) {
-		log.Print(err)
-	}
-	return names
-}
+// readUnfinished has the ID of each half-made machine, by name.
+func readUnfinished() map[string]string { return readJSON[string]("unfinished.json") }
 
 var unfinishedFile sync.Mutex
 
-func writeUnfinished(name string, is bool) error {
+func writeUnfinished(name, id string) error {
 	unfinishedFile.Lock()
 	defer unfinishedFile.Unlock()
-	names := slices.DeleteFunc(readUnfinished(), func(n string) bool { return n == name })
-	if is {
-		names = append(names, name)
+	all := readUnfinished()
+	if id == "" {
+		delete(all, name)
+	} else {
+		all[name] = id
 	}
-	data, _ := json.Marshal(names)
-	return writeState("unfinished.json", data)
+	return writeJSON("unfinished.json", all)
 }
 
 func writeState(name string, data []byte) error { return WritePrivate(statePath(name), data) }

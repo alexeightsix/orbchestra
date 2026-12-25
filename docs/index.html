@@ -1674,7 +1674,7 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 <dt>address</dt><dd>Where its SSH session comes from. It says so itself, in the header Orbs-From.<small>string, can be left out</small></dd>
 <dt>block</dt><dd>The Rex pane that it runs in. It says so itself, in the header Orbs-Block.<small>string, can be left out</small></dd>
 <dt>client</dt><dd>What it calls itself, in the header Orbs-Client. daemon: orbs did it by itself.<small>string, can be left out</small></dd>
-<dt>from</dt><dd>The machine that has that address, if it is one of the driver's.<small>string, can be left out</small></dd>
+<dt>from</dt><dd>The machine that has that address, if it is one of the driver's. For a loopback address, the name that its SSH client sends in the header Orbs-Machine.<small>string, can be left out</small></dd>
 <dt>parents</dt><dd>What started that program, and what started that, and so on.<small>list of string, can be left out</small></dd>
 <dt>pid</dt><dd>Its process ID.<small>integer, can be left out</small></dd>
 <dt>program</dt><dd>The program at the other end of the socket.<small>string, can be left out</small></dd>

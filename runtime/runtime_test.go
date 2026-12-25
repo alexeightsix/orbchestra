@@ -525,3 +525,20 @@ func TestRotate(t *testing.T) {
 		t.Errorf("kept %s, %s, %v", one, two, err)
 	}
 }
+
+func TestMachineNameOnlyForLoopback(t *testing.T) {
+	for address, want := range map[string]string{"127.0.0.1": "orb-a", "::1": "orb-a", "10.0.0.7": ""} {
+		req := httptest.NewRequest("GET", "/v1/orbs", nil)
+		req.Header.Set("Orbs-From", address)
+		req.Header.Set("Orbs-Machine", "orb-a")
+		if got := whoCalls(req).From; got != want {
+			t.Errorf("from %s: %q, want %q", address, got, want)
+		}
+	}
+	req := httptest.NewRequest("GET", "/v1/orbs", nil)
+	req.Header.Set("Orbs-From", "127.0.0.1")
+	req.Header.Set("Orbs-Machine", "not a name")
+	if got := whoCalls(req).From; got != "" {
+		t.Errorf("a bad name was taken: %q", got)
+	}
+}

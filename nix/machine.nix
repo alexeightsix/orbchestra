@@ -53,6 +53,21 @@ in
         PermitRootLogin = "no";
       };
     };
+    # The orb's SSH client says which orb it is. On a host where the orb's address looks like
+    # loopback (the API log then can't tell who calls), `orbs` reads it: LC_ variables are what
+    # most SSH servers accept. It is only what the client says.
+    programs.ssh.extraConfig = ''
+      Match all
+      Include /run/orbs-ssh.conf
+    '';
+    systemd.services.orbs-ssh-name = {
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig.Type = "oneshot";
+      serviceConfig.RemainAfterExit = true;
+      script = ''
+        echo "SetEnv LC_ORBS_NAME=$(${pkgs.hostname}/bin/hostname)" > /run/orbs-ssh.conf
+      '';
+    };
     services.tailscale.enable = true;
     networking.firewall.trustedInterfaces = [ "tailscale0" ];
 

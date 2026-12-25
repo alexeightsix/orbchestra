@@ -25,7 +25,7 @@ type Caller struct {
 	Parents []string `json:"parents,omitempty" about:"What started that program, and what started that, and so on."`
 	Client  string   `json:"client,omitempty" about:"What it calls itself, in the header Orbs-Client. daemon: orbs did it by itself."`
 	Address string   `json:"address,omitempty" about:"Where its SSH session comes from. It says so itself, in the header Orbs-From."`
-	From    string   `json:"from,omitempty" about:"The machine that has that address, if it is one of the driver's."`
+	From    string   `json:"from,omitempty" about:"The machine that has that address, if it is one of the driver's. For a loopback address, the name that its SSH client sends in the header Orbs-Machine."`
 	Block   string   `json:"block,omitempty" about:"The Rex pane that it runs in. It says so itself, in the header Orbs-Block."`
 }
 
@@ -111,6 +111,9 @@ func whoCalls(req *http.Request) Caller {
 	c.Block = shorten(req.Header.Get("Orbs-Block"), 100)
 	if address, err := netip.ParseAddr(req.Header.Get("Orbs-From")); err == nil {
 		c.Address = address.Unmap().WithZone("").String()
+		if machine := req.Header.Get("Orbs-Machine"); address.Unmap().IsLoopback() && valid.MatchString(machine) {
+			c.From = machine // an orb that reaches its host through a tunnel looks like the host itself
+		}
 	}
 	return c
 }

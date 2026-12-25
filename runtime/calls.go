@@ -107,7 +107,9 @@ func (r *Runtime) flushLog() {
 }
 
 func (r *Runtime) writeLine(l LogLine) {
-	l.By.From = r.where(l.By.Address)
+	if l.By.From == "" {
+		l.By.From = r.where(l.By.Address)
+	}
 	l.Path, l.Error = shorten(mask(l.Path), 500), shorten(mask(l.Error), 2000)
 	l.Command, l.Old, l.New = maskCommand(l.Command), maskAny(l.Old), maskAny(l.New)
 	l.By.Client, l.Setting = mask(l.By.Client), mask(l.Setting)

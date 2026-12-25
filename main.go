@@ -13,6 +13,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/exec"
@@ -261,7 +262,11 @@ func call(method, path string, body, answer any) error {
 	}
 	req.Header.Set("Orbs-Client", cmp.Or(os.Getenv("ORBS_CLIENT"), clientName)) // a program that runs orbs can name itself
 	from, _, _ := strings.Cut(os.Getenv("SSH_CONNECTION"), " ")
-	for name, value := range map[string]string{"Orbs-From": from, "Orbs-Block": os.Getenv("REX_BLOCK")} {
+	machine := "" // a loopback address says nothing about it, so the orb's SSH client tells (nix/machine.nix)
+	if address, err := netip.ParseAddr(from); err == nil && address.IsLoopback() {
+		machine = os.Getenv("LC_ORBS_NAME")
+	}
+	for name, value := range map[string]string{"Orbs-From": from, "Orbs-Machine": machine, "Orbs-Block": os.Getenv("REX_BLOCK")} {
 		if value != "" && plain(value) == value {
 			req.Header.Set(name, value)
 		}

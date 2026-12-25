@@ -52,7 +52,7 @@
             "type": "string"
           },
           "from": {
-            "description": "The machine that has that address, if it is one of the driver's.",
+            "description": "The machine that has that address, if it is one of the driver's. For a loopback address, the name that its SSH client sends in the header Orbs-Machine.",
             "type": "string"
           },
           "parents": {

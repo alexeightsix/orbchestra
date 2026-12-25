@@ -7,6 +7,7 @@ import (
 	"os"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -103,6 +104,46 @@ func (i Incus) Argv(name string, as As, command ...string) []string {
 			"--reuid", strconv.Itoa(i.User.ID), "--regid", "100", "--init-groups")
 	}
 	return append(argv, command...)
+}
+
+// Share makes a disk device of each folder, share-0 and on. Who runs orbs here is the orb's
+// user in it (raw.idmap), so what is theirs here is the user's there, and what the user
+// writes is theirs: also on exFAT or FAT, where the owner is a mount option. Incus allows
+// that only for IDs that root has in /etc/subuid and /etc/subgid (nix/host-nixos.nix).
+func (i Incus) Share(name string, folders []Folder) error {
+	out, err := RunInput(time.Minute, nil, "incus", "query", "/1.0/instances/"+name)
+	if err != nil {
+		return err
+	}
+	var found struct {
+		Config  map[string]string
+		Devices map[string]any
+	}
+	if err := json.Unmarshal([]byte(out), &found); err != nil {
+		return err
+	}
+	for device := range found.Devices {
+		if strings.HasPrefix(device, "share-") {
+			if err := run("incus", "config", "device", "remove", name, device); err != nil {
+				return err
+			}
+		}
+	}
+	for n, f := range folders {
+		// Not required: if it is gone at a start, the machine starts without it.
+		if err := run("incus", "config", "device", "add", name, fmt.Sprintf("share-%d", n), "disk",
+			"source="+f.Source, "path="+f.Target, "required=false"); err != nil {
+			return err
+		}
+	}
+	if len(folders) == 0 {
+		if _, set := found.Config["raw.idmap"]; !set {
+			return nil
+		}
+		return run("incus", "config", "unset", name, "raw.idmap")
+	}
+	return run("incus", "config", "set", name, "raw.idmap",
+		fmt.Sprintf("uid %d %d\ngid %d 100", os.Getuid(), i.User.ID, os.Getgid()))
 }
 
 func (Incus) Limit(name string, cores float64, mib int) error {

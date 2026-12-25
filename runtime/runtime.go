@@ -462,7 +462,13 @@ func (r *Runtime) start(name string) (Orb, error) {
 	if err != nil || o.State != "stopped" {
 		return o, err
 	}
-	if err := r.driver.Start(name); err != nil {
+	if config, err := LoadConfig(); err != nil {
+		// Not kept from its work by a typo: it starts with the folders it had.
+		note(name, fmt.Sprintf("The shared folders stay as they were: %v", err))
+		if err := r.driver.Start(name); err != nil {
+			return o, err
+		}
+	} else if err := r.startShared(name, config, nil); err != nil {
 		return o, err
 	}
 	r.applyPrompt(name)

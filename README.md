@@ -99,6 +99,24 @@ Completion for zsh, bash and fish comes with the Nix package: `orbs completion z
 New orbs have it. For one that exists: `orbs rebuild NAME`.
 [More, and with a flake](https://alexeightsix.github.io/orbchestra/#machine)
 
+## Shared folders
+
+A folder of the host that is live in every orb, read-write, as with Docker or OrbStack:
+
+```toml
+share = ["~/datasets"]                # at the same path in the orb; "/here:/there" for another
+
+[orbstack]
+share = ["/Volumes/disk:/mnt/disk"]   # only on the Mac
+
+[incus]
+share = ["/mnt/disk"]                 # only with Incus
+```
+
+The host user's files are the orb user's there. An orb gets them when it starts, and one that
+isn't there then is left out, with a line in the orb's log.
+[More](https://alexeightsix.github.io/orbchestra/#shared)
+
 Before you copy a login into an orb, read
 [Security](https://alexeightsix.github.io/orbchestra/#security).
 

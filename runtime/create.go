@@ -45,7 +45,7 @@ func (r *Runtime) create(name string, j *job, then step) error {
 		return err
 	}
 	// Identities that a copy must not share.
-	if err := r.driver.Start(name); err != nil {
+	if err := r.startShared(name, config, j); err != nil {
 		return err
 	}
 	if _, err := r.inside(name, driver.As{Root: true}, nil, "sh", "-c",

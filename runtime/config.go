@@ -23,6 +23,7 @@ type Config struct {
 	Tailscale      bool              `about:"Puts each orb on your tailnet by its name."`
 	AuthorizedKeys []string          `toml:"authorized_keys" about:"Files with the public keys that may log in over SSH."`
 	Copy           map[string]string `about:"Files and folders to copy into each orb's home: from here = to there."`
+	Share          []string          `about:"Folders of this machine that are live in each orb, read-write: \"/here\", in the orb at the same path, or \"/here:/there\"."`
 	Names          Names
 	Log            Log
 	Orbstack       Host
@@ -37,11 +38,12 @@ type Log struct {
 
 // Host is the part of Config that a driver has for itself.
 type Host struct {
-	Machine string `match:"^[A-Za-z0-9._-]+$" about:"The NixOS configuration in the flake."`
-	CPU     int    `min:"1" max:"1024" zero:"what suits the host" about:"Cores that all orbs share. 0 is what suits the host."`
-	Memory  int    `min:"1024" max:"16777216" zero:"what suits the host" about:"MiB of memory that all orbs share. 0 is what suits the host."`
-	BusyApp string `toml:"busy_app" about:"While this program runs on the host, the orbs get busy_cpu cores."`
-	BusyCPU int    `toml:"busy_cpu" min:"1" max:"1024" zero:"no change" about:"Cores that all orbs share while busy_app runs."`
+	Machine string   `match:"^[A-Za-z0-9._-]+$" about:"The NixOS configuration in the flake."`
+	CPU     int      `min:"1" max:"1024" zero:"what suits the host" about:"Cores that all orbs share. 0 is what suits the host."`
+	Memory  int      `min:"1024" max:"16777216" zero:"what suits the host" about:"MiB of memory that all orbs share. 0 is what suits the host."`
+	BusyApp string   `toml:"busy_app" about:"While this program runs on the host, the orbs get busy_cpu cores."`
+	BusyCPU int      `toml:"busy_cpu" min:"1" max:"1024" zero:"no change" about:"Cores that all orbs share while busy_app runs."`
+	Share   []string `about:"More folders to share, only with this driver: as share."`
 }
 
 func defaults() Config {
@@ -55,10 +57,11 @@ func defaults() Config {
 		UID:            501,
 		AuthorizedKeys: []string{},
 		Copy:           map[string]string{},
+		Share:          []string{},
 		Names:          Names{Pattern: "{adjective}-{noun}", Adjectives: []string{}, Nouns: []string{}},
 		Log:            Log{Size: 20, Files: 5},
-		Orbstack:       Host{Machine: "orbstack"},
-		Incus:          Host{Machine: incus},
+		Orbstack:       Host{Machine: "orbstack", Share: []string{}},
+		Incus:          Host{Machine: incus, Share: []string{}},
 	}
 }
 

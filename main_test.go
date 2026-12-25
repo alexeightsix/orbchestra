@@ -31,6 +31,7 @@ func (f *fake) WholeCores() bool                    { return true }
 func (f *fake) Machines() ([]driver.Machine, error) { return slices.Clone(f.machines), nil }
 func (f *fake) Pool(int, int) (int, int, error)     { return 4, 8192, nil }
 func (f *fake) Limit(string, float64, int) error    { return nil }
+func (f *fake) Share(string, []driver.Folder) error { return nil }
 
 func (f *fake) change(name string, change func(*driver.Machine)) error {
 	i := slices.IndexFunc(f.machines, func(m driver.Machine) bool { return m.Name == name })

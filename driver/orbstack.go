@@ -67,6 +67,21 @@ func (OrbStack) Limit(name string, cores float64, mib int) error {
 	return nil
 }
 
+// Share uses the selective mounts of an isolated machine: the folder of the Mac, by virtiofs,
+// with its files as the machine user's. A source that is gone would stop it from starting.
+func (OrbStack) Share(name string, folders []Folder) error {
+	key := "machine." + name + ".mounts"
+	if _, err := RunInput(10*time.Second, nil, "orb", "config", "set", key, ""); err != nil {
+		return err
+	}
+	for _, f := range folders {
+		if _, err := RunInput(10*time.Second, nil, "orb", "config", "add", key, f.Source+":"+f.Target); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (OrbStack) Resize() string {
 	return "`orb stop`, then `orb start`, which also stops the other machines and Docker containers in it"
 }

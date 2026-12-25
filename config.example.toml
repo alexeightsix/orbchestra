@@ -27,6 +27,13 @@ tailscale = false
 # Public keys that may log in over SSH.
 # authorized_keys = ["~/.ssh/id_ed25519.pub"]
 
+# Folders of this machine that are live in each orb, read-write: "/here" is at the same path in
+# the orb, "/here:/there" somewhere else (~ there is the orb user's home). Your files are the
+# orb user's there. An orb gets them when it starts; one that isn't there then is left out.
+# Each driver's table below can add its own.
+share = []
+# share = ["~/datasets", "~/notes:~/notes"]
+
 # Files and folders to copy into each orb's home, when it is made and each time you open its
 # shell. Changes in an orb don't come back.
 [copy]
@@ -50,8 +57,10 @@ memory = 0           # the same, in MiB
 # While this program runs on the host, they get fewer cores.
 # busy_app = "Live"
 # busy_cpu = 4
+# share = ["/Volumes/disk:/mnt/disk"] # only with OrbStack
 
 [incus]
 # machine = "incus" # the default; "incus-aarch64" on ARM
 cpu = 0             # 0 leaves the host one core
 memory = 0          # 0 is three quarters of the host's
+# share = ["/mnt/disk"] # only with Incus

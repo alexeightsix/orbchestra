@@ -63,7 +63,14 @@ type Driver interface {
 	// Pool makes room for that much in total, where 0 is what suits the host, and
 	// returns what there is.
 	Pool(cores, mib int) (int, int, error)
+	// Share sets the host folders that a stopped machine has, read-write, from its next
+	// start, in place of those it had. The sources exist. In it, the host user's files are
+	// the machine user's.
+	Share(name string, folders []Folder) error
 }
+
+// Folder is a folder of the host, live in a machine at Target.
+type Folder struct{ Source, Target string }
 
 // Resizer is a driver whose pool is a machine of its own: Pool sets the size that it has
 // after its next restart, which Resize says how to do.

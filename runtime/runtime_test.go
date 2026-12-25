@@ -54,6 +54,8 @@ type fake struct {
 	address  string
 	size     []string // cores, KiB in a page, pages
 	cloning  func(name string) error
+	shared   map[string][]driver.Folder
+	refuse   bool // to start with shared folders
 }
 
 func (f *fake) run(name string, running bool) error {
@@ -73,7 +75,19 @@ func (f *fake) Delete(name string) error {
 	f.machines = slices.DeleteFunc(f.machines, func(m driver.Machine) bool { return m.Name == name })
 	return nil
 }
-func (f *fake) Start(name string) error         { return f.run(name, true) }
+func (f *fake) Start(name string) error {
+	if f.refuse && len(f.shared[name]) > 0 {
+		return errors.New("no idmap")
+	}
+	return f.run(name, true)
+}
+func (f *fake) Share(name string, folders []driver.Folder) error {
+	if f.shared == nil {
+		f.shared = map[string][]driver.Folder{}
+	}
+	f.shared[name] = folders
+	return nil
+}
 func (f *fake) Stop(name string) error          { return f.run(name, false) }
 func (f *fake) Clone(_, name string) error      { return f.cloning(name) }
 func (f *fake) Rename(_, new string) error      { f.machines[0].Name = new; return nil }
@@ -689,5 +703,57 @@ func TestDeleteBaseOnlyOurs(t *testing.T) {
 	writeState("base-id", []byte("theirs"))
 	if err := r.DeleteBase(); err != nil || len(f.machines) != 0 {
 		t.Fatalf("our base: %v, %d machines left", err, len(f.machines))
+	}
+}
+
+// The folders in share are checked, and those of the driver come after the others.
+func TestFolders(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	os.Mkdir(home+"/src", 0o700)
+	c := defaults()
+	c.User = "me"
+	c.Share = []string{"~/src", "/", "/gone", "rel", "/a,b", home + ":~/host", home + "/src:/mnt/x/../src"}
+	c.Incus.Share = []string{home + ":/mnt/src", home + ":/data"}
+	c.Orbstack.Share = []string{"/orbstack-only"}
+	found, skipped := folders(c, "incus")
+	want := []driver.Folder{{Source: home + "/src", Target: home + "/src"}, {Source: home, Target: "/home/me/host"},
+		{Source: home + "/src", Target: "/mnt/src"}, {Source: home, Target: "/data"}}
+	if !reflect.DeepEqual(found, want) {
+		t.Errorf("shared %v, want %v", found, want)
+	}
+	for i, s := range []string{`"/"`, "/gone isn't there", `"rel"`, `"/a,b"`, "in the orb at /mnt/src"} {
+		if i >= len(skipped) || !strings.Contains(skipped[i], s) {
+			t.Errorf("skipped %q, want %q at %d", skipped, s, i)
+			break
+		}
+	}
+}
+
+// An orb starts with what is shared now, and without it if it won't start with it.
+func TestStartShared(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	os.Mkdir(home+"/src", 0o700)
+	if err := WritePrivate(configPath("config.toml"), []byte(`share = ["~/src:/mnt/src", "/gone"]`)); err != nil {
+		t.Fatal(err)
+	}
+	f := &fake{prompted: make(chan string, 9), machines: []driver.Machine{{ID: "1", Name: "orb-a"}, {ID: "2", Name: "orb-b"}}}
+	r := New(f)
+	if o, err := r.Start("a"); err != nil || o.State != "running" {
+		t.Fatal(o, err)
+	}
+	if want := []driver.Folder{{Source: home + "/src", Target: "/mnt/src"}}; !reflect.DeepEqual(f.shared["orb-a"], want) {
+		t.Errorf("shared %v, want %v", f.shared["orb-a"], want)
+	}
+	if log, _ := r.Log("a"); !strings.Contains(log, "/gone isn't there") {
+		t.Errorf("the log has %q", log)
+	}
+	f.refuse = true
+	if o, err := r.Start("b"); err != nil || o.State != "running" || len(f.shared["orb-b"]) != 0 {
+		t.Fatal(o, err, f.shared["orb-b"])
+	}
+	if log, _ := r.Log("b"); !strings.Contains(log, "starts without them. no idmap") {
+		t.Errorf("the log has %q", log)
 	}
 }

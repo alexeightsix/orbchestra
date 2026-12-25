@@ -1039,6 +1039,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt id="key-tailscale"><a href="#key-tailscale">tailscale</a></dt><dd>Puts each new orb on <a href="#tailscale">your tailnet</a>.<small>Default: false</small></dd>
 <dt id="key-authorized_keys"><a href="#key-authorized_keys">authorized_keys</a></dt><dd>Public key files on the host. Their keys may log in over SSH.<small>Default: none</small></dd>
 <dt id="key-copy"><a href="#key-copy">[copy]</a></dt><dd>Files and folders to copy into the orb’s home: <code>"source on the host" = "path in the home"</code>. <code class="whole">"~"</code> is the home itself. A source that is missing is an error.<small>Default: none</small></dd>
+<dt id="key-share"><a href="#key-share">share</a></dt><dd><a href="#shared">Shared folders</a>: folders of the host that are live in each orb, read-write. <code class="whole">"/here"</code> is at the same path in the orb, <code class="whole">"/here:/there"</code> at another one. A path on the host starts with <code class="whole">/</code> or <code class="whole">~/</code>; in the orb, <code class="whole">~</code> is the user’s home.<small>Default: none</small></dd>
 <dt id="key-names"><a href="#key-names">[names]</a></dt><dd>The name of an orb that is <a href="#generated">made without one</a>. <code class="whole">pattern</code> is text with <code class="whole">{adjective}</code>, <code class="whole">{noun}</code>, <code class="whole">{number}</code> (the lowest free one) and <code class="whole">{date}</code> (month and day). <code class="whole">adjectives</code> and <code class="whole">nouns</code> are lists of your own words.<small>Default: "{adjective}-{noun}", with words that are built in</small></dd>
 <dt id="key-log"><a href="#key-log">[log]</a></dt><dd>How much of the <a href="#who">API log</a> is kept: <code class="whole">size</code> is the megabytes in a file, <code class="whole">files</code> how many stay.<small>Default: 20 and 5</small></dd>
 </dl>
@@ -1053,8 +1054,28 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt id="key-memory"><a href="#key-memory">memory</a></dt><dd>Memory that they share, in MiB.<small>Default: 0. OrbStack: what it is set to now. Incus: three quarters of the host’s</small></dd>
 <dt id="key-busy_app"><a href="#key-busy_app">busy_app</a></dt><dd>A program on the host, by its exact process name. While it runs, the orbs get <code class="whole">busy_cpu</code> cores.<small>Default: none</small></dd>
 <dt id="key-busy_cpu"><a href="#key-busy_cpu">busy_cpu</a></dt><dd>Cores that they share while <code class="whole">busy_app</code> runs. Both must be set.<small>Default: none</small></dd>
+<dt id="key-driver-share"><a href="#key-driver-share">share</a></dt><dd>More <a href="#key-share">shared folders</a>, only with this driver: for a config that is the same on a Mac and on Linux, where the paths differ.<small>Default: none</small></dd>
 </dl>
 <p>With OrbStack, <code class="whole">cpu</code> and <code class="whole">memory</code> change OrbStack’s own size, so they also count for its Docker containers. Less applies to the orbs within seconds. More applies when OrbStack restarts: <code class="whole">orb stop</code>, then <code class="whole">orb start</code>. That stops every orb and container. <code class="whole">waiting</code> in the <a href="#type-pool">pool’s answer</a> says if a restart is needed.</p>
+</div></section>
+<section class="part"><h3 id="shared"><a href="#shared">Shared folders</a></h3><div>
+<p>A copy stays in the orb. A shared folder is the host’s own: what an orb writes in it is on the host at once, and in every other orb that shares it, as with Docker’s or OrbStack’s shared folders.</p>
+<figure class="snippet"><figcaption class="file">~/.config/orbs/config.toml</figcaption><pre><code><i class="a">share</i> <i class="p">=</i> <i class="p">[</i><i class="s">"</i><i class="s">~/datasets</i><i class="s">"</i><i class="p">]</i>                  <i class="c"># at the same path in the orb</i>
+
+<i class="k">[</i><i class="k">orbstack</i><i class="k">]</i>
+<i class="a">share</i> <i class="p">=</i> <i class="p">[</i><i class="s">"</i><i class="s">/Volumes/disk:/mnt/disk</i><i class="s">"</i><i class="p">]</i>
+
+<i class="k">[</i><i class="k">incus</i><i class="k">]</i>
+<i class="a">share</i> <i class="p">=</i> <i class="p">[</i><i class="s">"</i><i class="s">/mnt/disk</i><i class="s">"</i><i class="p">]</i></code></pre></figure>
+<p>In an orb, the files of the host’s user are the orb user’s, and what it writes there is the host user’s. That works also on a disk without owners of its own, such as exFAT or SMB.</p>
+<ul>
+<li>An orb gets the folders when it starts: a change applies to new orbs, and to the others when they start again.</li>
+<li>A folder that isn’t there then, such as a disk that is not plugged in, is left out. Its log says so, and the orb starts without it.</li>
+<li>If the driver can’t start an orb with them, it starts without them, and its log says why.</li>
+<li>OrbStack: a <a href="https://docs.orbstack.dev/machines/isolated">selective mount</a> of the isolated machine. Nothing else of the Mac is in it.</li>
+<li>Incus: a disk device for each folder, and <code class="whole">raw.idmap</code> for the owner. Incus allows that only for IDs that root has in <code class="whole">/etc/subuid</code> and <code class="whole">/etc/subgid</code>; the NixOS module adds those of <code class="whole">services.orbs.user</code>.</li>
+</ul>
+<p>Anything in an orb can read, change and delete what is shared, as <a href="#copied">with the files you copy</a>, and it doesn’t stay in the orb. Share only what agents may change.</p>
 </div></section>
 <section class="part"><h3 id="places"><a href="#places">Other files</a></h3><div>
 <dl class="keys">
@@ -2943,7 +2964,14 @@ orbs<i class="p">.</i><i class="f">on</i><i class="p">(</i><i class="s">"</i><i 
   <i class="c">// Pool makes room for that much in total, where 0 is what suits the host, and</i>
   <i class="c">// returns what there is.</i>
   <i class="f">Pool</i><i class="p">(</i>cores<i class="p">,</i> mib <i class="n">int</i><i class="p">)</i> <i class="p">(</i><i class="n">int</i><i class="p">,</i> <i class="n">int</i><i class="p">,</i> <i class="n">error</i><i class="p">)</i>
+  <i class="c">// Share sets the host folders that a stopped machine has, read-write, from its next</i>
+  <i class="c">// start, in place of those it had. The sources exist. In it, the host user's files are</i>
+  <i class="c">// the machine user's.</i>
+  <i class="f">Share</i><i class="p">(</i>name <i class="n">string</i><i class="p">,</i> folders <i class="p">[</i><i class="p">]</i>Folder<i class="p">)</i> <i class="n">error</i>
 <i class="p">}</i>
+
+<i class="c">// Folder is a folder of the host, live in a machine at Target.</i>
+<i class="k">type</i> Folder <i class="k">struct</i><i class="p">{</i> Source<i class="p">,</i> Target <i class="n">string</i> <i class="p">}</i>
 
 <i class="c">// Resizer is a driver whose pool is a machine of its own: Pool sets the size that it has</i>
 <i class="c">// after its next restart, which Resize says how to do.</i>
@@ -2971,7 +2999,7 @@ orbs<i class="p">.</i><i class="f">on</i><i class="p">(</i><i class="s">"</i><i 
 <div class="wide" tabindex="0" role="region" aria-label="What an orb can reach"><table>
 <thead><tr><th scope="col">From an orb</th><th scope="col">OrbStack</th><th scope="col">Incus</th></tr></thead>
 <tbody>
-<tr><td>The host’s files</td><td>No. Only copies of what is in <code class="whole">copy</code></td><td>No. Only copies of what is in <code class="whole">copy</code></td></tr>
+<tr><td>The host’s files</td><td>No. Only copies of what is in <code class="whole">copy</code>, and the folders in <code class="whole">share</code></td><td>No. Only copies of what is in <code class="whole">copy</code>, and the folders in <code class="whole">share</code></td></tr>
 <tr><td>Commands on the host</td><td>No</td><td>No</td></tr>
 <tr><td>The host over the network</td><td>No, says OrbStack. Over Tailscale, if both are on it</td><td>Only DNS and DHCP. Over Tailscale, if both are on it</td></tr>
 <tr><td>The internet</td><td>Yes</td><td>Yes</td></tr>

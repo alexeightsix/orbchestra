@@ -8,6 +8,8 @@
 let
   cfg = config.services.orbs;
   bridge = "incusbr0";
+  user = config.users.users.${cfg.user};
+  gid = config.users.groups.${user.group}.gid;
 in
 {
   options.services.orbs = {
@@ -83,6 +85,30 @@ in
       extraGroups = [ "incus-admin" ];
       linger = lib.mkIf cfg.rex.enable (lib.mkDefault true); # Rex's server and tabs, always on
     };
+
+    # Shared folders (share in config.toml): the user's IDs are the orb user's in an orb
+    # (raw.idmap), which Incus allows only for IDs that root has here. It reads them when it starts.
+    assertions = [
+      {
+        assertion = user.uid != null && gid != null;
+        message = "services.orbs: set users.users.${cfg.user}.uid, and the gid of its group, for the shared folders";
+      }
+    ];
+    users.users.root = {
+      subUidRanges = [
+        {
+          startUid = user.uid;
+          count = 1;
+        }
+      ];
+      subGidRanges = [
+        {
+          startGid = gid;
+          count = 1;
+        }
+      ];
+    };
+    systemd.services.incus.restartTriggers = [ "${toString user.uid}:${toString gid}" ];
 
     networking.nftables.enable = true; # Incus needs it
     # All that orbs may reach on the host itself: addresses and names.

@@ -33,6 +33,9 @@ In a script: `name=$(orbs create)`, or `orbs create --pattern 'fix-{noun}'`. The
     orbs cp demo:app/result.txt .          # a file out, into this folder
     orbs exec demo cat app/result.txt > result.txt     # the same, through a command
 
+Folders in the setting `share` (`orbs config get share`) are the host's own, live in every
+orb: what you change there changes on the host. Everything else in the orb is its own.
+
 Get code out with `git push` from the orb, or a file at a time as above. **What is neither
 pushed nor copied out is lost when the orb is destroyed.**
 

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -620,5 +621,30 @@ func TestMachineNameOnlyForLoopback(t *testing.T) {
 	req.Header.Set("Orbs-Machine", "not a name")
 	if got := whoCalls(req).From; got != "" {
 		t.Errorf("a bad name was taken: %q", got)
+	}
+}
+
+func TestEachLineBackwards(t *testing.T) {
+	var lines []string
+	for i := range 3000 { // longer than a block, and with lines that cross its edges
+		lines = append(lines, strings.Repeat("x", i%97)+strconv.Itoa(i))
+	}
+	path := filepath.Join(t.TempDir(), "log")
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	var got []string
+	eachLineBackwards(file, func(line []byte) bool {
+		got = append(got, strings.TrimSpace(string(line)))
+		return true
+	})
+	slices.Reverse(got)
+	if !slices.Equal(got, lines) {
+		t.Errorf("read %d lines, want %d, and the same", len(got), len(lines))
 	}
 }

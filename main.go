@@ -617,7 +617,7 @@ func logLine(l runtime.LogLine) string {
 		result = "failed"
 	}
 	took := (time.Duration(l.MS) * time.Millisecond).String()
-	parts := []string{l.Time.Local().Format(time.DateTime), pad(result, 6), pad(took, 8), cmp.Or(l.Operation, l.Method+" "+l.Path)}
+	parts := []string{l.Time.Local().Format(time.DateTime), fmt.Sprintf("%-8s", result), fmt.Sprintf("%-8s", took), cmp.Or(l.Operation, l.Method+" "+l.Path)}
 	add := func(text string) { parts = append(parts, text) }
 	if l.Orb != "" {
 		add(l.Orb)

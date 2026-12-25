@@ -52,7 +52,7 @@ open)
   esac
   ;;
 orb) [ "${FAKE_ORB_UP:-}" != 1 ] || echo Running ;;
-orbs) [ "$1" != list ] || for o in ${FAKE_ORBS:-}; do echo "$o running"; done ;;
+orbs) [ "$1" != list ] || [ -z "${FAKE_ORBS:-}" ] || echo "$FAKE_ORBS" ;;
 installer) mkdir /Applications/Tailscale.app ;;
 curl)
   for url; do :; done
@@ -83,8 +83,13 @@ nix)
   "profile add")
     case $3 in *superlogical*) command=rex ;; *) command=orbs ;; esac
     mkdir -p "$FAKE/store/$command/bin" ~/.nix-profile/bin
-    ln -sf $FAKE/fake "$FAKE/store/$command/bin/$command"
+    cp $FAKE/fake "$FAKE/store/$command/bin/$command"
     ln -sf "$FAKE/store/$command/bin/$command" ~/.nix-profile/bin/$command
+    ;;
+  "profile list")
+    for command in orbs rex; do
+      [ ! -e "$FAKE/store/$command" ] || printf 'Name: %s\nStore paths: %s/store/%s\n' $command $FAKE $command
+    done
     ;;
   "profile remove") rm -f ~/.nix-profile/bin/orbs ~/.nix-profile/bin/rex ;;
   "eval --raw") echo $FAKE/flake ;;
@@ -190,7 +195,17 @@ t "  tells what to add" said 'Add this line'
 
 reset
 run --yes
-export FAKE_ORBS=t-one
+t "update" run --update --yes
+t "  upgrades orbs" used '^nix.* profile upgrade orbs --refresh'
+t "  restarts the daemon" used '^launchctl kickstart'
+t "  checks the daemon" said 'works      The daemon'
+: >$FAKE/log
+FAKE_ORBS='t-two creating' t "update while an orb is made" run --update --yes
+t "  does not restart the daemon" not used '^launchctl kickstart'
+
+reset
+run --yes
+export FAKE_ORBS='t-one running'
 input='y\nn\nn\nn\nn\nn\n' t "uninstall, with no" run --uninstall
 t "  keeps the orbs" not used '^orbs destroy'
 t "  keeps the apps" exists /Applications/OrbStack.app /Applications/Rex.app /Applications/Tailscale.app
@@ -200,7 +215,7 @@ t "  removes the plugin line" not grep -qs 'orbs.lua' ~/.config/rex/init.lua
 
 reset
 run --yes
-export FAKE_ORBS=t-one
+export FAKE_ORBS='t-one running'
 input=$all_yes t "uninstall, with yes" run --uninstall
 t "  destroys the orbs" used '^orbs destroy t-one'
 t "  moves the apps to the Trash" gone /Applications/OrbStack.app /Applications/Rex.app /Applications/Tailscale.app

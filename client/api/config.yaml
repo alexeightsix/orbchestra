@@ -7,3 +7,4 @@ generate:
 output-options:
   name-normalizer: ToCamelCaseWithInitialisms
   prefer-skip-optional-pointer: true
+  additional-initialisms: [GC]

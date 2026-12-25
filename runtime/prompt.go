@@ -29,14 +29,14 @@ var DefaultPrompt string
 
 // Prompt is what the API answers about one.
 type Prompt struct {
-	Text      string     `json:"text"`
+	Text      string     `json:"text" about:"What is in effect. Empty if there is none."`
 	Default   bool       `json:"default" about:"It isn't set: orbs have what their machine config says."`
 	Providers []Provider `json:"providers,omitempty" about:"Who can have a prompt of its own, after the base. Only with the base."`
 }
 
 type Provider struct {
-	Name string `json:"name"`
-	Set  bool   `json:"set"`
+	Name string `json:"name" about:"claude, codex or opencode."`
+	Set  bool   `json:"set" about:"It has a prompt of its own."`
 }
 
 // promptPath is the file of a provider's prompt, or of the base for "".

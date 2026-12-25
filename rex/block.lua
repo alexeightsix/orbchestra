@@ -20,9 +20,11 @@ local function api(method, path, body)
   return rex.json.decode(r.stdout)
 end
 
-local function orb(name, rest)
-  return "orbs/" .. name:gsub("[^%w-]", function(c) return ("%%%02X"):format(c:byte()) end) .. (rest or "")
+local function escape(text)
+  return (text:gsub("[^%w-]", function(c) return ("%%%02X"):format(c:byte()) end))
 end
+
+local function orb(name, rest) return "orbs/" .. escape(name) .. (rest or "") end
 
 local function setting(s)
   if s.type == "list" then s.value, s.default = rex.json.array(s.value or {}), rex.json.array(s.default or {}) end
@@ -34,7 +36,7 @@ local function method(name, args, description, run)
   methods[name] = { description = description, args = args, run = function(_, a) return run(a) end }
 end
 
-method("list", {}, "All orbs. An orb has id, name, state (running, stopped, creating, updating, login, failed, stopping or destroying), url (to open when the state is login) and error.",
+method("list", {}, "All orbs. An orb has id, name, state (running, stopped, creating, updating, login, failed, stopping or destroying), url (to open when the state is login), error, priority (low, normal or high) and gc_left (seconds until it is destroyed, 0 if it isn't marked).",
   function() return rex.json.array(api("GET", "orbs")) end)
 method("get", { name = "string", log = "integer?" }, "One orb, with the progress log of what is being done to it now, from line `log`.",
   function(a)
@@ -42,8 +44,11 @@ method("get", { name = "string", log = "integer?" }, "One orb, with the progress
     o.log = rex.json.array(o.log or {})
     return o
   end)
-method("create", { name = "string" }, "Make an orb, a disposable NixOS machine. xyz makes orb-xyz. Answers at once with the state creating: call get until it is running.",
-  function(a) return api("POST", "orbs", { name = a.name }) end)
+method("create", { name = "string?", pattern = "string?", priority = "string?", ["for"] = "string?" },
+  "Make an orb, a disposable NixOS machine. xyz makes orb-xyz. Without a name it gets one, from pattern if there is one, such as bug-{noun}: use the name in the answer. priority is low, normal or high, and for is how long that lasts, such as 30m. Answers at once with the state creating: call get until it is running.",
+  function(a) return api("POST", "orbs", { name = a.name, pattern = a.pattern, priority = a.priority, ["for"] = a["for"] }) end)
+method("name", { pattern = "string?" }, "A free name, as an orb made without one gets. It isn't kept for you.",
+  function(a) return api("GET", "name" .. (a.pattern and "?pattern=" .. escape(a.pattern) or "")) end)
 method("start", { name = "string" }, "Start a stopped orb.", function(a) return api("POST", orb(a.name, "/start")) end)
 method("stop", { name = "string" }, "Stop an orb. Its files stay.", function(a) return api("POST", orb(a.name, "/stop")) end)
 method("rename", { name = "string", new = "string" }, "Rename an orb.",
@@ -52,6 +57,12 @@ method("update", { name = "string" }, "Apply the newest NixOS config. Answers at
   function(a) return api("POST", orb(a.name, "/update")) end)
 method("destroy", { name = "string" }, "Delete an orb and everything in it, for good.",
   function(a) return api("DELETE", orb(a.name)) end)
+method("priority", { name = "string", priority = "string", ["for"] = "string?" },
+  "Set how much of the pool an orb gets beside others: low, normal or high. for is how long low or high lasts, such as 30m; without it, until it is changed.",
+  function(a) return api("POST", orb(a.name, "/priority"), { priority = a.priority, ["for"] = a["for"] }) end)
+method("gc", { name = "string", ["in"] = "string?" }, "Mark an orb to be destroyed after a while, 1h if `in` is left out. Not while its shell is open. Marking it again replaces the time.",
+  function(a) return api("POST", orb(a.name, "/gc"), { ["in"] = a["in"] }) end)
+method("keep", { name = "string" }, "Take that mark away.", function(a) return api("DELETE", orb(a.name, "/gc")) end)
 method("exec", { name = "string", command = "array", root = "boolean?", timeout = "integer?" },
   'Run a command in an orb, such as ["uname","-a"], without a shell. Answers stdout, stderr, code and timed_out. timeout is in seconds, 30 by default and at most 120. Give rex a longer --timeout too: its own is 10s.',
   function(a)
@@ -72,7 +83,7 @@ method("config_get", {}, "All settings: key, type, value, default, set (false is
 method("config_set", { key = "string", value = "any?" }, "Change a setting. Without a value, it goes back to the default.",
   function(a) return setting(api("PATCH", "config", { key = a.key, value = a.value == nil and rex.json.null or a.value })) end)
 
-local function prompt(provider) return "prompt" .. (provider and orb(provider):gsub("^orbs", "") or "") end
+local function prompt(provider) return "prompt" .. (provider and "/" .. escape(provider) or "") end
 
 method("prompt_get", { provider = "string?" }, "The base prompt that agents in the orbs get: text, and default (true if it was not changed). With a provider, such as claude, the part only that one gets. Without, also lists the providers.",
   function(a) return api("GET", prompt(a.provider)) end)

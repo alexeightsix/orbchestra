@@ -77,11 +77,28 @@ local function action(name, title, keywords, fn)
   rex.action{ name = name, title = title, category = "Orbs", keywords = "orb machine vm " .. keywords, run = fn }
 end
 
+-- 5400 is "1h 30m".
+local function span(seconds)
+  local minutes = math.ceil(seconds / 60)
+  local h, m = math.floor(minutes / 60), minutes % 60
+  return h == 0 and m .. "m" or m == 0 and h .. "h" or h .. "h " .. m .. "m"
+end
+
+-- What there is to know about an orb beside its name.
+local function about(o)
+  local parts = { o.state }
+  if (o.priority or "normal") ~= "normal" then
+    parts[2] = o.priority .. " priority" .. ((o.priority_left or 0) > 0 and " for " .. span(o.priority_left) or "")
+  end
+  if (o.gc_left or 0) > 0 then parts[#parts + 1] = "destroyed in " .. span(o.gc_left) end
+  return table.concat(parts, ", ")
+end
+
 -- The orb that someone picks.
 local function pick(ctx, title)
   local items, found = {}, {}
   for _, o in ipairs(api(ctx, "GET", "/v1/orbs")) do
-    items[#items + 1] = { id = o.name, icon = "server", detail = o.state }
+    items[#items + 1] = { id = o.name, icon = "server", detail = about(o) }
     found[o.name] = o
   end
   if #items == 0 then error("There are no orbs. Make one with New Orb…", 0) end
@@ -90,8 +107,10 @@ local function pick(ctx, title)
 end
 
 action("orb_new", "New Orb…", "create", function(ctx)
-  local name = rex.ui.input{ title = "New Orb", placeholder = "xyz makes orb-xyz", confirm = "Create" }
-  if not name or name == "" then return end
+  local free = api(ctx, "GET", "/v1/name").name
+  local name = rex.ui.input{ title = "New Orb", placeholder = free, confirm = "Create" }
+  if not name then return end
+  if not name:find("%S") then name = free end
   go(api(ctx, "POST", "/v1/orbs", rex.json.encode{ name = name }).name)
 end)
 
@@ -113,6 +132,50 @@ action("orb_destroy", "Destroy Orb…", "delete remove", function(ctx)
     items = { { id = "no", title = "Keep it" }, { id = "yes", title = "Destroy " .. orb.name } },
   }
   if sure == "yes" then api(ctx, "DELETE", "/v1/orbs/" .. orb.name) end
+end)
+
+-- A time that someone picks or types, such as 30m. first are items to put before the times.
+local function pick_time(title, first)
+  local items = first or {}
+  for _, t in ipairs{ "30m", "1h", "4h", "24h" } do items[#items + 1] = { id = t } end
+  items[#items + 1] = { id = "other", title = "Another time…" }
+  local time = rex.ui.pick{ title = title, items = items }
+  if time == "other" then
+    time = rex.ui.input{ title = title, placeholder = "Like 90m or 2h", confirm = "Set" }
+  end
+  return time ~= "" and time or nil
+end
+
+action("orb_priority", "Orb Priority…", "share pool cpu memory low high", function(ctx)
+  local orb = pick(ctx, "Orb Priority")
+  if not orb then return end
+  local items = {}
+  for _, p in ipairs{ "high", "normal", "low" } do
+    items[#items + 1] = { id = p, detail = p == orb.priority and "now" or nil }
+  end
+  local priority = rex.ui.pick{ title = "Priority of " .. orb.name, items = items }
+  if not priority then return end
+  local body = { priority = priority }
+  if priority ~= "normal" then
+    local time = pick_time("How long?", { { id = "always", title = "Until it is changed" } })
+    if not time then return end
+    if time ~= "always" then body["for"] = time end
+  end
+  api(ctx, "POST", "/v1/orbs/" .. orb.name .. "/priority", rex.json.encode(body))
+end)
+
+action("orb_gc", "Destroy Orb Later…", "delete remove gc clean keep cancel", function(ctx)
+  local orb = pick(ctx, "Destroy Orb Later")
+  if not orb then return end
+  local marked = (orb.gc_left or 0) > 0
+  local time = pick_time("Destroy " .. orb.name .. " and everything in it, in",
+    marked and { { id = "keep", title = "Keep it", detail = about(orb) } } or nil)
+  if not time then return end
+  if time == "keep" then
+    api(ctx, "DELETE", "/v1/orbs/" .. orb.name .. "/gc")
+  else
+    api(ctx, "POST", "/v1/orbs/" .. orb.name .. "/gc", rex.json.encode{ ["in"] = time })
+  end
 end)
 
 -- Opens `orbs ...` in a floating panel over the current window, or closes it.

@@ -110,9 +110,9 @@ fetch() {
       "get the newest setup.sh. If it still happens, report it."
 }
 
-# quietly COMMAND...: its output only if it fails.
+# quietly COMMAND...: the end of its output, and only if it fails.
 quietly() {
-  "$@" >"$tmp/output" 2>&1 </dev/null || { cat "$tmp/output" >&2; return 1; }
+  "$@" >"$tmp/output" 2>&1 </dev/null || { tail -n 30 "$tmp/output" >&2; return 1; }
 }
 
 # write FILE: a new file from stdin, recorded for --uninstall.
@@ -131,6 +131,13 @@ write_root() {
 flakes() { nix --extra-experimental-features 'nix-command flakes' "$@"; }
 
 group_has() { id -nG "$@" | tr ' ' '\n' | grep -qx incus-admin; }
+# What the user's services run with, Rex's server too. With lingering, only a restart renews it.
+services_have_group() {
+  local gid pid
+  gid=$(getent group incus-admin | cut -d: -f3)
+  pid=$(systemctl show -p MainPID --value "user@$(id -u).service")
+  [ "$pid" = 0 ] || grep -qE "^Groups:.*\b$gid\b" "/proc/$pid/status"
+}
 # in_group COMMAND...: with the group incus-admin, which this shell may not have yet.
 in_group() { if group_has; then "$@"; else sg incus-admin -c "$*"; fi; }
 
@@ -396,6 +403,7 @@ PartOf=docker.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/bin/sh -c 'allow() { iptables -C DOCKER-USER "$@" 2>/dev/null || iptables -I DOCKER-USER "$@"; }; allow -i incusbr0 -j ACCEPT; allow -o incusbr0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT'
+ExecStop=-/bin/sh -c 'iptables -D DOCKER-USER -i incusbr0 -j ACCEPT; iptables -D DOCKER-USER -o incusbr0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT'
 
 [Install]
 WantedBy=docker.service
@@ -731,7 +739,7 @@ undo() {
 
   # git, ssh and the like may serve others by now.
   local kept
-  kept=$(values package | tr '\n' ' ')
+  kept=$(values package | sed -e '/^incus$/d' -e '/^tailscale$/d' | tr '\n' ' ')
   echo
   [ -z "$kept" ] || echo "These packages stay: $kept"
   for kept in $(values package); do case $kept in incus | tailscale) ;; *) forget package "$kept" ;; esac; done
@@ -923,6 +931,8 @@ undo_nix() {
   elif ask "Remove Nix, with everything that anyone installed with it?"; then
     quietly sudo /nix/nix-installer uninstall --no-confirm
     forget nix /nix/nix-installer
+    # Now they point nowhere.
+    if [ -L "$profile" ] && [ ! -e "$profile" ]; then rm "$profile"; fi
   fi
 }
 
@@ -1063,7 +1073,7 @@ if [ -n "$with_tailscale" ]; then
     fi
   fi
 fi
-if [ $os != mac ] && ! group_has; then
+if [ $os != mac ] && ! { group_has && services_have_group; }; then
   left="  - Restart this computer once, so that your programs get the group incus-admin.
 $left"
 fi

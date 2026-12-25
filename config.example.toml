@@ -32,6 +32,12 @@ tailscale = false
 [copy]
 # "~/.config/nvim" = ".config/nvim"
 
+# The name of an orb that is made without one, after orb-.
+[names]
+pattern = "{adjective}-{noun}" # also {number}, {date} and text: "fix-{noun}", "agent-{number}"
+# adjectives = ["red", "blue"] # your own words instead of the built-in ones
+# nouns = ["fox", "owl"]
+
 [orbstack]
 machine = "orbstack" # the NixOS configuration in the flake
 cpu = 0              # cores that all orbs share; 0 is what OrbStack is set to now

@@ -10,8 +10,8 @@
 //
 //	ssh -N -L /tmp/orbs.sock:/home/you/.local/state/orbs/api.sock host
 //
-// [Orb.Run], [Orb.Command] and [Orb.ShellCommand] do not work that way: they start a program
-// of the computer that has the orbs.
+// Commands in an orb only run from the computer that has the orbs: [Orb.Run] and the like
+// start a program there.
 //
 // Package api, below this one, is generated from the API's description, openapi.json.
 package client
@@ -36,7 +36,7 @@ import (
 // This file has what the API's description can't say: the socket, errors, waiting for an orb
 // and running a command in it. The calls themselves are in calls.go.
 
-// Client is a connection to the daemon.
+// Client asks the daemon.
 type Client struct {
 	calls *api.ClientWithResponses
 }
@@ -47,7 +47,7 @@ type Orb struct {
 	client *Client
 }
 
-// New connects to the daemon of this user, or to the socket in ORBS_SOCKET.
+// New returns a client of this user's daemon, or of the one whose socket is in ORBS_SOCKET.
 func New() *Client {
 	socket := os.Getenv("ORBS_SOCKET")
 	if socket == "" {
@@ -57,15 +57,15 @@ func New() *Client {
 	return NewAt(socket)
 }
 
-// NewAt connects to the daemon that has this socket.
+// NewAt returns a client of the daemon that has this socket.
 func NewAt(socket string) *Client {
 	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
 		var dialer net.Dialer
 		return dialer.DialContext(ctx, "unix", socket)
 	}
-	connection := &connection{http.Client{Transport: &http.Transport{DialContext: dial}}}
+	checked := &checkedClient{http.Client{Transport: &http.Transport{DialContext: dial}}}
 	// The only error is about a wrong address, and this one is right. Any host name will do.
-	calls, _ := api.NewClientWithResponses("http://orbs", api.WithHTTPClient(connection))
+	calls, _ := api.NewClientWithResponses("http://orbs", api.WithHTTPClient(checked))
 	return &Client{calls}
 }
 
@@ -86,10 +86,11 @@ func IsNotFound(err error) bool {
 // ErrNotRunning says that no daemon listens on the socket.
 var ErrNotRunning = errors.New("the daemon isn't running: start `orbs serve`")
 
-type connection struct{ http http.Client }
+// checkedClient turns answers that say no into an [Error], for all calls.
+type checkedClient struct{ http http.Client }
 
-// Do sends a request, and turns an answer that says no into an [Error].
-func (c *connection) Do(request *http.Request) (*http.Response, error) {
+// Do sends a request.
+func (c *checkedClient) Do(request *http.Request) (*http.Response, error) {
 	response, err := c.http.Do(request)
 	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED) {
 		return nil, ErrNotRunning
@@ -163,7 +164,35 @@ func (orb *Orb) command(ctx context.Context, body api.RunInOrbJSONRequestBody) (
 	return localCommand(ctx, answer.JSON200.Argv), nil
 }
 
-// localCommand is a program of this computer that reaches into the orb.
+// StartInShell starts a program, such as a coding agent, in the orb's shell and returns while
+// it runs. `orbs shell` then shows it, and gives the shell when it ends. It fails if someone
+// opened the shell before.
+func (orb *Orb) StartInShell(ctx context.Context, program string, arguments ...string) error {
+	script := []string{"-c", startInShell, "sh", program}
+	if _, err := orb.Run(ctx, "sh", append(script, arguments...)...); err != nil {
+		return err
+	}
+	return orb.setGitName(ctx)
+}
+
+// startInShell is for sh, with the program and its arguments as "$@". dtach keeps a terminal
+// open without a window; .orbs-shell is the one that `orbs shell` shows. In it the user's own
+// shell runs "$@", and then becomes a normal shell. No shell reads what is in the arguments.
+const startInShell = `shell=$(getent passwd "$(id -un)" | cut -d: -f7)
+exec dtach -n .orbs-shell -r winch "$shell" -ic '"$@"; exec "$0"' "$shell" "$@"`
+
+// setGitName makes commits in the orb the owner's. The daemon does that when it is asked how to
+// open the shell. After the program has started, because someone else could open the shell first.
+func (orb *Orb) setGitName(ctx context.Context) error {
+	_, err := orb.ShellCommand(ctx)
+	return err
+}
+
+// WillBeDeleted says that [Orb.DeleteIn] was called, and [Orb.Keep] was not. GCAt is when.
+func (orb *Orb) WillBeDeleted() bool { return !orb.GCAt.IsZero() }
+
+// localCommand makes a command from the daemon's answer: a program of this computer, such as
+// `orb` or `incus`, that reaches into the orb.
 func localCommand(ctx context.Context, words []string) *exec.Cmd {
 	return exec.CommandContext(ctx, words[0], words[1:]...)
 }

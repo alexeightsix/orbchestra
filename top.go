@@ -18,7 +18,13 @@ func (u *ui) drawList(width, height int) []string {
 	}
 	name = min(name, max(10, width/3))
 	const state = 10
-	bars := (width - 2 - name - 2 - state - 1 - 27) / 2
+	marks := 0 // only there if an orb has one
+	for _, o := range u.orbs {
+		if text := marksOf(o); text != "" {
+			marks = max(marks, len(text)+1)
+		}
+	}
+	bars := (width - 2 - name - 2 - state - 1 - marks - 27) / 2
 	if bars = min(bars, 30); bars < 4 {
 		bars = 0 // only the numbers
 	}
@@ -35,7 +41,7 @@ func (u *ui) drawList(width, height int) []string {
 		if len(u.orbs) == 1 {
 			count = "1 orb"
 		}
-		line := []span{{bold, "  " + pad("Pool", name) + "  "}, {"", pad(count, state) + " "}}
+		line := []span{{bold, "  " + pad("Pool", name) + "  "}, {"", pad(count, state) + " " + pad("", marks)}}
 		note := ""
 		if u.pool.Busy != "" {
 			note = "  Fewer cores while " + u.pool.Busy + " is open"
@@ -82,7 +88,7 @@ func (u *ui) drawList(width, height int) []string {
 		if o.Error != "" && o.State != "failed" {
 			text += "!" // what was last done to it failed
 		}
-		line := []span{{bold, mark}, {style, pad(plain(o.Name), name)}, {"", "  "}, {stateStyle(o), pad(plain(text), state)}, {"", " "}}
+		line := []span{{bold, mark}, {style, pad(plain(o.Name), name)}, {"", "  "}, {stateStyle(o), pad(plain(text), state)}, {"", " "}, {yellow, pad(marksOf(o), marks)}}
 		if about := progress(o); about != "" {
 			line = append(line, span{stateStyle(o), about})
 		} else if u.pool != nil {
@@ -96,6 +102,15 @@ func (u *ui) drawList(width, height int) []string {
 		lines = append(lines, "")
 	}
 	return append(lines, foot...)
+}
+
+// marksOf is an orb's priority, if that isn't normal, and when it is destroyed.
+func marksOf(o runtime.Orb) string {
+	text := marked(o)
+	if o.Priority != "normal" {
+		text = strings.TrimSpace(timed(o.Priority, o.PriorityLeft) + " " + text)
+	}
+	return text
 }
 
 // progress is what there is to say about an orb that isn't simply running or stopped.

@@ -1,18 +1,25 @@
 # Orbs, for coding agents
 
 An orb is a disposable NixOS machine. You can install and break anything in it, and the host
-stays as it was. Its name is `orb-` and a word; the commands take the word alone too.
+stays as it was. All names start with `orb-`. Every command takes both forms: `helper-1` is the
+same as `orb-helper-1`.
 
 ## Make one and use it
 
-    orbs create demo                      # returns when it can be used
+    orbs create demo                      # shows the progress, returns when it can be used
+    orbs create                           # without a name: prints the one it got, orb-velvet-comet
     orbs run demo uname -a                # one command, as the orb's user, in its home
     orbs run demo sh -c 'cd app && make'  # sh for anything with cd, &&, | or >
     orbs list --json
     orbs destroy demo                     # deletes it and everything in it, without asking
 
-`create` fails with the reason, and leaves no machine. The first one ever takes minutes, later
-ones seconds. `orbs run` starts a stopped orb. `orbs shell` needs a terminal: use `run`.
+`create` waits until the orb is ready: some seconds, but minutes for the first one ever and
+after a change of the config. If it fails it says why, and leaves no machine. A command that
+changes something prints one line when it is done, such as "Deleted orb-demo." `orbs run`
+starts a stopped orb. `orbs shell` needs a terminal: use `run`.
+
+In a script: `name=$(orbs create)`, or `orbs create --pattern 'fix-{noun}'`. The setting
+`names.pattern` is for all of them.
 
 ## Files
 
@@ -43,6 +50,14 @@ what the setting `open` says (`orbs config get open`).
   link; go on without it.
 - `creating`, `updating`, `stopping`, `destroying`: wait.
 - `failed`: it couldn't be made and is already removed. Read the logs, then create it again.
+
+## Destroy it later
+
+    orbs gc demo --in 2h                  # destroyed then; an hour without --in
+    orbs gc demo --cancel                 # keep it
+
+The user gets a notification of both. It waits while someone has `orbs shell` open, but not for
+`orbs run` or SSH: mark an orb when its work is done.
 
 ## From a program
 
@@ -77,7 +92,18 @@ With the driver Incus it is `incus.cpu` and `incus.memory`. Less applies within 
 does too, up to what the driver has: OrbStack itself only grows when it restarts, and `waiting`
 in the pool says so. Don't restart it, that stops everything in it: ask the user.
 
-Change this only when your task needs it. Tell the user, leave the host enough to stay usable,
+Beside other busy orbs, one with a high priority gets twice the part of a normal one, and one
+with a low priority half. What the others don't use is there for each of them.
+
+    orbs priority demo high --for 30m     # then normal again
+    orbs priority demo                    # shows it
+    orbs priority demo normal             # done earlier
+
+Use high only for work that really needs it, always with `--for`, and set it back when you are
+done. `orbs create` takes `--priority` and `--for` too, from when the orb is ready. In an orb,
+if the user gave you SSH to the host: `ssh HOST orbs priority $(hostname) high --for 30m`.
+
+Change the size of the pool only when your task needs it. Tell the user, leave the host enough to stay usable,
 and put it back when you are done: set the `configured` numbers that the pool showed before.
 On OrbStack `orbs config unset` does not do that, it keeps the size that was set last.
 

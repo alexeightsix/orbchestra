@@ -31,24 +31,46 @@ type limit struct {
 
 // limits shares the pool. If that is smaller than what is really there, one machine alone
 // has a memory limit too.
-func limits(used map[string]use, cores, mib int, whole, smaller bool) map[string]limit {
-	busy, sum := 0, use{}
-	for _, u := range used {
-		if u.cores > 0.5 {
-			busy++
+//
+// A limit is the most that a machine may take, so together they can be more than the pool.
+// Beside busy ones each has a part by its weight, and what they don't use on top. An orb with
+// more weight could never grow into its part if others were given all that it doesn't use yet:
+// so a core of that is kept for it.
+func limits(used map[string]use, weight map[string]float64, cores, mib int, whole, smaller bool) map[string]limit {
+	weightOf := func(name string) float64 {
+		if w := weight[name]; w > 0 {
+			return w
 		}
-		sum.cores += u.cores
+		return weights["normal"]
+	}
+	isBusy := func(u use) bool { return u.cores > 0.5 }
+	busy, most, sum := 0.0, 0.0, use{}
+	for name, u := range used {
+		if isBusy(u) {
+			busy += weightOf(name)
+		}
+		most = max(most, weightOf(name))
 		sum.mib += u.mib
 	}
 	free := math.Max(float64(mib)-spare-sum.mib, spare)
 	out := map[string]limit{}
 	for name, u := range used {
-		sharing := busy
-		if u.cores <= 0.5 {
-			sharing++ // an idle one gets its share when it wakes
+		w, sharing := weightOf(name), busy
+		if !isBusy(u) {
+			sharing += w // an idle one gets its share when it wakes
 		}
-		share := float64(cores) / float64(sharing)
-		c := math.Min(math.Max(share, float64(cores)-(sum.cores-u.cores)), float64(cores))
+		left := float64(cores)
+		for other, o := range used {
+			if other == name {
+				continue
+			}
+			taken := o.cores
+			if theirs := weightOf(other); theirs > w && isBusy(o) {
+				taken = max(taken, min(taken+1, float64(cores)*theirs/sharing))
+			}
+			left -= taken
+		}
+		c := math.Min(math.Max(float64(cores)*w/sharing, left), float64(cores))
 		if whole {
 			c = math.Max(1, math.Floor(c+0.25))
 		} else {
@@ -56,7 +78,7 @@ func limits(used map[string]use, cores, mib int, whole, smaller bool) map[string
 		}
 		m := 0
 		if len(used) > 1 || smaller {
-			m = int(u.mib+free) / 256 * 256
+			m = int(u.mib+math.Max(free*w/most, spare)) / 256 * 256
 		}
 		out[name] = limit{c, m}
 	}
@@ -81,20 +103,22 @@ type Pool struct {
 }
 
 type Size struct {
-	Cores  int `json:"cores"`
-	Memory int `json:"memory"`
+	Cores  int `json:"cores" about:"Whole cores."`
+	Memory int `json:"memory" about:"MiB."`
 }
 
 type Amount struct {
-	Cores  float64 `json:"cores"`
-	Memory int     `json:"memory"`
+	Cores  float64 `json:"cores" about:"Cores in use, on average since the last look."`
+	Memory int     `json:"memory" about:"MiB."`
 }
 
 type Usage struct {
-	Cores     float64 `json:"cores"`
-	Memory    int     `json:"memory"`
-	MaxCores  float64 `json:"max_cores"`
-	MaxMemory int     `json:"max_memory"`
+	Cores        float64 `json:"cores" about:"What it uses, on average since the last look."`
+	Memory       int     `json:"memory" about:"What it uses, in MiB."`
+	MaxCores     float64 `json:"max_cores" about:"The most it may use now."`
+	MaxMemory    int     `json:"max_memory" about:"The most it may use now, in MiB."`
+	Priority     string  `json:"priority" enum:"low normal high" about:"How much of the pool it gets beside others."`
+	PriorityLeft int     `json:"priority_left" about:"Seconds until it is normal again, or 0 without an end."`
 }
 
 // hostSize is what this computer has.
@@ -117,10 +141,12 @@ type counters struct {
 }
 
 type pool struct {
-	driver  driver.Driver
-	last    map[string]counters // by the machine's ID
-	current map[string]limit
-	actual  Size
+	driver   driver.Driver
+	last     map[string]counters // by the machine's ID
+	current  map[string]limit
+	actual   Size
+	ids      map[string]string // by name
+	priority func(id string) priority
 }
 
 // The last three are not the machine's own: the cores, the KiB in a page and the pages of the
@@ -136,12 +162,13 @@ func (p *pool) usage() (map[string]use, error) {
 	if err != nil {
 		return nil, err
 	}
-	p.actual = Size{}
+	p.actual, p.ids = Size{}, map[string]string{}
 	used, seen := map[string]use{}, map[string]counters{}
 	for _, m := range machines {
 		if !m.Running {
 			continue
 		}
+		p.ids[m.Name] = m.ID
 		var up, cpu, memory, cache float64
 		argv := p.driver.Argv(m.Name, driver.As{Root: true}, "sh", "-c", usageScript)
 		out, err := driver.RunInput(10*time.Second, nil, argv...)
@@ -223,8 +250,15 @@ func (p *pool) step() (*Pool, error) {
 	}
 	amount := func(u use) Amount { return Amount{math.Round(max(u.cores, 0)*100) / 100, int(max(u.mib, 0))} }
 	shown.Free, shown.Others = amount(free), amount(others)
+	priorities, weight := map[string]priority{}, map[string]float64{}
+	for name := range used {
+		if ours(name) {
+			priorities[name] = p.priority(p.ids[name])
+			weight[name] = weights[priorities[name].Level]
+		}
+	}
 	now := map[string]limit{}
-	for name, l := range limits(used, cores, mib, p.driver.WholeCores(), smaller) {
+	for name, l := range limits(used, weight, cores, mib, p.driver.WholeCores(), smaller) {
 		if !ours(name) {
 			continue // not made by orbs: it only counts as taken
 		}
@@ -243,7 +277,8 @@ func (p *pool) step() (*Pool, error) {
 		if most == 0 {
 			most = mib
 		}
-		shown.Machines[name] = Usage{math.Round(used[name].cores*100) / 100, int(used[name].mib), l.cores, most}
+		shown.Machines[name] = Usage{math.Round(used[name].cores*100) / 100, int(used[name].mib), l.cores, most,
+			priorities[name].Level, priorities[name].left(time.Now())}
 	}
 	p.current = now
 	return shown, nil

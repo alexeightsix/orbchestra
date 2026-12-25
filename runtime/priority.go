@@ -34,10 +34,16 @@ func newPriority(level, length string) (p priority, err error) {
 	if level == "normal" {
 		return p, fail(400, "Normal has no end: a duration goes with low or high.")
 	}
-	if p.length, err = time.ParseDuration(length); err != nil || p.length <= 0 {
-		return p, fail(400, "%q is not a duration, like 30m or 2h.", length)
+	p.length, err = duration(length)
+	return p, err
+}
+
+func duration(text string) (time.Duration, error) {
+	d, err := time.ParseDuration(text)
+	if err != nil || d <= 0 {
+		return 0, fail(400, "%q is not a duration, like 30m or 2h.", text)
 	}
-	return p, nil
+	return d, nil
 }
 
 // from starts its time. Round leaves only the wall clock, which goes on while the computer
@@ -62,15 +68,20 @@ func (p priority) left(now time.Time) int {
 	if p.length > 0 {
 		return max(1, int(p.length.Seconds()))
 	}
-	if p.Until.IsZero() {
-		return 0
-	}
-	return max(1, int(p.Until.Sub(now.Round(0)).Seconds()))
+	return secondsTo(p.Until, now)
 }
 
-func readPriorities() map[string]priority {
-	all := map[string]priority{}
-	data, err := os.ReadFile(statePath("priorities.json"))
+func secondsTo(at, now time.Time) int {
+	if at.IsZero() {
+		return 0
+	}
+	return max(1, int(at.Sub(now.Round(0)).Seconds()))
+}
+
+// readJSON reads what is kept by machine.
+func readJSON[T any](name string) map[string]T {
+	all := map[string]T{}
+	data, err := os.ReadFile(statePath(name))
 	if err == nil {
 		err = json.Unmarshal(data, &all)
 	}
@@ -78,6 +89,14 @@ func readPriorities() map[string]priority {
 		log.Print(err)
 	}
 	return all
+}
+
+func writeJSON(name string, value any) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	return writeState(name, data)
 }
 
 // priorityOf is by the machine's ID, which a rename doesn't change.
@@ -100,16 +119,12 @@ func (r *Runtime) keepPriority(id string, p priority) error {
 			delete(r.priorities, id)
 		}
 	}
-	data, err := json.Marshal(r.priorities)
-	if err != nil {
-		return err
-	}
-	return writeState("priorities.json", data)
+	return writeJSON("priorities.json", r.priorities)
 }
 
 // SetPriority replaces the orb's priority, and its end.
 func (r *Runtime) SetPriority(name, level, length string) (Orb, error) {
-	name, err := clean(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return Orb{}, err
 	}

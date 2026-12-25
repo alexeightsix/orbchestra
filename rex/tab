@@ -6,6 +6,8 @@ name=$1
 # get FIELD: state or notified. Nothing if the orb is gone or the daemon is down.
 get() { @orbs@ api GET "/v1/orbs/$name?log=999999" 2>/dev/null | sed -nE "s/.*\"$1\":\"?([a-z]+).*/\1/p"; }
 
+gone() { [[ $(@orbs@ api GET "/v1/orbs/$name" 2>&1) == *"There is no "* ]]; }
+
 # status STATE TEXT [KIND]: the tab's spinner or mark (OSC 7501).
 status() { printf '\e]7501;state=%s:app=orbs:msg=%s%s\e\\' "$1" "$(printf %s "$2" | base64 | tr -d '\n')" "${3:+:kind=$3}"; }
 # OSC 777, unless the daemon told the desktop itself.
@@ -23,7 +25,7 @@ failed() {
     case $(get state) in
     creating | updating | login) exec "$0" "$name" ;;
     # Destroyed. The daemon itself forgets a failed one after 5 minutes.
-    '') if ((SECONDS < 280)) && @orbs@ list >/dev/null 2>&1; then exit; fi ;;
+    '') if ((SECONDS < 280)) && gone; then exit; fi ;;
     esac
   done
   case $(get state) in

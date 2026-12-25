@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -49,6 +50,7 @@ type ui struct {
 type prompt struct {
 	label, verb string
 	text        []rune
+	hint        string // what an empty text means
 	at          int
 	sending     bool
 	// send returns what to do in the main loop when it went well.
@@ -211,6 +213,19 @@ func (u *ui) act(doing, method, path string) {
 	u.lookNow()
 }
 
+// change is for what is quick: it only says what went wrong.
+func (u *ui) change(method, path string, body any) {
+	u.background(func() func() {
+		err := call(method, path, body, nil)
+		return func() {
+			if err != nil {
+				u.fail(err.Error())
+			}
+			u.lookNow()
+		}
+	})
+}
+
 func orbPath(name string) string { return "/v1/orbs/" + url.PathEscape(name) }
 
 func (u *ui) key(key string) {
@@ -306,6 +321,16 @@ func (u *ui) listKey(key string) {
 			err := call("POST", "/v1/orbs", map[string]string{"name": name}, &made)
 			return func() { u.include(made, "") }, err
 		})
+		p := u.prompt
+		u.background(func() func() {
+			var free struct{ Name string }
+			err := call("GET", "/v1/name", nil, &free)
+			return func() {
+				if err == nil { // without it, an empty name gets one too
+					p.hint = free.Name
+				}
+			}
+		})
 	}
 	if o.Name == "" {
 		return
@@ -324,6 +349,15 @@ func (u *ui) listKey(key string) {
 			u.act("Stopping "+o.Name+"…", "POST", orbPath(o.Name)+"/stop")
 		} else {
 			u.act("Starting "+o.Name+"…", "POST", orbPath(o.Name)+"/start")
+		}
+	case "P":
+		next := map[string]string{"normal": "high", "high": "low", "low": "normal"}[o.Priority]
+		u.change("POST", orbPath(o.Name)+"/priority", map[string]string{"priority": next})
+	case "m":
+		if o.GCLeft > 0 {
+			u.change("DELETE", orbPath(o.Name)+"/gc", nil)
+		} else {
+			u.change("POST", orbPath(o.Name)+"/gc", nil)
 		}
 	case "u":
 		u.act("Updating "+o.Name+"…", "POST", orbPath(o.Name)+"/update")
@@ -432,8 +466,9 @@ func (u *ui) promptKey(key string) {
 	switch key {
 	case "enter":
 		p.sending = true
+		text := cmp.Or(string(p.text), p.hint)
 		u.background(func() func() {
-			then, err := p.send(string(p.text))
+			then, err := p.send(text)
 			return func() {
 				p.sending = false
 				if u.prompt != p {
@@ -624,6 +659,8 @@ s                start or stop
 u                update: apply the flake as it is now
 l                its log
 d                destroy it and everything in it, after a question
+m                mark it, or not: it is destroyed in an hour (orbs gc)
+P                its priority: high, low, normal ("orbs priority" can give it an end)
 c                settings
 p                the prompt that agents in orbs get, in your editor
 q Ctrl+C         quit
@@ -762,6 +799,9 @@ func (u *ui) drawPrompt(width int) string {
 	if p.at < len(p.text) {
 		under, rest = string(p.text[p.at]), string(p.text[p.at+1:])
 	}
+	if hint := []rune(p.hint); len(p.text) == 0 && len(hint) > 0 {
+		return u.render(width, span{bold, label}, span{reverse, string(hint[0])}, span{dim, string(hint[1:])})
+	}
 	return u.render(width, span{bold, label}, span{"", string(p.text[from:p.at])}, span{reverse, under}, span{"", rest})
 }
 
@@ -794,7 +834,7 @@ func (u *ui) keyLine(width int) string {
 			if o.State == "running" {
 				s = "stop"
 			}
-			keys = [][2]string{{"enter", "shell"}, {"n", "new"}, {"d", "destroy"}, {"s", s}, {"l", "log"}, {"r", "rename"}, {"u", "update"}}
+			keys = [][2]string{{"enter", "shell"}, {"n", "new"}, {"d", "destroy"}, {"s", s}, {"l", "log"}, {"r", "rename"}, {"u", "update"}, {"P", "priority"}, {"m", "gc"}}
 		}
 		keys = append(keys, [2]string{"c", "settings"}, [2]string{"p", "prompt"})
 	}

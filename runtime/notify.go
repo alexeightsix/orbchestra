@@ -15,7 +15,7 @@ import (
 var notifyFailed sync.Once
 
 // notify shows a notification on the desktop, and says whether there was one to show it on.
-func notify(name, text string) bool {
+var notify = func(name, text string) bool {
 	var argv []string
 	if goruntime.GOOS == "darwin" {
 		// The text is an argument: in the script it could be code.

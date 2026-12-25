@@ -23,7 +23,7 @@ func TestLimits(t *testing.T) {
 		for i, c := range used {
 			m[string(rune('a'+i))] = use{c, 500}
 		}
-		out := limits(m, 4, 8192, true, false)
+		out := limits(m, nil, 4, 8192, true, false)
 		for i := range used {
 			got = append(got, out[string(rune('a'+i))].cores)
 		}
@@ -48,6 +48,7 @@ type fake struct {
 	machines []driver.Machine
 	limited  []string
 	prompted chan string
+	attached string   // yes or no
 	size     []string // cores, KiB in a page, pages
 }
 
@@ -70,6 +71,9 @@ func (f *fake) Argv(name string, _ driver.As, command ...string) []string {
 	if command[len(command)-1] == promptScript {
 		f.prompted <- name
 	}
+	if command[len(command)-1] == attachedScript {
+		return []string{"echo", f.attached}
+	}
 	if command[len(command)-1] == usageScript {
 		return append([]string{"echo", "100", "0", "2147483648", "0"}, f.size...) // 2 GiB in use
 	}
@@ -80,7 +84,8 @@ func (f *fake) Argv(name string, _ driver.As, command ...string) []string {
 func TestPoolOfOthers(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	f := &fake{machines: []driver.Machine{{ID: "1", Name: "orb-a", Running: true}, {ID: "2", Name: "mine", Running: true}}}
-	shown, err := (&pool{driver: f}).step()
+	normal := func(string) priority { return priority{Level: "normal"} }
+	shown, err := (&pool{driver: f, priority: normal}).step()
 	if err != nil || !reflect.DeepEqual(f.limited, []string{"orb-a"}) || len(shown.Machines) != 1 {
 		t.Fatalf("limited %v, shown %+v, %v", f.limited, shown, err)
 	}
@@ -90,13 +95,13 @@ func TestPoolOfOthers(t *testing.T) {
 
 	// The settings ask for 4 cores and 8 GiB, but the driver was not restarted yet.
 	f.size = []string{"2", "4", "1048576"}
-	shown, err = (&pool{driver: f}).step()
+	shown, err = (&pool{driver: f, priority: normal}).step()
 	if err != nil || shown.Cores != 2 || shown.Memory != 4096 || shown.Configured != (Size{4, 8192}) || shown.Others.Memory != 2048 || shown.Free.Memory != 0 {
 		t.Errorf("shared %+v, %v", shown, err)
 	}
 	// Lowered: also one orb alone is held to it.
 	f.machines, f.size = f.machines[:1], []string{"8", "4", "4194304"}
-	if shown, err = (&pool{driver: f}).step(); err != nil || shown.Machines["orb-a"].MaxMemory != (8192-spare)/256*256 {
+	if shown, err = (&pool{driver: f, priority: normal}).step(); err != nil || shown.Machines["orb-a"].MaxMemory != (8192-spare)/256*256 {
 		t.Errorf("shared %+v, %v", shown, err)
 	}
 }
@@ -130,7 +135,7 @@ func TestSweep(t *testing.T) {
 func TestCreateWhileOff(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	r := New(&off{fake{machines: []driver.Machine{{ID: "1", Name: "orb-a"}}}})
-	if _, err := r.Create("a"); err == nil {
+	if _, err := r.Create("a", "", ""); err == nil {
 		t.Error("orb-a was made again")
 	}
 }
@@ -271,5 +276,171 @@ func TestModule(t *testing.T) {
 	write(module+"/tools/a.nix", "2")
 	if other, _ := pack(flake, "m", module); other.id == first.id {
 		t.Error("other content is the same build")
+	}
+}
+
+// Orbs that all want everything settle on parts by weight, which fit in the pool.
+func TestWeights(t *testing.T) {
+	for _, c := range []struct {
+		cores   int
+		weights []float64
+		busy    []bool
+		want    []float64
+	}{
+		{4, []float64{4, 2}, []bool{true, true}, []float64{3, 1}},
+		{4, []float64{1, 2}, []bool{true, true}, []float64{1, 3}},
+		{10, []float64{4, 2, 1}, []bool{true, true, true}, []float64{6, 3, 1}},
+		{12, []float64{4, 2, 2}, []bool{true, true, true}, []float64{6, 3, 3}},
+		{12, []float64{4, 2}, []bool{false, true}, []float64{8, 12}}, // idle: its part waits for it
+		{12, []float64{4, 2}, []bool{true, false}, []float64{12, 4}},
+		{4, []float64{1}, []bool{true}, []float64{4}},
+	} {
+		// Each begins with the same, as the kernel shares.
+		used, weight := map[string]use{}, map[string]float64{}
+		names := []string{"a", "b", "c"}[:len(c.weights)]
+		for i, name := range names {
+			weight[name] = c.weights[i]
+			used[name] = use{0, 1000}
+			if c.busy[i] {
+				used[name] = use{float64(c.cores) / float64(len(names)), 1000}
+			}
+		}
+		var out map[string]limit
+		for range 10 {
+			out = limits(used, weight, c.cores, 8192, true, false)
+			all := 0.0
+			for i, name := range names {
+				if c.busy[i] {
+					all += out[name].cores
+				}
+			}
+			for i, name := range names {
+				if c.busy[i] {
+					used[name] = use{out[name].cores * min(1, float64(c.cores)/all), 1000}
+				}
+			}
+		}
+		sum := 0.0
+		for i, name := range names {
+			if out[name].cores != c.want[i] {
+				t.Errorf("%v of %d: %s has %v, want %v", c.weights, c.cores, name, out[name].cores, c.want[i])
+			}
+			if c.busy[i] {
+				sum += out[name].cores
+			}
+			if m := out[name].mib; m != 0 && (m < 1000+spare/2 || m > 8192) {
+				t.Errorf("%v: %s has %d MiB", c.weights, name, m)
+			}
+		}
+		if sum > float64(c.cores) {
+			t.Errorf("%v: %v cores of %d", c.weights, sum, c.cores)
+		}
+	}
+	out := limits(map[string]use{"a": {0, 1000}, "b": {0, 1000}}, map[string]float64{"a": 4}, 4, 8192, true, false)
+	if out["a"].mib <= out["b"].mib {
+		t.Errorf("memory: %v", out)
+	}
+}
+
+func TestPriorityEnds(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	for _, bad := range [][2]string{{"top", ""}, {"high", "0s"}, {"high", "-1m"}, {"high", "soon"}, {"normal", "1h"}, {"", "1h"}} {
+		if _, err := newPriority(bad[0], bad[1]); err == nil {
+			t.Errorf("took %q for %q", bad[0], bad[1])
+		}
+	}
+	p, err := newPriority("high", "30m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := New(&fake{}).keepPriority("1", p); err != nil {
+		t.Fatal(err)
+	}
+	kept, now := New(&fake{}).priorities["1"], time.Now() // as after a restart of the daemon
+	if got := kept.at(now.Add(29 * time.Minute)); got.Level != "high" {
+		t.Errorf("before its end: %+v", got)
+	}
+	if got := kept.at(now.Add(31 * time.Minute)); got.Level != "normal" || got.left(now) != 0 {
+		t.Errorf("after its end: %+v", got)
+	}
+}
+
+func TestNames(t *testing.T) {
+	for _, a := range adjectives {
+		for _, n := range nouns {
+			if name := a + "-" + n; !valid.MatchString(prefix+name) || len(name) > 16 {
+				t.Errorf("%s is no good", name)
+			}
+		}
+	}
+	day := time.Date(2026, 3, 9, 0, 0, 0, 0, time.Local)
+	own := Names{Adjectives: []string{"red"}, Nouns: []string{"fox", "owl"}}
+	for _, c := range []struct{ pattern, taken, want string }{
+		{"{adjective}-{noun}", "orb-red-fox", "orb-red-owl"},
+		{"orb-{noun}", "orb-owl", "orb-fox"}, // not orb-orb-
+		{"agent-{number}", "orb-agent-1 orb-agent-2 orb-agent-4", "orb-agent-3"},
+		{"{date}-{number}", "", "orb-0309-1"},
+		{"{noun}", "orb-fox orb-owl", ""},
+		{"fix", "", ""},
+		{"{date}", "", ""},
+		{"{animal}-{noun}", "", ""},
+		{"-{noun}", "", ""},
+		{"{noun", "", ""},
+		{strings.Repeat("x", 40) + "-{noun}", "", ""},
+	} {
+		own.Pattern = c.pattern
+		got, err := own.pick(func(name string) bool { return slices.Contains(strings.Fields(c.taken), name) }, day)
+		if got != c.want || (err == nil) != (c.want != "") {
+			t.Errorf("%s: got %q, %v, want %q", c.pattern, got, err, c.want)
+		}
+	}
+	own = Names{Pattern: "{noun}", Nouns: []string{"fox", "Bad word"}}
+	if err := own.check(); err == nil || !strings.Contains(err.Error(), "Bad word") {
+		t.Errorf("a bad word: %v", err)
+	}
+}
+
+// Only what is marked goes, at its time, and not under someone's hands.
+func TestCollect(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	var told []string
+	old := notify
+	notify = func(_, text string) bool { told = append(told, text); return true }
+	defer func() { notify = old }()
+	f := &fake{attached: "yes", machines: []driver.Machine{{ID: "1", Name: "orb-a", Running: true}, {ID: "2", Name: "orb-b"}, {ID: "3", Name: "orb-c"}}}
+	r := New(f)
+	look := func(want string, now, last time.Time) {
+		t.Helper()
+		if err := r.collect(now, last); err != nil {
+			t.Fatal(err)
+		}
+		var left []string
+		for _, m := range f.machines {
+			left = append(left, m.Name)
+		}
+		if got := strings.Join(left, " "); got != want {
+			t.Errorf("left %q, want %q", got, want)
+		}
+	}
+	for _, name := range []string{"a", "b"} {
+		if _, err := r.SetGC(name, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.CancelGC("b")
+	r.Rename("a", "new")
+	now := time.Now()
+	look("orb-new orb-b orb-c", now.Add(59*time.Minute), now.Add(59*time.Minute))
+	due := now.Add(61 * time.Minute)
+	look("orb-new orb-b orb-c", due, due) // its shell is open
+	f.attached = "no"
+	r = New(f)
+	look("orb-new orb-b orb-c", due, time.Time{}) // the daemon was off
+	look("orb-new orb-b orb-c", due.Add(4*time.Minute), due.Add(4*time.Minute))
+	look("orb-b orb-c", due.Add(6*time.Minute), due.Add(6*time.Minute))
+	want := []string{"orb-a is deleted in 1h. Keep it: orbs gc orb-a --cancel", "orb-b is deleted in 1h. Keep it: orbs gc orb-b --cancel",
+		"orb-new is deleted in 5m. Keep it: orbs gc orb-new --cancel", "orb-new is deleted. What was done to it: orbs logs orb-new"}
+	if !reflect.DeepEqual(told, want) || len(r.marks) > 0 {
+		t.Errorf("told %q, marks %v", told, r.marks)
 	}
 }

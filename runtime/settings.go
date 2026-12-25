@@ -25,14 +25,14 @@ import (
 // Setting is what the API answers about one.
 type Setting struct {
 	Key         string   `json:"key" about:"As in config.toml, with dots: orbstack.cpu"`
-	Type        string   `json:"type" enum:"string bool int list table"`
-	Value       any      `json:"value"`
-	Default     any      `json:"default"`
+	Type        string   `json:"type" enum:"string bool int list table" about:"A table has a line for each entry, with a key of its own."`
+	Value       any      `json:"value" about:"In effect. Of the setting's type; a table is an object."`
+	Default     any      `json:"default" about:"What it is when it isn't set."`
 	Set         bool     `json:"set" about:"It is in config.toml."`
-	Description string   `json:"description"`
-	Choices     []string `json:"choices,omitempty"`
+	Description string   `json:"description" about:"What it does."`
+	Choices     []string `json:"choices,omitempty" about:"The only values it can have, if there are such."`
 	Min         int      `json:"min,omitempty" about:"The least it can be, if there is a range."`
-	Max         int      `json:"max,omitempty"`
+	Max         int      `json:"max,omitempty" about:"The most it can be, if there is a range."`
 	Zero        string   `json:"zero,omitempty" about:"What 0 means, if it can be 0 outside that range."`
 
 	path  toml.Key
@@ -253,6 +253,11 @@ func SetSetting(key string, value json.RawMessage) (Setting, error) {
 			return s, err
 		}
 		_, line, _ = strings.Cut(strings.TrimSpace(string(text)), " = ")
+	}
+	if s.path[0] == "names" {
+		if err := want.Names.check(); err != nil {
+			return s, err
+		}
 	}
 	unsafe := fail(409, "%s is written in a way that can't be changed safely from here. Edit %s.", s.path, path)
 	text, ok := edit(string(old), s, line)

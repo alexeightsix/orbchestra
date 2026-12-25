@@ -4,19 +4,38 @@ import (
 	"encoding/json"
 	"reflect"
 	"strings"
+	"time"
 )
 
 // Schema describes the API as an OpenAPI document, made from the routes and the types.
 func Schema() any {
 	types := map[string]any{}
 	paths := map[string]map[string]any{}
-	failed := content("What is wrong: 400 the request, 404 no such orb, 409 not in its present state, 500 anything else.",
-		schemaOf(reflect.TypeFor[problem](), types))
+	failed := map[string]any{}
+	for status, about := range errorStatuses {
+		failed[status] = content(about, schemaOf(reflect.TypeFor[problem](), types))
+	}
 	for _, route := range routes() {
 		method, path, _ := strings.Cut(route.call, " ")
-		call := map[string]any{
-			"summary":   route.about,
-			"responses": map[string]any{"200": content("Done.", schemaOf(reflect.TypeOf(route.answer), types)), "default": failed},
+		answer := schemaOf(reflect.TypeOf(route.answer), types)
+		if reflect.TypeOf(route.answer) != nil && reflect.TypeOf(route.answer).Kind() == reflect.Pointer {
+			answer = map[string]any{"oneOf": []any{answer, map[string]any{"type": "null"}}}
+		}
+		responses := map[string]any{"200": content("Done.", answer)}
+		for _, status := range route.fails(method, path) {
+			responses[status] = failed[status]
+		}
+		group := strings.Split(path, "/")[2]
+		if group == "name" {
+			group = "orbs"
+		}
+		call := map[string]any{"operationId": route.id, "tags": []string{group}, "responses": responses}
+		summary, more, ok := strings.Cut(route.about, ". ")
+		if call["summary"] = summary; ok {
+			call["summary"], call["description"] = summary+".", more
+		}
+		if route.cli != "" {
+			call["x-cli"] = route.cli
 		}
 		var parameters []any
 		if _, rest, ok := strings.Cut(path, "{"); ok {
@@ -29,7 +48,12 @@ func Schema() any {
 			parameters = append(parameters, map[string]any{"name": name, "in": "path", "required": true, "description": about, "schema": text})
 		}
 		if name, about, ok := strings.Cut(route.query, ": "); ok {
-			parameters = append(parameters, map[string]any{"name": name, "in": "query", "description": about, "schema": map[string]any{"type": "string"}})
+			kind := map[string]any{"type": "string"}
+			if name == "log" {
+				kind = map[string]any{"type": "integer", "minimum": 0}
+			}
+			about = strings.ToUpper(about[:1]) + about[1:] + "."
+			parameters = append(parameters, map[string]any{"name": name, "in": "query", "description": about, "schema": kind})
 		}
 		if parameters != nil {
 			call["parameters"] = parameters
@@ -45,7 +69,7 @@ func Schema() any {
 	return map[string]any{
 		"openapi": "3.1.0",
 		"info": map[string]any{"title": "orbs", "version": "1",
-			"description": "Disposable NixOS machines for coding agents. The API is on a unix socket that only its user can open: ~/.local/state/orbs/api.sock, or what ORBS_SOCKET says. `orbs api METHOD PATH [JSON]` calls it. GET /v1/config describes the settings."},
+			"description": "Disposable NixOS machines for coding agents. The API is on a unix socket that only its user can open: ~/.local/state/orbs/api.sock, or what ORBS_SOCKET says. `orbs api METHOD PATH [JSON]` calls it. GET /v1/config describes the settings. A string with the format go-duration is like 30m, 2h or 1h30m."},
 		"servers":    []any{map[string]any{"url": "http://orbs", "description": "Any host name will do on the socket."}},
 		"paths":      paths,
 		"components": map[string]any{"schemas": types},
@@ -53,7 +77,33 @@ func Schema() any {
 }
 
 type problem struct {
-	Error string `json:"error"`
+	Error string `json:"error" about:"One sentence for a person."`
+}
+
+var errorStatuses = map[string]string{
+	"400": "The request is wrong: the error says what.",
+	"404": "There is no such orb, or no log of it.",
+	"409": "Not possible as things are now, such as an orb that is being made or a name that is taken.",
+	"500": "Anything else, such as a command of the driver that failed.",
+	"503": "The driver is off, so nobody knows if there is such an orb.",
+}
+
+// fails lists the statuses other than 200 that a call can have.
+func (r route) fails(method, path string) []string {
+	statuses := []string{"500"}
+	if r.takes != "" || r.query != "" || strings.Contains(path, "{") {
+		statuses = append(statuses, "400")
+	}
+	if strings.Contains(path, "{name}") {
+		statuses = append(statuses, "404")
+		if !strings.HasSuffix(path, "/logs") {
+			statuses = append(statuses, "503")
+		}
+	}
+	if method != "GET" && !strings.Contains(path, "prompt") || path == "/v1/name" {
+		statuses = append(statuses, "409")
+	}
+	return statuses
 }
 
 func content(about string, schema any) map[string]any {
@@ -76,7 +126,7 @@ func takes(fields string, types map[string]any) any {
 			}
 		}
 	}
-	return map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{
+	return map[string]any{"required": len(required) > 0, "content": map[string]any{"application/json": map[string]any{
 		"schema": map[string]any{"type": "object", "properties": properties, "required": required}}}}
 }
 
@@ -88,6 +138,9 @@ func property(field reflect.StructField, types map[string]any) any {
 	if values := field.Tag.Get("enum"); values != "" {
 		schema["enum"] = strings.Fields(values)
 	}
+	if format := field.Tag.Get("format"); format != "" {
+		schema["format"] = format
+	}
 	return schema
 }
 
@@ -97,6 +150,9 @@ func schemaOf(t reflect.Type, types map[string]any) map[string]any {
 	}
 	if t == reflect.TypeFor[json.RawMessage]() {
 		return map[string]any{}
+	}
+	if t == reflect.TypeFor[time.Time]() {
+		return map[string]any{"type": "string", "format": "date-time"}
 	}
 	switch t.Kind() {
 	case reflect.Pointer:
@@ -114,7 +170,8 @@ func schemaOf(t reflect.Type, types map[string]any) map[string]any {
 	case reflect.Map:
 		return map[string]any{"type": "object", "additionalProperties": schemaOf(t.Elem(), types)}
 	case reflect.Struct:
-		if types[t.Name()] == nil {
+		name := strings.ToUpper(t.Name()[:1]) + t.Name()[1:]
+		if types[name] == nil {
 			properties, required := map[string]any{}, []string{}
 			for i := range t.NumField() {
 				field := t.Field(i)
@@ -127,9 +184,9 @@ func schemaOf(t reflect.Type, types map[string]any) map[string]any {
 					required = append(required, name)
 				}
 			}
-			types[t.Name()] = map[string]any{"type": "object", "properties": properties, "required": required}
+			types[name] = map[string]any{"type": "object", "properties": properties, "required": required}
 		}
-		return map[string]any{"$ref": "#/components/schemas/" + t.Name()}
+		return map[string]any{"$ref": "#/components/schemas/" + name}
 	}
 	return map[string]any{} // anything
 }

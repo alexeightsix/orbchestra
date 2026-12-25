@@ -60,6 +60,11 @@ rm -rf /var/lib/tailscale/* /etc/machine-id /etc/ssh/ssh_host_*; systemd-machine
 		return err
 	}
 	r.applyPrompt(name)
+	if m, _, err := r.find(name); err != nil {
+		return err
+	} else if err := r.keepPriority(m.ID, j.priority); err != nil {
+		return err
+	}
 	if err := r.unfinished(name, false); err != nil {
 		return err
 	}

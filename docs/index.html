@@ -87,6 +87,26 @@ dd small { color: var(--quiet); font-size: .875rem; display: block; }
   dl.keys dd { margin-top: 0; }
 }
 
+/* A call or type of the API: one row, and the rest when it is opened. */
+.call { border-top: 1px dashed var(--edge); max-width: 58rem; }
+.call:last-of-type { border-bottom: 1px dashed var(--edge); }
+.call > summary { display: grid; grid-template-columns: 16px minmax(0, 19rem) minmax(0, 1fr); gap: 0 12px; padding: 9px 6px 9px 0; cursor: pointer; list-style: none; }
+.call > summary::-webkit-details-marker { display: none; }
+.call > summary::before { content: ""; width: 7px; height: 7px; margin: 8px 0 0 3px; border: solid var(--link); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+.call[open] > summary::before { transform: rotate(45deg); }
+.call > summary:hover { background: var(--paper); }
+.call .name { font: .84375rem/1.6 var(--mono); overflow-wrap: anywhere; }
+.call .name b { display: inline-block; min-width: 4.2em; font-weight: 600; color: var(--name); }
+.call .about { color: var(--quiet); font-size: .9375rem; }
+.more { padding: 6px 0 14px 28px; }
+.more h4 { margin: 0 0 8px; font-size: .9375rem; font-weight: 600; }
+@container (min-width: 760px) { .more > dl.keys { grid-template-columns: 130px minmax(0, 1fr); } }
+@container (max-width: 640px) {
+  .call > summary { grid-template-columns: 16px minmax(0, 1fr); }
+  .call .about { grid-column: 2; }
+  .more { padding-left: 0; }
+}
+
 /* The orb. The script moves it, only along lines that are free of text. */
 main { position: relative; }
 .ball {
@@ -240,6 +260,12 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 .live > .tab > .snippet:nth-child(2), .live > .tab > .tabs:nth-child(2) > .row { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
 .live > .tab > .tabs:nth-child(2) > .row { background: var(--paper); }
 .live > .tab > .tabs:nth-child(2) > .row button[aria-selected=true] { background: var(--head); }
+/* In tabs, the language needs no line of its own: Copy goes up into the row. */
+.live > .tab > .snippet:nth-child(2):not(:has(> .file)) { overflow: visible; }
+.live > .tab > .snippet:nth-child(2):not(:has(> .file)) > figcaption { display: none; }
+.live > .tab > .snippet:nth-child(2):not(:has(> .file)) > pre { border-radius: 0 0 6px 6px; }
+.live > .tab > .snippet:nth-child(2):not(:has(> .file)) > button { top: -37px; background: var(--head); }
+.live > .tab > .tabs:nth-child(2) .snippet > button { background: var(--paper) !important; }
 @media (max-width: 600px) { .row button { padding: 2px 13px 0; } }
 @media print {
   .row { display: none; }
@@ -523,7 +549,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <section class="part"><h3 id="every"><a href="#every">Every command</a></h3><div>
 <dl class="keys">
 <dt id="cmd-orbs"><a href="#cmd-orbs">orbs</a></dt><dd>All of this <a href="#screen">on one screen</a>.</dd>
-<dt id="cmd-create"><a href="#cmd-create">orbs create NAME</a></dt><dd>Makes an orb and shows the progress. If that fails, the half-made machine is deleted. Read <code class="whole">orbs logs NAME</code>, then create it again.</dd>
+<dt id="cmd-create"><a href="#cmd-create">orbs create [NAME]</a></dt><dd>Makes an orb and shows the progress. Without a name it gets <a href="#generated">one of its own</a>. If making it fails, the half-made machine is deleted. Read <code class="whole">orbs logs NAME</code>, then create it again. Takes <code class="whole">--priority</code> and <code class="whole">--for</code> <a href="#priority">too</a>.</dd>
 <dt id="cmd-logs"><a href="#cmd-logs">orbs logs NAME</a></dt><dd>What was done to it, also when it is gone or could not be made. A log is deleted 30 days after its last line. Keys and login links are left out.</dd>
 <dt id="cmd-shell"><a href="#cmd-shell">orbs shell NAME</a></dt><dd>Opens its shell. Waits if the orb is being made, and starts it if it is stopped. The shell outlives the terminal.</dd>
 <dt id="cmd-run"><a href="#cmd-run">orbs run NAME CMD...</a></dt><dd>Runs a command in it, as your user in the home folder, without a terminal. Starts the orb if it is stopped.</dd>
@@ -531,8 +557,10 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt id="cmd-start"><a href="#cmd-start">orbs start NAME</a></dt><dd>Starts it.</dd>
 <dt id="cmd-stop"><a href="#cmd-stop">orbs stop NAME</a></dt><dd>Stops it. The files stay, the programs end.</dd>
 <dt id="cmd-rename"><a href="#cmd-rename">orbs rename NAME NEW</a></dt><dd>Renames it, on Tailscale too if it is running. With Incus, stop it first.</dd>
-<dt id="cmd-update"><a href="#cmd-update">orbs update NAME</a></dt><dd>Applies the flake as it is now. Starts the orb if it is stopped.</dd>
+<dt id="cmd-update"><a href="#cmd-update">orbs update NAME</a></dt><dd>Applies the flake and the module as they are now. Starts the orb if it is stopped.</dd>
 <dt id="cmd-destroy"><a href="#cmd-destroy">orbs destroy NAME</a></dt><dd>Deletes it and everything in it. It does not ask.</dd>
+<dt id="cmd-gc"><a href="#cmd-gc">orbs gc NAME</a></dt><dd>Destroys it in an hour, or <code class="whole">--in 30m</code>. <code class="whole">--cancel</code> keeps it. <a href="#later">More</a>.</dd>
+<dt id="cmd-priority"><a href="#cmd-priority">orbs priority NAME LEVEL</a></dt><dd>Its part of the pool beside others: <code class="whole">low</code>, <code class="whole">normal</code> or <code class="whole">high</code>. <code class="whole">--for 30m</code> ends it by itself. Without a level it shows it. <a href="#priority">More</a>.</dd>
 <dt id="cmd-wait"><a href="#cmd-wait">orbs wait NAME</a></dt><dd>Waits until it can be used and prints its state: <code class="whole">running</code>, <code class="whole">stopped</code> or <code class="whole">login</code>.</dd>
 <dt id="cmd-top"><a href="#cmd-top">orbs top</a></dt><dd>The same list, only to look at. <kbd>q</kbd> leaves.</dd>
 <dt id="cmd-config"><a href="#cmd-config">orbs config</a></dt><dd>All <a href="#config">settings</a> and their values.</dd>
@@ -562,11 +590,27 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt>u</dt><dd>Update.</dd>
 <dt>l</dt><dd>Its log.</dd>
 <dt>d</dt><dd>Destroy, after a question.</dd>
+<dt>P</dt><dd>Priority: high, low, normal.</dd>
+<dt>m</dt><dd>Destroy it in an hour, or keep it after all.</dd>
 <dt>c</dt><dd>Settings. Enter changes one, <kbd>x</kbd> goes back to the default. Type a list as <code class="whole">["a", "b"]</code>.</dd>
 <dt>p</dt><dd>What <a href="#prompt">agents in orbs are told</a>, in your editor.</dd>
 <dt>? and q</dt><dd>Help, and quit. Esc goes back.</dd>
 </dl>
 <p>If <code class="whole">ORBS_OPEN</code> is the path of a program, Enter runs that with the name of the orb. <code class="whole">NO_COLOR</code> turns colours off.</p>
+</div></section>
+<section class="part"><h3 id="generated"><a href="#generated">Without a name</a></h3><div>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> create</span>
+<span class="out">orb-velvet-comet
+</span><span class="in"><i class="f">orbs</i> create <i class="a">--pattern</i> <i class="s">"bug-{noun}"</i></span>
+<span class="out">orb-bug-otter
+</span></code></pre></figure>
+<p>Only the name is printed, so a script can keep it: <code class="whole">name=$(orbs create)</code>. The setting <a href="#key-names"><code class="whole">names.pattern</code></a> is the pattern for all of them.</p>
+</div></section>
+<section class="part"><h3 id="later"><a href="#later">Destroy it later</a></h3><div>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> gc fix-login <i class="a">--in</i> 2h</span>
+<span class="in"><i class="f">orbs</i> gc fix-login <i class="a">--cancel</i>    <i class="c"># keep it</i></span></code></pre></figure>
+<p>The desktop shows a notification when it is marked and when it is gone. While someone has <code class="whole">orbs shell</code> open in it, it waits. It doesn’t wait for <code class="whole">orbs run</code> or SSH. Orbs that nobody marked are never destroyed by themselves.</p>
+<p>If the computer was off at that time, the orb stays for another five minutes.</p>
 </div></section>
 <section class="part"><h3 id="examples"><a href="#examples">Examples</a></h3><div>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> run fix-login git clone https://github.com/you/app</span>
@@ -602,16 +646,16 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <section class="tab" id="byapi" data-key="api"><h4>HTTP API</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="a">S</i>=<i class="f">~/.local/state/orbs/api.sock</i></span>
 <span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs <i class="a">-d</i> <i class="s">'{"name": "demo"}'</i></span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/demo        # again, until it isn't creating</span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/demo        <i class="c"># again, until it isn't creating</i></span>
 <span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/demo/exec <i class="a">-d</i> <i class="s">'{"command": ["uname", "-a"]}'</i></span>
 <span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> DELETE http://orbs/v1/orbs/demo</span></code></pre></figure>
 <p><code class="whole">exec</code> answers the command to run on the host. Run that to get the result. <a href="#calls">All calls</a>.</p>
 </section>
 <section class="tab" id="byblock" data-key="block"><h4>Rex block</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="a">b</i>=<i class="p">$(</i><i class="f">rex</i> block new dev.orbs.orbs <i class="a">-b</i> <i class="s">"</i><i class="a">$REX_BLOCK</i><i class="s">"</i> <i class="a">--focus</i>=false<i class="p">)</i></span>
-<span class="in"><i class="f">rex</i> block inspect <i class="s">"</i><i class="a">$b</i><i class="s">"</i> <i class="a">--json</i>          # its methods and what they take</span>
+<span class="in"><i class="f">rex</i> block inspect <i class="s">"</i><i class="a">$b</i><i class="s">"</i> <i class="a">--json</i>          <i class="c"># its methods and what they take</i></span>
 <span class="in"><i class="f">rex</i> block call <i class="a">-b</i> <i class="s">"</i><i class="a">$b</i><i class="s">"</i> create <i class="s">'{"name": "demo"}'</i></span>
-<span class="in"><i class="f">rex</i> block call <i class="a">-b</i> <i class="s">"</i><i class="a">$b</i><i class="s">"</i> get <i class="s">'{"name": "demo"}'</i>     # until it is running</span>
+<span class="in"><i class="f">rex</i> block call <i class="a">-b</i> <i class="s">"</i><i class="a">$b</i><i class="s">"</i> get <i class="s">'{"name": "demo"}'</i>     <i class="c"># until it is running</i></span>
 <span class="in"><i class="f">rex</i> <i class="a">--timeout</i> 60s block call <i class="a">-b</i> <i class="s">"</i><i class="a">$b</i><i class="s">"</i> exec <i class="s">'{"name": "demo", "command": ["uname", "-a"]}'</i></span>
 <span class="in"><i class="f">rex</i> block call <i class="a">-b</i> <i class="s">"</i><i class="a">$b</i><i class="s">"</i> destroy <i class="s">'{"name": "demo"}'</i></span></code></pre></figure>
 <p>In <a href="https://www.superlogical.com/rex">Rex</a> 1.1 or newer, with <a href="#rexinstall">the plugin</a> on, there is a block called <code class="whole">dev.orbs.orbs</code>. It shows what each orb uses, and its methods are the API. Older versions don’t have it.</p>
@@ -632,10 +676,10 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <p>This adds to your own instructions. <a href="https://github.com/alexeightsix/orbs/blob/main/nix/prompt.md">The whole text</a>.</p>
 </div></section>
 <section class="part"><h3 id="setprompt"><a href="#setprompt">Change what they are told</a></h3><div>
-<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt                      # what it is now</span>
-<span class="in"><i class="f">orbs</i> prompt edit                 # for every agent</span>
-<span class="in"><i class="f">orbs</i> prompt edit <i class="a">--for</i> claude    # added for Claude Code only</span>
-<span class="in"><i class="f">orbs</i> prompt reset                # back to the flake's</span></code></pre></figure>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt                      <i class="c"># what it is now</i></span>
+<span class="in"><i class="f">orbs</i> prompt edit                 <i class="c"># for every agent</i></span>
+<span class="in"><i class="f">orbs</i> prompt edit <i class="a">--for</i> claude    <i class="c"># added for Claude Code only</i></span>
+<span class="in"><i class="f">orbs</i> prompt reset                <i class="c"># back to the flake's</i></span></code></pre></figure>
 <p>Running orbs get it at once, others when they start. An agent that already runs must be restarted. An empty text means no base prompt. The <a href="#get-prompt">API</a>, the <a href="#screen">screen</a> and <a href="#rexwhat">Rex</a> can change it too.</p>
 <p>An agent gets three texts, in this order. Each has an option for <a href="#own">your module or flake</a>:</p>
 <dl class="keys">
@@ -653,11 +697,11 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 </div></section>
 <section class="part"><h3 id="resources"><a href="#resources">Cores and memory</a></h3><div>
 <p>An agent on the host can see and change what the orbs share:</p>
-<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> api GET /v1/pool               # size, limits, what is used and free</span>
-<span class="in"><i class="f">orbs</i> api GET /v1/config             # settings with types, defaults and ranges</span>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> api GET /v1/pool               <i class="c"># size, limits, what is used and free</i></span>
+<span class="in"><i class="f">orbs</i> api GET /v1/config             <i class="c"># settings with types, defaults and ranges</i></span>
 <span class="in"><i class="f">orbs</i> config set orbstack.cpu <i class="m">8</i></span>
 <span class="in"><i class="f">orbs</i> config set orbstack.memory <i class="m">16384</i></span>
-<span class="in"><i class="f">orbs</i> schema                         # the whole API, as OpenAPI</span></code></pre></figure>
+<span class="in"><i class="f">orbs</i> schema                         <i class="c"># the whole API, as OpenAPI</i></span></code></pre></figure>
 <p>With Incus the keys start with <code class="whole">incus</code>. Less applies within seconds. More can need <a href="#tables">a restart of OrbStack</a>, which stops everything in it. The guide tells agents to ask you for that.</p>
 </div></section>
 <section class="part"><h3 id="together"><a href="#together">Agents in different orbs</a></h3><div>
@@ -711,6 +755,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt id="key-tailscale"><a href="#key-tailscale">tailscale</a></dt><dd>Puts each new orb on <a href="#tailscale">your tailnet</a>.<small>Default: false</small></dd>
 <dt id="key-authorized_keys"><a href="#key-authorized_keys">authorized_keys</a></dt><dd>Public key files on the host. Their keys may log in over SSH.<small>Default: none</small></dd>
 <dt id="key-copy"><a href="#key-copy">[copy]</a></dt><dd>Files and folders to copy into the orb’s home: <code>"source on the host" = "path in the home"</code>. <code class="whole">"~"</code> is the home itself. A source that is missing is an error.<small>Default: none</small></dd>
+<dt id="key-names"><a href="#key-names">[names]</a></dt><dd>The name of an orb that is <a href="#generated">made without one</a>. <code class="whole">pattern</code> is text with <code class="whole">{adjective}</code>, <code class="whole">{noun}</code>, <code class="whole">{number}</code> (the lowest free one) and <code class="whole">{date}</code> (month and day). <code class="whole">adjectives</code> and <code class="whole">nouns</code> are lists of your own words.<small>Default: "{adjective}-{noun}", with words that are built in</small></dd>
 </dl>
 <p>The files of <code class="whole">copy</code> and the SSH keys go in when an orb is made and each time you open its shell. Copied files overwrite what is there. Nothing comes back to the host, and what you remove from the config stays in the orbs that have it. Read <a href="#copied">what copying means</a> before you copy a login.</p>
 <p>Opening a shell also sets the orb’s global git name and email to the host’s.</p>
@@ -724,7 +769,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt id="key-busy_app"><a href="#key-busy_app">busy_app</a></dt><dd>A program on the host, by its exact process name. While it runs, the orbs get <code class="whole">busy_cpu</code> cores.<small>Default: none</small></dd>
 <dt id="key-busy_cpu"><a href="#key-busy_cpu">busy_cpu</a></dt><dd>Cores that they share while <code class="whole">busy_app</code> runs. Both must be set.<small>Default: none</small></dd>
 </dl>
-<p>With OrbStack, <code class="whole">cpu</code> and <code class="whole">memory</code> change OrbStack’s own size, so they also count for its Docker containers. Less applies to the orbs within seconds. More applies when OrbStack restarts: <code class="whole">orb stop</code>, then <code class="whole">orb start</code>. That stops every orb and container. <code class="whole">waiting</code> in the <a href="#poolanswer">pool’s answer</a> says if a restart is needed.</p>
+<p>With OrbStack, <code class="whole">cpu</code> and <code class="whole">memory</code> change OrbStack’s own size, so they also count for its Docker containers. Less applies to the orbs within seconds. More applies when OrbStack restarts: <code class="whole">orb stop</code>, then <code class="whole">orb start</code>. That stops every orb and container. <code class="whole">waiting</code> in the <a href="#type-pool">pool’s answer</a> says if a restart is needed.</p>
 </div></section>
 <section class="part"><h3 id="places"><a href="#places">Other files</a></h3><div>
 <dl class="keys">
@@ -742,13 +787,19 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <p>Every five seconds the daemon looks at what each running machine uses, and sets new limits for the orbs.</p>
 <ul>
 <li>An orb that works alone may use every core.</li>
-<li>Orbs that work at the same time get equal shares, and also what the others leave unused. Working means more than half a core.</li>
+<li>Orbs that work at the same time get equal shares, unless one has another <a href="#priority">priority</a>, and also what the others leave unused. Working means more than half a core.</li>
 <li>One that rests keeps the right to a share, so it can wake up at once.</li>
 <li>Each may use the memory it has now plus what is free. 512 MiB is kept back. An orb that takes too much runs out by itself, instead of taking the others down.</li>
 <li>With only one machine there is no memory limit but the pool.</li>
 </ul>
 <p>The limits can add up to more than the pool. They say what an orb may take, not what is set aside for it.</p>
 <p>Other machines that run in OrbStack or Incus count as taken, but get no limits. The base machine shares like an orb while it is being built.</p>
+</div></section>
+<section class="part"><h3 id="priority"><a href="#priority">Priority</a></h3><div>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> priority fix-login high <i class="a">--for</i> 30m    <i class="c"># then normal again</i></span>
+<span class="in"><i class="f">orbs</i> priority fix-login low</span>
+<span class="in"><i class="f">orbs</i> priority fix-login                   <i class="c"># shows it</i></span></code></pre></figure>
+<p>Beside other busy orbs, one with a high priority gets twice the part of a normal one, and one with a low priority half. What the others don’t use is there for each of them. The time goes on while the computer sleeps, and a restart of the daemon keeps it.</p>
 </div></section>
 <section class="part"><h3 id="play"><a href="#play">Try it</a></h3><div>
 <div class="demo" id="try" hidden>
@@ -777,25 +828,15 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <p>JSON over HTTP, on a unix socket that only its user can open. The host in the URL can be anything.</p>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="a">S</i>=<i class="f">~/.local/state/orbs/api.sock</i></span>
 <span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs</span></code></pre></figure>
+<p>The calls below come from <a href="openapi.json">openapi.json</a>, an OpenAPI 3.1 document. Make a client in another language from it. A running daemon has it too, at <code class="whole">/v1/schema</code>.</p>
 </div></section>
-<section class="part"><h3 id="orb"><a href="#orb">An orb</a></h3><div>
-<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
-  <i class="a">"id"</i><i class="p">:</i> <i class="s">"01JX..."</i><i class="p">,</i>
-  <i class="a">"name"</i><i class="p">:</i> <i class="s">"orb-fix-login"</i><i class="p">,</i>
-  <i class="a">"state"</i><i class="p">:</i> <i class="s">"updating"</i><i class="p">,</i>
-  <i class="a">"url"</i><i class="p">:</i> <i class="s">""</i><i class="p">,</i>
-  <i class="a">"error"</i><i class="p">:</i> <i class="s">""</i><i class="p">,</i>
-  <i class="a">"notified"</i><i class="p">:</i> <i class="k">false</i><i class="p">,</i>
-  <i class="a">"log"</i><i class="p">:</i> <i class="p">[</i><i class="s">"building the system configuration..."</i><i class="p">]</i>
-<i class="p">}</i></code></pre></figure>
+<section class="part"><h3 id="errors"><a href="#errors">Errors</a></h3><div>
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"error"</i><i class="p">:</i> <i class="s">"There is no orb-fix-login."</i><i class="p">}</i></code></pre></figure>
 <dl class="keys">
-<dt>id</dt><dd>Stays the same when the orb is renamed. Empty until the machine exists.</dd>
-<dt>name</dt><dd>Always starts with <code class="whole">orb-</code>. Calls take it with or without.</dd>
-<dt>state</dt><dd>One of the <a href="#states">states</a>.</dd>
-<dt>url</dt><dd>What to open when the state is <code class="whole">login</code>. It can be empty for the first seconds.</dd>
-<dt>error</dt><dd>Why making or updating it failed.</dd>
-<dt>notified</dt><dd>Whether the desktop of the host already showed a notification about this state.</dd>
-<dt>log</dt><dd>What is being done to it, line by line. Left out when there is nothing.</dd>
+<dt>400</dt><dd>A name, command or setting that can’t be used, or a body that is not a JSON object. The text says which.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not now: the name is taken, the orb is in a state that doesn’t allow it, or the config file can’t be changed.</dd>
+<dt>500</dt><dd>The driver, Nix or the config file failed. The text says how.</dd>
 </dl>
 </div></section>
 <section class="part"><h3 id="states"><a href="#states">States</a></h3><div>
@@ -810,81 +851,864 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 </dl>
 <p>In <code class="whole">login</code>, an orb can be started, attached to, used with <code class="whole">exec</code> and destroyed, but not stopped, renamed or updated.</p>
 </div></section>
+<section class="part"><h3 id="follow"><a href="#follow">Follow the progress</a></h3><div>
+<p>Making and updating an orb take longer than the call. Ask for the orb again until its state changes. With <code class="whole">?log=</code> the number of lines that you have, you only get the new ones.</p>
+</div></section>
 <section class="part"><h3 id="calls"><a href="#calls">Calls</a></h3><div>
+<details class="call" id="get-orbs" open><summary><span class="name"><b>GET</b> /v1/orbs</span> <span class="about">All orbs, by name.</span></summary>
+<div class="more">
+<p>Only those being made while the driver is off: <code class="whole">GET /v1/pool</code> is null then.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="get-orbs-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs</span></code></pre></figure>
+</section>
+<section class="tab" id="get-orbs-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> list <i class="a">--json</i></span></code></pre></figure>
+</section>
+<section class="tab" id="get-orbs-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>all<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">List</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Answer</h4>
+<p>List of <a href="#type-orb">Orb</a></p>
+<h4>Errors</h4>
 <dl class="keys">
-<dt id="get-orbs"><a href="#get-orbs">GET /v1/orbs</a></dt><dd>All orbs, sorted by name.</dd>
-<dt id="post-orbs"><a href="#post-orbs">POST /v1/orbs</a></dt><dd>Makes one. Takes <code class="whole">{"name": "..."}</code>. Answers with the state <code class="whole">creating</code>, before it is done.</dd>
-<dt id="get-orb"><a href="#get-orb">GET /v1/orbs/NAME</a></dt><dd>One orb. <code class="whole">?log=N</code> leaves out the first N lines of <code class="whole">log</code>.</dd>
-<dt id="patch-orb"><a href="#patch-orb">PATCH /v1/orbs/NAME</a></dt><dd>Renames it. Takes <code class="whole">{"name": "..."}</code>. Answers the orb.</dd>
-<dt id="delete-orb"><a href="#delete-orb">DELETE /v1/orbs/NAME</a></dt><dd>Destroys it. Answers <code class="whole">null</code>.</dd>
-<dt id="post-start"><a href="#post-start">POST /v1/orbs/NAME/start</a></dt><dd>Starts it. Answers the orb.</dd>
-<dt id="post-stop"><a href="#post-stop">POST /v1/orbs/NAME/stop</a></dt><dd>Stops it. Answers the orb.</dd>
-<dt id="post-update"><a href="#post-update">POST /v1/orbs/NAME/update</a></dt><dd>Applies the flake. Answers with the state <code class="whole">updating</code>, before it is done.</dd>
-<dt id="post-attach"><a href="#post-attach">POST /v1/orbs/NAME/attach</a></dt><dd>Starts it if needed, and copies the files of <code class="whole">copy</code>. Answers <code class="whole">{"argv": [...]}</code>: the command to run in a terminal for its shell.</dd>
-<dt id="post-exec"><a href="#post-exec">POST /v1/orbs/NAME/exec</a></dt><dd>Starts it if needed. Takes <code>{"command": ["..."], "root": false}</code>. Answers <code class="whole">{"argv": [...]}</code>: the command to run on the host. The API does not run it.</dd>
-<dt id="get-logs"><a href="#get-logs">GET /v1/orbs/NAME/logs</a></dt><dd>What was done to it, also when it is gone. Answers <code class="whole">{"log": "..."}</code>.</dd>
-<dt id="get-config"><a href="#get-config">GET /v1/config</a></dt><dd>A list of all settings: <code class="whole">key</code>, <code class="whole">type</code>, <code class="whole">value</code>, <code class="whole">default</code>, <code class="whole">set</code> (it is in the file), <code class="whole">description</code>, and <code class="whole">choices</code>, <code class="whole">min</code> and <code class="whole">max</code> if there are any. <code class="whole">zero</code> is what 0 means. <code class="whole">?key=orbstack.cpu</code> leaves only that one in the list.</dd>
-<dt id="patch-config"><a href="#patch-config">PATCH /v1/config</a></dt><dd>Changes one in the file. Takes <code>{"key": "orbstack.cpu", "value": 8}</code>. The value <code class="whole">null</code> is the default again. Answers the setting.</dd>
-<dt id="get-pool"><a href="#get-pool">GET /v1/pool</a></dt><dd>The size of the pool, what is free, and what each running orb uses and may use. <a href="#poolanswer">Example</a>.</dd>
-<dt id="get-prompt"><a href="#get-prompt">GET /v1/prompt</a></dt><dd>The <a href="#prompt">base prompt</a>: <code class="whole">text</code>, <code class="whole">default</code> (it isn’t set) and <code class="whole">providers</code>, the agents that can have their own.</dd>
-<dt id="put-prompt"><a href="#put-prompt">PUT /v1/prompt</a></dt><dd>Sets it. Takes <code class="whole">{"text": "..."}</code>, 64 KB at most. Answers the prompt.</dd>
-<dt id="delete-prompt"><a href="#delete-prompt">DELETE /v1/prompt</a></dt><dd>Back to what the flake says. Answers the prompt.</dd>
-<dt id="provider-prompt"><a href="#provider-prompt">/v1/prompt/PROVIDER</a></dt><dd>The same three calls, for what only <code class="whole">claude</code>, <code class="whole">codex</code> or <code class="whole">opencode</code> is told.</dd>
-<dt id="get-schema"><a href="#get-schema">GET /v1/schema</a></dt><dd>All of this as an OpenAPI 3.1 document.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 </dl>
+</div></details>
+<details class="call" id="post-orbs" open><summary><span class="name"><b>POST</b> /v1/orbs</span> <span class="about">Make an orb.</span></summary>
+<div class="more">
+<p>Without a name it gets one from the setting names.pattern. Answers at once: ask for it until its state isn't creating.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="post-orbs-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs <i class="a">-d</i> <i class="s">'{"name": "fix-login"}'</i></span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> create fix-login</span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Create</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"fix-login"</i><i class="p">)</i>         <i class="c">// returns when it can be used</i>
+orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">StartCreating</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"fix-login"</i><i class="p">)</i>  <i class="c">// answers at once</i></code></pre></figure>
+</section>
+</div>
+<h4>Body</h4>
+<dl class="keys">
+<dt>for</dt><dd>How long the priority lasts, like 30m or 2h; then it is normal again. For low and high. Left out: until it is changed.<small>string, can be left out</small></dd>
+<dt>name</dt><dd>Letters, digits and dashes. xyz becomes orb-xyz.<small>string, can be left out</small></dd>
+<dt>pattern</dt><dd>Instead of a name, for this orb: like the setting names.pattern.<small>string, can be left out</small></dd>
+<dt>priority</dt><dd>How much of the pool it gets beside others. A new orb is normal if left out.<small>string, one of <code class="whole">low</code>, <code class="whole">normal</code>, <code class="whole">high</code>, can be left out</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-orb">Orb</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="get-orbs-name" open><summary><span class="name"><b>GET</b> /v1/orbs/{name}</span> <span class="about">One orb, with the output of what is being done to it.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="get-orbs-name-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/fix-login</span></code></pre></figure>
+</section>
+<section class="tab" id="get-orbs-name-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> api GET /v1/orbs/fix-login</span></code></pre></figure>
+</section>
+<section class="tab" id="get-orbs-name-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Get</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"fix-login"</i><i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+<dt>log</dt><dd>How many lines of its log to leave out, those you have.<small>integer, can be left out</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-orb">Orb</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="patch-orbs-name" open><summary><span class="name"><b>PATCH</b> /v1/orbs/{name}</span> <span class="about">Rename it.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="patch-orbs-name-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> PATCH http://orbs/v1/orbs/fix-login <i class="a">-d</i> <i class="s">'{"name": "fix-logout"}'</i></span></code></pre></figure>
+</section>
+<section class="tab" id="patch-orbs-name-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> rename fix-login fix-logout</span></code></pre></figure>
+</section>
+<section class="tab" id="patch-orbs-name-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Rename</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"fix-logout"</i><i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Body</h4>
+<dl class="keys">
+<dt>name</dt><dd>Letters, digits and dashes. xyz becomes orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-orb">Orb</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="delete-orbs-name" open><summary><span class="name"><b>DELETE</b> /v1/orbs/{name}</span> <span class="about">Destroy it and everything in it.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="delete-orbs-name-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> DELETE http://orbs/v1/orbs/fix-login</span></code></pre></figure>
+</section>
+<section class="tab" id="delete-orbs-name-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> destroy fix-login</span></code></pre></figure>
+</section>
+<section class="tab" id="delete-orbs-name-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Delete</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><code class="whole">null</code></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="post-orbs-name-attach" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/attach</span> <span class="about">The command that opens its shell, for a terminal.</span></summary>
+<div class="more">
+<p>Starts it.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="post-orbs-name-attach-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-login/attach</span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-attach-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> shell fix-login</span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-attach-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>command<i class="p">,</i> err <i class="p">:=</i> orb<i class="p">.</i><i class="f">ShellCommand</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-argv">Argv</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="post-orbs-name-exec" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/exec</span> <span class="about">The command that runs a command in it.</span></summary>
+<div class="more">
+<p>Starts the orb, but not the command: run argv yourself, so its output is yours.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="post-orbs-name-exec-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/fix-login/exec <i class="a">-d</i> <i class="s">'{"command": ["uname", "-a"]}'</i></span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-exec-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> run fix-login uname <i class="a">-a</i></span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-exec-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>output<i class="p">,</i> err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Run</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"uname"</i><i class="p">,</i> <i class="s">"-a"</i><i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Body</h4>
+<dl class="keys">
+<dt>command</dt><dd>The program and its arguments. No shell reads them, and the program can't start with a dash.<small>list of string</small></dd>
+<dt>root</dt><dd>As root, not as the orb's user.<small>boolean, can be left out</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-argv">Argv</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="post-orbs-name-gc" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/gc</span> <span class="about">Mark it: it is destroyed after a while, but not while its shell is open.</span></summary>
+<div class="more">
+<p>Marking it again replaces the time.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="post-orbs-name-gc-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/fix-login/gc <i class="a">-d</i> <i class="s">'{"in": "2h"}'</i></span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-gc-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> gc fix-login <i class="a">--in</i> 2h</span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-gc-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">DeleteIn</i><i class="p">(</i>ctx<i class="p">,</i> <i class="m">2</i><i class="p">*</i>time<i class="p">.</i>Hour<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Body</h4>
+<dl class="keys">
+<dt>in</dt><dd>After how long, like 30m or 2h. Left out: 1h.<small>string, can be left out</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-orb">Orb</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="delete-orbs-name-gc" open><summary><span class="name"><b>DELETE</b> /v1/orbs/{name}/gc</span> <span class="about">Take the mark away.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="delete-orbs-name-gc-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> DELETE http://orbs/v1/orbs/fix-login/gc</span></code></pre></figure>
+</section>
+<section class="tab" id="delete-orbs-name-gc-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> gc fix-login <i class="a">--cancel</i></span></code></pre></figure>
+</section>
+<section class="tab" id="delete-orbs-name-gc-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Keep</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-orb">Orb</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="get-orbs-name-logs" open><summary><span class="name"><b>GET</b> /v1/orbs/{name}/logs</span> <span class="about">How it was made and updated, also when it is gone.</span></summary>
+<div class="more">
+<p>Answered at once and whole: it doesn't follow the log.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="get-orbs-name-logs-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/fix-login/logs</span></code></pre></figure>
+</section>
+<section class="tab" id="get-orbs-name-logs-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> logs fix-login</span></code></pre></figure>
+</section>
+<section class="tab" id="get-orbs-name-logs-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>text<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Log</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"fix-login"</i><i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-logtext">LogText</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="post-orbs-name-priority" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/priority</span> <span class="about">Set its priority in the pool.</span></summary>
+<div class="more">
+<p>Replaces the last one with its end, and applies in a few seconds.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="post-orbs-name-priority-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/fix-login/priority <i class="a">-d</i> <i class="s">'{"priority": "high", "for": "30m"}'</i></span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-priority-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> priority fix-login high <i class="a">--for</i> 30m</span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-priority-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">SetPriority</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"high"</i><i class="p">,</i> <i class="m">30</i><i class="p">*</i>time<i class="p">.</i>Minute<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Body</h4>
+<dl class="keys">
+<dt>priority</dt><dd>How much of the pool it gets beside others. A new orb is normal if left out.<small>string, one of <code class="whole">low</code>, <code class="whole">normal</code>, <code class="whole">high</code></small></dd>
+<dt>for</dt><dd>How long the priority lasts, like 30m or 2h; then it is normal again. For low and high. Left out: until it is changed.<small>string, can be left out</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-orb">Orb</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="post-orbs-name-start" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/start</span> <span class="about">Start it.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="post-orbs-name-start-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-login/start</span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-start-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> start fix-login</span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-start-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Start</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-orb">Orb</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="post-orbs-name-stop" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/stop</span> <span class="about">Stop it.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="post-orbs-name-stop-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-login/stop</span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-stop-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> stop fix-login</span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-stop-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Stop</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-orb">Orb</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="post-orbs-name-update" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/update</span> <span class="about">Apply the flake and the module as they are now.</span></summary>
+<div class="more">
+<p>Answers at once: ask for it until its state isn't updating.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="post-orbs-name-update-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-login/update</span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-update-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> update fix-login</span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-update-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Update</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-orb">Orb</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="get-pool" open><summary><span class="name"><b>GET</b> /v1/pool</span> <span class="about">The cores and memory that orbs share, a few seconds old at most.</span></summary>
+<div class="more">
+<p>null while the driver is off.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="get-pool-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/pool</span></code></pre></figure>
+</section>
+<section class="tab" id="get-pool-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> api GET /v1/pool</span></code></pre></figure>
+</section>
+<section class="tab" id="get-pool-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>pool<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Pool</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Answer</h4>
+<p>Any</p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="get-config" open><summary><span class="name"><b>GET</b> /v1/config</span> <span class="about">The settings in effect, with their types, defaults and ranges.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="get-config-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/config</span></code></pre></figure>
+</section>
+<section class="tab" id="get-config-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> config <i class="a">--json</i></span></code></pre></figure>
+</section>
+<section class="tab" id="get-config-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>settings<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Settings</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>key</dt><dd>Only this one.<small>string, can be left out</small></dd>
+</dl>
+<h4>Answer</h4>
+<p>List of <a href="#type-setting">Setting</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="patch-config" open><summary><span class="name"><b>PATCH</b> /v1/config</span> <span class="about">Change a setting.</span></summary>
+<div class="more">
+<p>Applies at once, but driver, user and uid when the daemon restarts.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="patch-config-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> PATCH http://orbs/v1/config <i class="a">-d</i> <i class="s">'{"key": "orbstack.cpu", "value": 8}'</i></span></code></pre></figure>
+</section>
+<section class="tab" id="patch-config-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> config set orbstack.cpu <i class="m">8</i></span></code></pre></figure>
+</section>
+<section class="tab" id="patch-config-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>setting<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">ChangeSetting</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"orbstack.cpu"</i><i class="p">,</i> <i class="m">8</i><i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Body</h4>
+<dl class="keys">
+<dt>key</dt><dd>A key that <code class="whole">GET /v1/config</code> lists, or copy."SOURCE".<small>string</small></dd>
+<dt>value</dt><dd>Of the setting's type, or as text. null is the default again.<small>any</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-setting">Setting</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="get-prompt" open><summary><span class="name"><b>GET</b> /v1/prompt</span> <span class="about">The base prompt: what all agents in orbs are told.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="get-prompt-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/prompt</span></code></pre></figure>
+</section>
+<section class="tab" id="get-prompt-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt show</span></code></pre></figure>
+</section>
+<section class="tab" id="get-prompt-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>prompt<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Prompt</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Answer</h4>
+<p><a href="#type-prompt">Prompt</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="put-prompt" open><summary><span class="name"><b>PUT</b> /v1/prompt</span> <span class="about">Set the base prompt.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="put-prompt-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> PUT http://orbs/v1/prompt <i class="a">-d</i> <i class="s">'{"text": "Be brief."}'</i></span></code></pre></figure>
+</section>
+<section class="tab" id="put-prompt-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt set FILE</span></code></pre></figure>
+</section>
+<section class="tab" id="put-prompt-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">SetPrompt</i><i class="p">(</i>ctx<i class="p">,</i> text<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Body</h4>
+<dl class="keys">
+<dt>text</dt><dd>At most 64 KB.<small>string</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-prompt">Prompt</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="delete-prompt" open><summary><span class="name"><b>DELETE</b> /v1/prompt</span> <span class="about">Back to the base prompt of the machine config.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="delete-prompt-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> DELETE http://orbs/v1/prompt</span></code></pre></figure>
+</section>
+<section class="tab" id="delete-prompt-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt reset</span></code></pre></figure>
+</section>
+<section class="tab" id="delete-prompt-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">ResetPrompt</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Answer</h4>
+<p><a href="#type-prompt">Prompt</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="get-prompt-provider" open><summary><span class="name"><b>GET</b> /v1/prompt/{provider}</span> <span class="about">What one agent is told after the base prompt.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="get-prompt-provider-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/prompt/claude</span></code></pre></figure>
+</section>
+<section class="tab" id="get-prompt-provider-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt show <i class="a">--for</i> claude</span></code></pre></figure>
+</section>
+<section class="tab" id="get-prompt-provider-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>prompt<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">AgentPrompt</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"claude"</i><i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>provider</dt><dd>The agent that the prompt is for.<small>string, one of <code class="whole">claude</code>, <code class="whole">codex</code>, <code class="whole">opencode</code></small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-prompt">Prompt</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="put-prompt-provider" open><summary><span class="name"><b>PUT</b> /v1/prompt/{provider}</span> <span class="about">Set the prompt of one agent.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="put-prompt-provider-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> PUT http://orbs/v1/prompt/claude <i class="a">-d</i> <i class="s">'{"text": "Be brief."}'</i></span></code></pre></figure>
+</section>
+<section class="tab" id="put-prompt-provider-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt set FILE <i class="a">--for</i> claude</span></code></pre></figure>
+</section>
+<section class="tab" id="put-prompt-provider-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">SetAgentPrompt</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"claude"</i><i class="p">,</i> text<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>provider</dt><dd>The agent that the prompt is for.<small>string, one of <code class="whole">claude</code>, <code class="whole">codex</code>, <code class="whole">opencode</code></small></dd>
+</dl>
+<h4>Body</h4>
+<dl class="keys">
+<dt>text</dt><dd>At most 64 KB.<small>string</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-prompt">Prompt</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="delete-prompt-provider" open><summary><span class="name"><b>DELETE</b> /v1/prompt/{provider}</span> <span class="about">Remove the prompt of one agent.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="delete-prompt-provider-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> DELETE http://orbs/v1/prompt/claude</span></code></pre></figure>
+</section>
+<section class="tab" id="delete-prompt-provider-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt reset <i class="a">--for</i> claude</span></code></pre></figure>
+</section>
+<section class="tab" id="delete-prompt-provider-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">ResetAgentPrompt</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"claude"</i><i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>provider</dt><dd>The agent that the prompt is for.<small>string, one of <code class="whole">claude</code>, <code class="whole">codex</code>, <code class="whole">opencode</code></small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-prompt">Prompt</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="get-name" open><summary><span class="name"><b>GET</b> /v1/name</span> <span class="about">A free name, as an orb made without one gets.</span></summary>
+<div class="more">
+<p>It isn't kept for you.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="get-name-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/name</span></code></pre></figure>
+</section>
+<section class="tab" id="get-name-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> api GET /v1/name</span></code></pre></figure>
+</section>
+<section class="tab" id="get-name-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>name<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">SuggestName</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"bug-{noun}"</i><i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>pattern</dt><dd>Instead of names.pattern.<small>string, can be left out</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-newname">NewName</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="get-schema" open><summary><span class="name"><b>GET</b> /v1/schema</span> <span class="about">This document.</span></summary>
+<div class="more">
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="get-schema-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/schema</span></code></pre></figure>
+</section>
+<section class="tab" id="get-schema-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> schema</span></code></pre></figure>
+</section>
+<section class="tab" id="get-schema-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>document<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Schema</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Answer</h4>
+<p>A any for each name</p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+
 </div></section>
-<section class="part"><h3 id="curl"><a href="#curl">With curl</a></h3><div>
-<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs <i class="a">-d</i> <i class="s">'{"name": "fix-login"}'</i></span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="s">"http://orbs/v1/orbs/fix-login?log=0"</i></span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/fix-login/exec <i class="a">-d</i> <i class="s">'{"command": ["uname", "-a"]}'</i></span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-login/attach</span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-login/update</span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-login/stop</span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> PATCH http://orbs/v1/orbs/fix-login <i class="a">-d</i> <i class="s">'{"name": "fix-logout"}'</i></span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-logout/start</span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> DELETE http://orbs/v1/orbs/fix-logout</span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/fix-logout/logs</span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/pool</span>
-<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> PATCH http://orbs/v1/config <i class="a">-d</i> <i class="s">'{"key": "orbstack.cpu", "value": 8}'</i></span></code></pre></figure>
-<p>To follow <code class="whole">create</code> or <code class="whole">update</code>, ask for the orb again with <code class="whole">?log=</code> the number of lines you have, until the state changes.</p>
-</div></section>
-<section class="part"><h3 id="poolanswer"><a href="#poolanswer">The pool’s answer</a></h3><div>
+<section class="part"><h3 id="types"><a href="#types">Types</a></h3><div>
+<details class="call" id="type-amount" open><summary><span class="name">Amount</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>cores</dt><dd>Cores in use, on average since the last look.<small>number</small></dd>
+<dt>memory</dt><dd>MiB.<small>integer</small></dd>
+</dl>
+</div></details>
+<details class="call" id="type-argv" open><summary><span class="name">Argv</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"argv"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">]}</i></code></pre></figure>
+<dl class="keys">
+<dt>argv</dt><dd>Run this yourself, with your own terminal or pipes.<small>list of string</small></dd>
+</dl>
+</div></details>
+<details class="call" id="type-logtext" open><summary><span class="name">LogText</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"log"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>log</dt><dd>All of it, as text. At most 1 MB: then the older half goes.<small>string</small></dd>
+</dl>
+</div></details>
+<details class="call" id="type-newname" open><summary><span class="name">NewName</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"name"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>name</dt><dd>With the orb- in front.<small>string</small></dd>
+</dl>
+</div></details>
+<details class="call" id="type-orb" open><summary><span class="name">Orb</span> <span class="about"></span></summary>
+<div class="more">
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
-  <i class="a">"cores"</i><i class="p">:</i> <i class="m">10</i><i class="p">,</i>
-  <i class="a">"memory"</i><i class="p">:</i> <i class="m">16384</i><i class="p">,</i>
-  <i class="a">"busy"</i><i class="p">:</i> <i class="s">""</i><i class="p">,</i>
+  <i class="a">"id"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"name"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"state"</i><i class="p">:</i> <i class="s">"running"</i><i class="p">,</i>
+  <i class="a">"url"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"error"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"priority"</i><i class="p">:</i> <i class="s">"low"</i><i class="p">,</i>
+  <i class="a">"priority_left"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"gc_left"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"notified"</i><i class="p">:</i> <i class="k">false</i><i class="p">,</i>
+  <i class="a">"gc_at"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"log"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i>
+  <i class="a">"priority_until"</i><i class="p">:</i> <i class="s">"..."</i>
+<i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>id</dt><dd>Stays the same when it is renamed. Empty until it exists.<small>string</small></dd>
+<dt>name</dt><dd>With the orb- in front.<small>string</small></dd>
+<dt>state</dt><dd>login: usable, but not on Tailscale until someone opens url. failed: it couldn't be made, and only this record is left, for 5 minutes.<small>string, one of <code class="whole">running</code>, <code class="whole">stopped</code>, <code class="whole">stopping</code>, <code class="whole">destroying</code>, <code class="whole">creating</code>, <code class="whole">updating</code>, <code class="whole">login</code>, <code class="whole">failed</code></small></dd>
+<dt>url</dt><dd>To open when the state is login.<small>string</small></dd>
+<dt>error</dt><dd>Why making or updating it failed.<small>string</small></dd>
+<dt>priority</dt><dd>How much of the pool it gets beside others.<small>string, one of <code class="whole">low</code>, <code class="whole">normal</code>, <code class="whole">high</code></small></dd>
+<dt>priority_left</dt><dd>The same in seconds from now, or 0. While the orb is being made: from when it is ready.<small>integer</small></dd>
+<dt>gc_left</dt><dd>The same in seconds from now: 1 when it is due, 0 when it isn't marked.<small>integer</small></dd>
+<dt>notified</dt><dd>The desktop showed a notification of how the last job ended, or that it needs a login. False again after 5 minutes, a rename or a new job.<small>boolean</small></dd>
+<dt>gc_at</dt><dd>When it is destroyed. Missing: it isn't marked.<small>string, can be left out</small></dd>
+<dt>log</dt><dd>The output of what is being done to it now.<small>list of string, can be left out</small></dd>
+<dt>priority_until</dt><dd>When it is normal again. Missing: when someone changes it.<small>string, can be left out</small></dd>
+</dl>
+</div></details>
+<details class="call" id="type-pool" open><summary><span class="name">Pool</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
+  <i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"busy"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
   <i class="a">"machines"</i><i class="p">:</i> <i class="p">{</i>
-    <i class="a">"orb-fix-login"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">3.02</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">2210</i><i class="p">,</i> <i class="a">"max_cores"</i><i class="p">:</i> <i class="m">10</i><i class="p">,</i> <i class="a">"max_memory"</i><i class="p">:</i> <i class="m">16384</i><i class="p">}</i>
+    <i class="a">"orb-fix-login"</i><i class="p">:</i> <i class="p">{</i>
+      <i class="a">"cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i>
+      <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+      <i class="a">"max_cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i>
+      <i class="a">"max_memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+      <i class="a">"priority"</i><i class="p">:</i> <i class="s">"low"</i><i class="p">,</i>
+      <i class="a">"priority_left"</i><i class="p">:</i> <i class="m">0</i>
+    <i class="p">}</i>
   <i class="p">},</i>
-  <i class="a">"configured"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">12</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">16384</i><i class="p">},</i>
-  <i class="a">"actual"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">10</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">16384</i><i class="p">},</i>
-  <i class="a">"waiting"</i><i class="p">:</i> <i class="s">"OrbStack has 10 cores and 16384 MiB. It gets 12 and 16384 when it restarts: ..."</i><i class="p">,</i>
-  <i class="a">"host"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">14</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">49152</i><i class="p">},</i>
-  <i class="a">"others"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
-  <i class="a">"free"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">6.98</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">14174</i><i class="p">},</i>
-  <i class="a">"busy_app"</i><i class="p">:</i> <i class="s">""</i><i class="p">,</i>
+  <i class="a">"configured"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
+  <i class="a">"actual"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
+  <i class="a">"waiting"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"host"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
+  <i class="a">"others"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
+  <i class="a">"free"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
+  <i class="a">"busy_app"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
   <i class="a">"busy_cpu"</i><i class="p">:</i> <i class="m">0</i>
 <i class="p">}</i></code></pre></figure>
-<p>Memory is in MiB. The answer is <code class="whole">null</code> when the driver is not running, and for a moment after the daemon starts.</p>
 <dl class="keys">
-<dt>cores, memory</dt><dd>What the orbs share now.</dd>
-<dt>busy</dt><dd>The <code class="whole">busy_app</code> while it runs. There are fewer cores then.</dd>
-<dt>configured</dt><dd>What the settings ask for.</dd>
-<dt>actual</dt><dd>What the driver has: OrbStack’s own size, or the host’s with Incus.</dd>
-<dt>waiting</dt><dd>What only applies after a restart of OrbStack. Empty if nothing waits.</dd>
-<dt>host</dt><dd>What the computer has.</dd>
-<dt>others</dt><dd>What machines use that are not orbs.</dd>
-<dt>free</dt><dd>What nothing uses now.</dd>
+<dt>cores</dt><dd>What is shared now.<small>integer</small></dd>
+<dt>memory</dt><dd>What is shared now, in MiB, as all memory here.<small>integer</small></dd>
+<dt>busy</dt><dd>busy_app while it is open: there are fewer cores then.<small>string</small></dd>
+<dt>machines</dt><dd>The orbs that run, and the machine they are copied from while it runs.<small>a <a href="#type-usage">Usage</a> for each name</small></dd>
+<dt>configured</dt><dd>What the settings ask for, or what suits the host.<small><a href="#type-size">Size</a></small></dd>
+<dt>actual</dt><dd>What the machines really have around them: OrbStack's size, or the host's. 0 while unknown.<small><a href="#type-size">Size</a></small></dd>
+<dt>waiting</dt><dd>The change that waits for a restart of the driver, and how to do that.<small>string</small></dd>
+<dt>host</dt><dd>What this computer has.<small><a href="#type-size">Size</a></small></dd>
+<dt>others</dt><dd>What machines use that are not orbs.<small><a href="#type-amount">Amount</a></small></dd>
+<dt>free</dt><dd>What nothing uses now.<small><a href="#type-amount">Amount</a></small></dd>
+<dt>busy_app</dt><dd>The program that makes the pool smaller while it is open.<small>string</small></dd>
+<dt>busy_cpu</dt><dd>The cores that are shared then.<small>integer</small></dd>
 </dl>
-</div></section>
-<section class="part"><h3 id="errors"><a href="#errors">Errors</a></h3><div>
-<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"error"</i><i class="p">:</i> <i class="s">"There is no orb-fix-login."</i><i class="p">}</i></code></pre></figure>
+</div></details>
+<details class="call" id="type-prompt" open><summary><span class="name">Prompt</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
+  <i class="a">"text"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"default"</i><i class="p">:</i> <i class="k">false</i><i class="p">,</i>
+  <i class="a">"providers"</i><i class="p">:</i> <i class="p">[{</i><i class="a">"name"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i> <i class="a">"set"</i><i class="p">:</i> <i class="k">false</i><i class="p">}]</i>
+<i class="p">}</i></code></pre></figure>
 <dl class="keys">
-<dt>400</dt><dd>A name, command or setting that can’t be used, or a body that is not a JSON object. The text says which.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
-<dt>409</dt><dd>Not now: the name is taken, the orb is in a state that doesn’t allow it, or the config file can’t be changed.</dd>
-<dt>500</dt><dd>The driver, Nix or the config file failed. The text says how.</dd>
+<dt>text</dt><dd>What is in effect. Empty if there is none.<small>string</small></dd>
+<dt>default</dt><dd>It isn't set: orbs have what their machine config says.<small>boolean</small></dd>
+<dt>providers</dt><dd>Who can have a prompt of its own, after the base. Only with the base.<small>list of <a href="#type-provider">Provider</a>, can be left out</small></dd>
 </dl>
+</div></details>
+<details class="call" id="type-provider" open><summary><span class="name">Provider</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"name"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i> <i class="a">"set"</i><i class="p">:</i> <i class="k">false</i><i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>name</dt><dd>claude, codex or opencode.<small>string</small></dd>
+<dt>set</dt><dd>It has a prompt of its own.<small>boolean</small></dd>
+</dl>
+</div></details>
+<details class="call" id="type-setting" open><summary><span class="name">Setting</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
+  <i class="a">"key"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"type"</i><i class="p">:</i> <i class="s">"string"</i><i class="p">,</i>
+  <i class="a">"value"</i><i class="p">:</i> <i class="k">null</i><i class="p">,</i>
+  <i class="a">"default"</i><i class="p">:</i> <i class="k">null</i><i class="p">,</i>
+  <i class="a">"set"</i><i class="p">:</i> <i class="k">false</i><i class="p">,</i>
+  <i class="a">"description"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"choices"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i>
+  <i class="a">"max"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"min"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"zero"</i><i class="p">:</i> <i class="s">"..."</i>
+<i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>key</dt><dd>As in config.toml, with dots: orbstack.cpu<small>string</small></dd>
+<dt>type</dt><dd>A table has a line for each entry, with a key of its own.<small>string, one of <code class="whole">string</code>, <code class="whole">bool</code>, <code class="whole">int</code>, <code class="whole">list</code>, <code class="whole">table</code></small></dd>
+<dt>value</dt><dd>In effect. Of the setting's type; a table is an object.<small>any</small></dd>
+<dt>default</dt><dd>What it is when it isn't set.<small>any</small></dd>
+<dt>set</dt><dd>It is in config.toml.<small>boolean</small></dd>
+<dt>description</dt><dd>What it does.<small>string</small></dd>
+<dt>choices</dt><dd>The only values it can have, if there are such.<small>list of string, can be left out</small></dd>
+<dt>max</dt><dd>The most it can be, if there is a range.<small>integer, can be left out</small></dd>
+<dt>min</dt><dd>The least it can be, if there is a range.<small>integer, can be left out</small></dd>
+<dt>zero</dt><dd>What 0 means, if it can be 0 outside that range.<small>string, can be left out</small></dd>
+</dl>
+</div></details>
+<details class="call" id="type-size" open><summary><span class="name">Size</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>cores</dt><dd>Whole cores.<small>integer</small></dd>
+<dt>memory</dt><dd>MiB.<small>integer</small></dd>
+</dl>
+</div></details>
+<details class="call" id="type-usage" open><summary><span class="name">Usage</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
+  <i class="a">"cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i>
+  <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"max_cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i>
+  <i class="a">"max_memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"priority"</i><i class="p">:</i> <i class="s">"low"</i><i class="p">,</i>
+  <i class="a">"priority_left"</i><i class="p">:</i> <i class="m">0</i>
+<i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>cores</dt><dd>What it uses, on average since the last look.<small>number</small></dd>
+<dt>memory</dt><dd>What it uses, in MiB.<small>integer</small></dd>
+<dt>max_cores</dt><dd>The most it may use now.<small>number</small></dd>
+<dt>max_memory</dt><dd>The most it may use now, in MiB.<small>integer</small></dd>
+<dt>priority</dt><dd>How much of the pool it gets beside others.<small>string, one of <code class="whole">low</code>, <code class="whole">normal</code>, <code class="whole">high</code></small></dd>
+<dt>priority_left</dt><dd>Seconds until it is normal again, or 0 without an end.<small>integer</small></dd>
+</dl>
+</div></details>
+
 </div></section>
 </div></section>
 
@@ -1275,6 +2099,16 @@ if (navigator.clipboard) for (const box of document.querySelectorAll(".snippet")
   follow();
 }
 
+/* Calls and types of the API: open in the page, closed by this, and opened by a link. */
+{
+  const target = () => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.closest("details");
+  for (const call of document.querySelectorAll(".call")) if (call !== target()) call.open = false;
+  const follow = () => { const call = target(); if (call && !call.open) { call.open = true; call.scrollIntoView(); } };
+  addEventListener("hashchange", follow);
+  addEventListener("click", e => { if (e.target.closest?.('a[href^="#"]')) setTimeout(follow); });
+  addEventListener("beforeprint", () => { for (const call of document.querySelectorAll(".call")) call.open = true; });
+}
+
 /*
   The orb. Each thing to read has a place for it, and between two places is a curve that no
   text or box touches. It has one coordinate, `at`: 3.5 is halfway from place 3 to place 4.
@@ -1303,19 +2137,22 @@ if (navigator.clipboard) for (const box of document.querySelectorAll(".snippet")
         blocks.get(i).push(b);
       }
     };
-    const shown = what => [...main.querySelectorAll(what)].filter(e => !e.closest("[hidden]"));
+    const shown = what => [...main.querySelectorAll(what)].filter(e => !e.closest("[hidden], details:not([open]) > .more"));
     const lines = e => {
-      const range = document.createRange();
-      range.selectNodeContents(e);
-      return [...range.getClientRects()].filter(b => b.width);
+      const range = document.createRange(), all = [], texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        range.selectNodeContents(texts.currentNode); // of an element it would give the padding too
+        all.push(...range.getClientRects());
+      }
+      return all.filter(b => b.width);
     };
-    for (const e of shown("h1, h2, h3, p, li, dt, dd")) {
-      for (const b of lines(e)) block(box(b, 4, e.tagName === "LI" ? 26 : 4));
+    for (const e of shown("h1, h2, h3, h4, summary, p, li, dt, dd")) {
+      for (const b of lines(e)) block(box(b, 4, e.tagName === "LI" ? 22 : 4));
     }
     const boxes = ".row, .snippet, .wide, .warn, .demo";
     for (const e of shown(boxes)) block(box(e.getBoundingClientRect(), 1));
 
-    const margin = parseFloat(getComputedStyle(main.querySelector(".body")).paddingLeft), small = margin < 40;
+    const margin = parseFloat(getComputedStyle(main.querySelector(".body")).paddingLeft), small = margin < 40, most = small ? 6.5 : 12;
     const free = (x, y, r) => {
       if (x < r || x > from.width - r || y < r) return false;
       for (let i = Math.floor((y - r) / step); i <= Math.floor((y + r) / step); i++) {
@@ -1334,9 +2171,9 @@ if (navigator.clipboard) for (const box of document.querySelectorAll(".snippet")
         const b = box(e.getBoundingClientRect());
         if (b.b === b.t || taken.some(y => Math.abs(y - b.t) < gap)) continue;
         taken.push(b.t);
-        const r = (small ? 5 : 9) + (small ? 1.5 : 3) * Math.min((b.b - b.t) / 240, 1);
+        const r = most * (.76 + .24 * Math.min((b.b - b.t) / 240, 1));
         const line = e.matches(boxes) ? null : box(lines(e)[0] || e.getBoundingClientRect()), y = line ? (line.t + line.b) / 2 : b.t + r;
-        const spots = [[r + 1, y, 0], [margin - 4 - r, y, .3]];
+        const spots = [[most + .5, y, 0], [margin - 4.5 - most, y, .3]]; // the margin is always free
         if (!small) {
           if (/^H/.test(e.tagName)) {
             const end = box(lines(e).at(-1));
@@ -1370,7 +2207,7 @@ if (navigator.clipboard) for (const box of document.querySelectorAll(".snippet")
         for (const p of row) {
           const score = p.score + worth + Math.min(Math.abs(p.x - x) / 150, 2);
           if (score <= me.score) continue;
-          const c = curve(p, me, Math.max(p.r, s.r));
+          const c = curve(p, me, most);
           if (c) Object.assign(me, { score, from: p, curve: c });
         }
         return me;

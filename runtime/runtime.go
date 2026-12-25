@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"maps"
@@ -38,20 +39,26 @@ func fail(status int, format string, args ...any) error {
 
 // Orb is what the API answers about one.
 type Orb struct {
-	ID       string   `json:"id" about:"Stays the same when it is renamed. Empty until it exists."`
-	Name     string   `json:"name"`
-	State    string   `json:"state" enum:"running stopped stopping destroying creating updating login failed" about:"login: usable, but not on Tailscale until someone opens url. failed: it couldn't be made, and only this record is left, for 5 minutes."`
-	URL      string   `json:"url" about:"To open when the state is login."`
-	Error    string   `json:"error" about:"Why making or updating it failed."`
-	Notified bool     `json:"notified" about:"The desktop showed a notification of this state."`
-	Log      []string `json:"log,omitempty" about:"The output of what is being done to it now."`
+	ID            string     `json:"id" about:"Stays the same when it is renamed. Empty until it exists."`
+	Name          string     `json:"name" about:"With the orb- in front."`
+	State         string     `json:"state" enum:"running stopped stopping destroying creating updating login failed" about:"login: usable, but not on Tailscale until someone opens url. failed: it couldn't be made, and only this record is left, for 5 minutes."`
+	URL           string     `json:"url" about:"To open when the state is login."`
+	Error         string     `json:"error" about:"Why making or updating it failed."`
+	Priority      string     `json:"priority" enum:"low normal high" about:"How much of the pool it gets beside others."`
+	PriorityUntil *time.Time `json:"priority_until,omitempty" about:"When it is normal again. Missing: when someone changes it."`
+	PriorityLeft  int        `json:"priority_left" about:"The same in seconds from now, or 0. While the orb is being made: from when it is ready."`
+	GCAt          *time.Time `json:"gc_at,omitempty" about:"When it is destroyed. Missing: it isn't marked."`
+	GCLeft        int        `json:"gc_left" about:"The same in seconds from now: 1 when it is due, 0 when it isn't marked."`
+	Notified      bool       `json:"notified" about:"The desktop showed a notification of how the last job ended, or that it needs a login. False again after 5 minutes, a rename or a new job."`
+	Log           []string   `json:"log,omitempty" about:"The output of what is being done to it now."`
 }
 
 // job is something slow being done to an orb.
 type job struct {
 	state, url, err string
 	log             []string
-	left            bool // there is a machine that isn't finished, as in unfinished.json
+	priority        priority // for when it is made
+	left            bool     // there is a machine that isn't finished, as in unfinished.json
 	notified        bool
 	ended           time.Time
 	retry           time.Time // when to try again to remove what is left
@@ -59,17 +66,20 @@ type job struct {
 }
 
 type Runtime struct {
-	driver driver.Driver
-	mu     sync.Mutex // jobs, shown and held. Never locked while the driver works: that can take long
-	jobs   map[string]*job
-	held   map[string]*sync.Mutex // see hold
-	ending map[string]string      // the state of those being stopped or destroyed
-	shown  *Pool
-	base   sync.Mutex // one at a time builds or copies the base
+	driver     driver.Driver
+	mu         sync.Mutex // jobs, shown and held. Never locked while the driver works: that can take long
+	jobs       map[string]*job
+	held       map[string]*sync.Mutex // see hold
+	priorities map[string]priority    // by the machine's ID, as marks: a rename doesn't change that
+	marks      map[string]time.Time   // when to destroy it, see gc.go
+	ending     map[string]string      // the state of those being stopped or destroyed
+	shown      *Pool
+	base       sync.Mutex // one at a time builds or copies the base
 }
 
 func New(d driver.Driver) *Runtime {
-	r := &Runtime{driver: d, jobs: map[string]*job{}, held: map[string]*sync.Mutex{}, ending: map[string]string{}}
+	r := &Runtime{driver: d, jobs: map[string]*job{}, held: map[string]*sync.Mutex{}, ending: map[string]string{},
+		priorities: readJSON[priority]("priorities.json"), marks: readJSON[time.Time]("gc.json")}
 	// Being made when the daemon last stopped, so never finished: Sweep removes them.
 	for _, name := range readUnfinished() {
 		if valid.MatchString(name) {
@@ -81,7 +91,7 @@ func New(d driver.Driver) *Runtime {
 
 // Share keeps sharing the pool.
 func (r *Runtime) Share() {
-	p := &pool{driver: r.driver}
+	p := &pool{driver: r.driver, priority: r.priorityOf}
 	last := ""
 	for ; ; time.Sleep(every) {
 		shown, err := p.step()
@@ -107,8 +117,8 @@ func (r *Runtime) Pool() *Pool {
 
 var valid = regexp.MustCompile(`^orb-[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$`)
 
-// clean is the orb's name for what someone typed.
-func clean(name string) (string, error) {
+// CleanName is the orb's name for what someone typed.
+func CleanName(name string) (string, error) {
 	name = strings.Join(strings.FieldsFunc(strings.ToLower(name), func(c rune) bool { return c == ' ' || c == '_' }), "-")
 	if !strings.HasPrefix(name, prefix) {
 		name = prefix + name
@@ -148,7 +158,7 @@ func (r *Runtime) List() ([]Orb, error) {
 	for name, j := range r.jobs {
 		jobs[name] = *j
 	}
-	ending := maps.Clone(r.ending)
+	ending, priorities, marks := maps.Clone(r.ending), maps.Clone(r.priorities), maps.Clone(r.marks)
 	r.mu.Unlock()
 	orbs := []Orb{}
 	if r.driver.Up() {
@@ -180,9 +190,21 @@ func (r *Runtime) List() ([]Orb, error) {
 		}
 		orbs[i].URL, orbs[i].Error, orbs[i].Notified, orbs[i].Log = j.url, j.err, j.notified, slices.Clone(j.log)
 	}
+	now := time.Now()
 	for i, o := range orbs {
 		if state := ending[o.Name]; state != "" {
 			orbs[i].State = state
+		}
+		p := priorities[o.ID].at(now)
+		if o.State == "creating" {
+			p = jobs[o.Name].priority.at(now)
+		}
+		orbs[i].Priority, orbs[i].PriorityLeft = p.Level, p.left(now)
+		if !p.Until.IsZero() {
+			orbs[i].PriorityUntil = &p.Until
+		}
+		if at := marks[o.ID]; !at.IsZero() {
+			orbs[i].GCAt, orbs[i].GCLeft = &at, secondsTo(at, now)
 		}
 	}
 	slices.SortFunc(orbs, func(a, b Orb) int { return strings.Compare(a.Name, b.Name) })
@@ -190,7 +212,7 @@ func (r *Runtime) List() ([]Orb, error) {
 }
 
 func (r *Runtime) Get(name string) (Orb, error) {
-	name, err := clean(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return Orb{}, err
 	}
@@ -202,6 +224,9 @@ func (r *Runtime) Get(name string) (Orb, error) {
 		if o.Name == name {
 			return o, nil
 		}
+	}
+	if !r.driver.Up() { // it may exist
+		return Orb{}, fail(503, "%s isn't running, so nobody knows if there is an %s.", r.driver.Name(), name)
 	}
 	return Orb{}, fail(404, "There is no %s.", name)
 }
@@ -218,8 +243,13 @@ func (r *Runtime) ready(name string, allowed ...string) (Orb, error) {
 	return o, fail(409, "%s is %s.", o.Name, o.State)
 }
 
-func (r *Runtime) Create(name string) (Orb, error) {
-	name, err := clean(name)
+// Create makes an orb. level and length are its priority, which counts from when it is ready.
+func (r *Runtime) Create(name, level, length string) (Orb, error) {
+	name, err := CleanName(name)
+	if err != nil {
+		return Orb{}, err
+	}
+	p, err := newPriority(level, length)
 	if err != nil {
 		return Orb{}, err
 	}
@@ -237,12 +267,12 @@ func (r *Runtime) Create(name string) (Orb, error) {
 	} else if exists {
 		return Orb{}, fail(409, "%s already exists.", name)
 	}
-	r.background(name, "creating", r.create)
-	return Orb{Name: name, State: "creating"}, nil
+	r.background(name, "creating", p, r.create)
+	return Orb{Name: name, State: "creating", Priority: p.Level, PriorityLeft: p.left(time.Now())}, nil
 }
 
 func (r *Runtime) Destroy(name string) error {
-	name, err := clean(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return err
 	}
@@ -251,6 +281,12 @@ func (r *Runtime) Destroy(name string) error {
 	if err != nil {
 		return err
 	}
+	return r.destroy(o)
+}
+
+// destroy is for who holds the orb.
+func (r *Runtime) destroy(o Orb) (err error) {
+	name := o.Name
 	defer r.end(name, "destroying")()
 	if _, left := r.state(name); left {
 		err = r.removeRest(name)
@@ -258,10 +294,11 @@ func (r *Runtime) Destroy(name string) error {
 		r.quietly(name, "tailscale", "logout") // or it stays in the tailnet's list
 		err = r.driver.Delete(name)
 	}
-	if err == nil {
-		r.forget(name)
+	if err != nil {
+		return err
 	}
-	return err
+	r.forget(name)
+	return errors.Join(r.keepPriority(o.ID, priority{Level: "normal"}), r.mark(o.ID, nil, time.Time{}))
 }
 
 // state is that of the orb's job, and whether that left a half-made machine.
@@ -281,11 +318,11 @@ func (r *Runtime) forget(name string) {
 }
 
 func (r *Runtime) Rename(name, new string) (Orb, error) {
-	name, err := clean(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return Orb{}, err
 	}
-	if new, err = clean(new); err != nil {
+	if new, err = CleanName(new); err != nil {
 		return Orb{}, err
 	}
 	defer r.hold(name, new)()
@@ -309,7 +346,7 @@ func (r *Runtime) Rename(name, new string) (Orb, error) {
 }
 
 func (r *Runtime) Start(name string) (Orb, error) {
-	name, err := clean(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return Orb{}, err
 	}
@@ -356,7 +393,7 @@ func (r *Runtime) start(name string) (Orb, error) {
 }
 
 func (r *Runtime) Stop(name string) (Orb, error) {
-	name, err := clean(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return Orb{}, err
 	}
@@ -376,7 +413,7 @@ func (r *Runtime) Stop(name string) (Orb, error) {
 
 // Update applies the flake as it is now.
 func (r *Runtime) Update(name string) (Orb, error) {
-	name, err := clean(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return Orb{}, err
 	}
@@ -388,7 +425,7 @@ func (r *Runtime) Update(name string) (Orb, error) {
 	if err != nil {
 		return o, err
 	}
-	r.background(name, "updating", func(name string, j *job) error {
+	r.background(name, "updating", priority{}, func(name string, j *job) error {
 		config, err := LoadConfig()
 		if err != nil {
 			return err
@@ -403,13 +440,14 @@ func (r *Runtime) Update(name string) (Orb, error) {
 		r.applyPrompt(name)
 		return nil
 	})
-	return Orb{ID: o.ID, Name: name, State: "updating"}, nil
+	o.State, o.URL, o.Error, o.Notified, o.Log = "updating", "", "", false, nil
+	return o, nil
 }
 
 // Attach returns the command that opens a shell in it. The shell outlives the terminal:
 // attaching again finds it as it was.
 func (r *Runtime) Attach(name string) ([]string, error) {
-	name, err := clean(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return nil, err
 	}
@@ -463,8 +501,8 @@ func (r *Runtime) Exec(name string, root bool, command []string) ([]string, erro
 }
 
 // background does work on an orb, for who holds it.
-func (r *Runtime) background(name, state string, work func(string, *job) error) {
-	j := &job{state: state}
+func (r *Runtime) background(name, state string, p priority, work func(string, *job) error) {
+	j := &job{state: state, priority: p}
 	r.mu.Lock()
 	r.jobs[name] = j
 	r.mu.Unlock()

@@ -67,7 +67,7 @@ func note(name, line string) {
 
 // Log is what was done to an orb, also to one that is gone.
 func (r *Runtime) Log(name string) (string, error) {
-	name, err := clean(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return "", err
 	}

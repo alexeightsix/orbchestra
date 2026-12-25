@@ -1,0 +1,162 @@
+package runtime
+
+import (
+	"fmt"
+	"log"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/alexeightsix/orbs/driver"
+)
+
+// An orb that someone marked is destroyed at the time of its mark. Nothing else ever is.
+
+const (
+	markFor = time.Hour       // if nobody says how long
+	asleep  = time.Minute     // without a look for so long, a mark may have ended unseen
+	grace   = 5 * time.Minute // for one that did
+)
+
+// SetGC marks an orb, or changes its mark. in is a duration.
+func (r *Runtime) SetGC(name, in string) (Orb, error) {
+	length := markFor
+	if in != "" {
+		var err error
+		if length, err = duration(in); err != nil {
+			return Orb{}, err
+		}
+	}
+	o, err := r.changeMark(name, time.Now().Add(length))
+	if err == nil {
+		warn(o.Name, length)
+	}
+	return o, err
+}
+
+// CancelGC takes the mark away.
+func (r *Runtime) CancelGC(name string) (Orb, error) { return r.changeMark(name, time.Time{}) }
+
+func (r *Runtime) changeMark(name string, at time.Time) (Orb, error) {
+	name, err := CleanName(name)
+	if err != nil {
+		return Orb{}, err
+	}
+	defer r.hold(name)()
+	o, err := r.ready(name, "login", "updating")
+	if err != nil {
+		return o, err
+	}
+	if err := r.mark(o.ID, nil, at); err != nil {
+		return o, err
+	}
+	return r.Get(name)
+}
+
+// mark sets the time of a machine's mark, or removes that if at is zero. With old it does so
+// only if the mark is still that one.
+func (r *Runtime) mark(id string, old *time.Time, at time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if old != nil && !r.marks[id].Equal(*old) {
+		return nil
+	}
+	if at.IsZero() {
+		delete(r.marks, id)
+	} else {
+		r.marks[id] = at.Round(0) // the wall clock, which goes on while the computer sleeps
+	}
+	return writeJSON("gc.json", r.marks)
+}
+
+func warn(name string, left time.Duration) {
+	text := left.String()
+	for _, zero := range []string{"m0s", "h0m"} {
+		if strings.HasSuffix(text, zero) {
+			text = text[:len(text)-2]
+		}
+	}
+	record(name, fmt.Sprintf("%s marked: deleted in %s", time.Now().Format(time.DateTime), text))
+	notify(name, fmt.Sprintf("%s is deleted in %s. Keep it: orbs gc %s --cancel", name, text, name))
+}
+
+// Collect keeps destroying the orbs whose time has come.
+func (r *Runtime) Collect() {
+	last := time.Time{}
+	for ; ; time.Sleep(every) {
+		if !r.driver.Up() {
+			continue
+		}
+		if err := r.collect(time.Now(), last); err != nil {
+			log.Print("gc: ", err)
+			continue
+		}
+		last = time.Now()
+	}
+}
+
+// collect is one look; last is when the one before was.
+func (r *Runtime) collect(now, last time.Time) error {
+	now = now.Round(0)
+	r.mu.Lock()
+	marks := maps.Clone(r.marks)
+	r.mu.Unlock()
+	maps.DeleteFunc(marks, func(_ string, at time.Time) bool { return now.Before(at) })
+	if len(marks) == 0 {
+		return nil
+	}
+	machines, err := r.driver.Machines()
+	if err != nil {
+		return err
+	}
+	// The daemon, the driver or the computer was off: nobody could see it coming.
+	unseen := now.Sub(last.Round(0)) > asleep
+	for id, at := range marks {
+		i := slices.IndexFunc(machines, func(m driver.Machine) bool { return m.ID == id })
+		switch {
+		case i < 0 || !valid.MatchString(machines[i].Name): // gone, or no longer an orb
+			err = r.mark(id, &at, time.Time{})
+		case unseen:
+			if err = r.mark(id, &at, now.Add(grace)); err == nil {
+				warn(machines[i].Name, grace)
+			}
+		default:
+			err = r.collectOne(id, machines[i].Name, at, now)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *Runtime) collectOne(id, name string, at, now time.Time) error {
+	defer r.hold(name)()
+	r.mu.Lock()
+	changed := !r.marks[id].Equal(at)
+	r.mu.Unlock()
+	if changed {
+		return nil
+	}
+	o, err := r.ready(name, "login")
+	if err != nil || o.ID != id || o.State != "stopped" && r.attached(name) {
+		return nil // the next look tries again
+	}
+	if err := r.destroy(o); err != nil {
+		note(name, "couldn't delete it: "+err.Error())
+		return r.mark(id, &at, now.Add(grace))
+	}
+	note(name, "deleted, because it was marked")
+	notify(name, name+" is deleted. What was done to it: orbs logs "+name)
+	return nil
+}
+
+// dtach makes its socket executable while a terminal is attached.
+const attachedScript = `if [ -x .orbs-shell ]; then echo yes; else echo no; fi`
+
+// attached says whether someone may have the orb's shell open: also when it doesn't answer.
+func (r *Runtime) attached(name string) bool {
+	out, err := driver.RunInput(10*time.Second, nil, r.driver.Argv(name, driver.As{}, "sh", "-c", attachedScript)...)
+	return err != nil || strings.TrimSpace(out) != "no"
+}

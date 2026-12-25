@@ -9,12 +9,14 @@ buildGoModule {
       ../go.mod
       ../go.sum
       ../guide.md
+      ../client/openapi.json
       ./prompt.md
       ../rex
       (lib.fileset.fileFilter (file: file.hasExt "go") ../.)
     ];
   };
-  vendorHash = "sha256-pbA/AlBz3cQYRTMnQ/qBPcinYOKokrBLNhkbRTq54gE=";
+  vendorHash = "sha256-7fW/nHJuXliwLK5nayYhfq9SQ2OUhXCTQRR5sIQ4o40=";
+  excludedPackages = [ "examples" ]; # to read, not to install
 
   # The Rex plugin runs orbs by its full path.
   postInstall = ''

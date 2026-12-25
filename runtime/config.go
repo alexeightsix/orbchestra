@@ -23,6 +23,7 @@ type Config struct {
 	Tailscale      bool              `about:"Puts each orb on your tailnet by its name."`
 	AuthorizedKeys []string          `toml:"authorized_keys" about:"Files with the public keys that may log in over SSH."`
 	Copy           map[string]string `about:"Files and folders to copy into each orb's home: from here = to there."`
+	Names          Names
 	Orbstack       Host
 	Incus          Host
 }
@@ -47,6 +48,7 @@ func defaults() Config {
 		UID:            501,
 		AuthorizedKeys: []string{},
 		Copy:           map[string]string{},
+		Names:          Names{Pattern: "{adjective}-{noun}", Adjectives: []string{}, Nouns: []string{}},
 		Orbstack:       Host{Machine: "orbstack"},
 		Incus:          Host{Machine: incus},
 	}

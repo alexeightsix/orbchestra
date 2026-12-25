@@ -9,7 +9,7 @@
   const ball = make("div", { className: "ball", hidden: true });
   ball.setAttribute("aria-hidden", "true");
   main.append(ball);
-  let places = [], curves = [], top = 0, at = 0, speed = 0, squash = 0, squashing = 0, last = 0, frame = 0;
+  let places = [], curves = [], top = 0, at = 0, speed = 0, squash = 0, squashing = 0, last = 0, frame = 0, small = false;
 
   const point = (c, t) => {
     const u = 1 - t, a = u * u * u, b = 3 * u * u * t, d = 3 * u * t * t, e = t * t * t;
@@ -26,19 +26,24 @@
         blocks.get(i).push(b);
       }
     };
-    const shown = what => [...main.querySelectorAll(what)].filter(e => !e.closest("[hidden]"));
+    const shown = what => [...main.querySelectorAll(what)].filter(e => !e.closest("[hidden], details:not([open]) > .more"));
     const lines = e => {
-      const range = document.createRange();
-      range.selectNodeContents(e);
-      return [...range.getClientRects()].filter(b => b.width);
+      const range = document.createRange(), all = [], texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        range.selectNodeContents(texts.currentNode); // of an element it would give the padding too
+        all.push(...range.getClientRects());
+      }
+      return all.filter(b => b.width);
     };
-    for (const e of shown("h1, h2, h3, p, li, dt, dd")) {
-      for (const b of lines(e)) block(box(b, 4, e.tagName === "LI" ? 26 : 4));
+    for (const e of shown("h1, h2, h3, h4, summary, p, li, dt, dd")) {
+      for (const b of lines(e)) block(box(b, 4, e.tagName === "LI" ? 22 : 4));
     }
     const boxes = ".row, .snippet, .wide, .warn, .demo";
     for (const e of shown(boxes)) block(box(e.getBoundingClientRect(), 1));
 
-    const margin = parseFloat(getComputedStyle(main.querySelector(".body")).paddingLeft), small = margin < 40;
+    const margin = parseFloat(getComputedStyle(main.querySelector(".body")).paddingLeft);
+    small = margin < 40;
+    const most = small ? 6.5 : 12;
     const free = (x, y, r) => {
       if (x < r || x > from.width - r || y < r) return false;
       for (let i = Math.floor((y - r) / step); i <= Math.floor((y + r) / step); i++) {
@@ -52,14 +57,14 @@
 
     // Where it can stop: at headings and boxes, and at other text where those are far apart.
     const stops = [], taken = [];
-    for (const [what, gap] of [["h2, h3, " + boxes, 60], ["dt, p, li", 130]]) {
+    for (const [what, gap] of [["h2, h3, " + boxes, 60], ["summary, dt, p, li", 130]]) {
       for (const e of shown(what)) {
         const b = box(e.getBoundingClientRect());
         if (b.b === b.t || taken.some(y => Math.abs(y - b.t) < gap)) continue;
         taken.push(b.t);
-        const r = (small ? 5 : 9) + (small ? 1.5 : 3) * Math.min((b.b - b.t) / 240, 1);
+        const r = most * (.76 + .24 * Math.min((b.b - b.t) / 240, 1));
         const line = e.matches(boxes) ? null : box(lines(e)[0] || e.getBoundingClientRect()), y = line ? (line.t + line.b) / 2 : b.t + r;
-        const spots = [[r + 1, y, 0], [margin - 4 - r, y, .3]];
+        const spots = [[most + .5, y, 0], [margin - 4.5 - most, y, .3]]; // the margin is always free
         if (!small) {
           if (/^H/.test(e.tagName)) {
             const end = box(lines(e).at(-1));
@@ -93,7 +98,7 @@
         for (const p of row) {
           const score = p.score + worth + Math.min(Math.abs(p.x - x) / 150, 2);
           if (score <= me.score) continue;
-          const c = curve(p, me, Math.max(p.r, s.r));
+          const c = curve(p, me, most);
           if (c) Object.assign(me, { score, from: p, curve: c });
         }
         return me;
@@ -115,7 +120,7 @@
   function aim() {
     if (still.matches) return 0;
     const all = document.documentElement.scrollHeight - innerHeight;
-    const line = scrollY - top + innerHeight * (.2 + .6 * (all > 0 ? scrollY / all : 0));
+    const line = scrollY - top + innerHeight * ((small ? .3 : .2) + .5 * (all > 0 ? scrollY / all : 0));
     return Math.max(places.findLastIndex(p => p.read <= line), 0);
   }
   const seen = y => y > scrollY - top - 40 && y < scrollY - top + innerHeight + 40;

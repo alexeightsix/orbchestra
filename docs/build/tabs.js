@@ -72,3 +72,13 @@
   addEventListener("click", e => { if (e.target.closest?.('a[href^="#"]')) setTimeout(follow); });
   follow();
 }
+
+/* Calls and types of the API: open in the page, closed by this, and opened by a link. */
+{
+  const target = () => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.closest("details");
+  for (const call of document.querySelectorAll(".call")) if (call !== target()) call.open = false;
+  const follow = () => { const call = target(); if (call && !call.open) { call.open = true; call.scrollIntoView(); } };
+  addEventListener("hashchange", follow);
+  addEventListener("click", e => { if (e.target.closest?.('a[href^="#"]')) setTimeout(follow); });
+  addEventListener("beforeprint", () => { for (const call of document.querySelectorAll(".call")) call.open = true; });
+}

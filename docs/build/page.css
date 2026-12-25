@@ -77,6 +77,26 @@ dd small { color: var(--quiet); font-size: .875rem; display: block; }
   dl.keys dd { margin-top: 0; }
 }
 
+/* A call or type of the API: one row, and the rest when it is opened. */
+.call { border-top: 1px dashed var(--edge); max-width: 58rem; }
+.call:last-of-type { border-bottom: 1px dashed var(--edge); }
+.call > summary { display: grid; grid-template-columns: 16px minmax(0, 19rem) minmax(0, 1fr); gap: 0 12px; padding: 9px 6px 9px 0; cursor: pointer; list-style: none; }
+.call > summary::-webkit-details-marker { display: none; }
+.call > summary::before { content: ""; width: 7px; height: 7px; margin: 8px 0 0 3px; border: solid var(--link); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+.call[open] > summary::before { transform: rotate(45deg); }
+.call > summary:hover { background: var(--paper); }
+.call .name { font: .84375rem/1.6 var(--mono); overflow-wrap: anywhere; }
+.call .name b { display: inline-block; min-width: 4.2em; font-weight: 600; color: var(--name); }
+.call .about { color: var(--quiet); font-size: .9375rem; }
+.more { padding: 6px 0 14px 28px; }
+.more h4 { margin: 0 0 8px; font-size: .9375rem; font-weight: 600; }
+@container (min-width: 760px) { .more > dl.keys { grid-template-columns: 130px minmax(0, 1fr); } }
+@container (max-width: 640px) {
+  .call > summary { grid-template-columns: 16px minmax(0, 1fr); }
+  .call .about { grid-column: 2; }
+  .more { padding-left: 0; }
+}
+
 /* The orb. The script moves it, only along lines that are free of text. */
 main { position: relative; }
 .ball {

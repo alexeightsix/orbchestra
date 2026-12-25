@@ -111,7 +111,7 @@ func (n Names) pick(taken func(name string) bool, now time.Time) (string, error)
 	for try := range min(all, mostTries) {
 		for number := 1; number <= numbers; number++ {
 			which := (start + try) % all
-			name, err := clean(placeholder.ReplaceAllStringFunc(n.Pattern, func(p string) string {
+			name, err := CleanName(placeholder.ReplaceAllStringFunc(n.Pattern, func(p string) string {
 				switch p {
 				case "{number}":
 					return strconv.Itoa(number)

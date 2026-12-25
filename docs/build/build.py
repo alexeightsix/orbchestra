@@ -2,16 +2,22 @@
 
     nix-shell -p python3Packages.pygments --run "python3 docs/build/build.py"
 
+Build again when client/openapi.json changes: the API section is made from it. With --check it
+writes nothing, and fails if the pages are not up to date.
+
 Snippets are <pre data-lang="sh" data-name="a file, if it is one">. In sh, lines after a line
 that starts with "$ " are what the command prints, until the next "$ ".
 """
-import html, re
+import html, json, os, re, sys
 from pathlib import Path
 from pygments.lexers import get_lexer_by_name
 from pygments.token import Comment, Keyword, Name, Number, Operator, Punctuation, String
 
+from api import Docs
+
 build = Path(__file__).resolve().parent
 docs = build.parent
+old = []
 TITLES = {"sh": "Shell", "nix": "Nix", "toml": "TOML", "json": "JSON", "lua": "Lua", "go": "Go", "text": "Text"}
 
 
@@ -56,6 +62,7 @@ def span(kind, text):
 def shell(line):
     """One command: Pygments knows strings and variables, this adds programs and options."""
     out, start = "", True
+    line, space, comment = re.match(r"(.*?)(\s+(?=#\s)|$)(.*)", line).groups()
     for token, text in get_lexer_by_name("bash", ensurenl=False, stripnl=False).get_tokens(line):
         if token in Comment:
             out += span("c", text)
@@ -78,7 +85,7 @@ def shell(line):
                     out += span("a", word)
                 else:
                     out += span("m" if word.isdigit() else "", word)
-    return out
+    return out + space + span("c", comment)
 
 
 def highlight(lang, code):
@@ -129,11 +136,20 @@ def check_contrast(css):
                 assert ratio >= 4.5 or ground == "head" and name not in ("code", "sign", "name"), f"{scheme} {name} on {ground}: {ratio:.2f}"
 
 
+def write(target, text):
+    if target.exists() and target.read_text() == text:
+        return
+    old.append(str(target.relative_to(docs.parent)))
+    if "--check" not in sys.argv:
+        target.write_text(text)
+
+
 def make(source, target, css, scripts, root):
     page = source.read_text()
     go = (docs.parent / "driver/driver.go").read_text()
     interface = go[go.index("type Machine struct") : go.index("// New returns the driver")].strip().replace("\t", "  ")
     page = page.replace("{{interface}}", html.escape(interface, quote=False))
+    page = page.replace("{{calls}}", api.calls()).replace("{{types}}", api.answers())
     page = re.sub(r"<pre([^>]*)><code>(.*?)</code></pre>", snippet, page, flags=re.S)
     # A short name isn't split at its dashes.
     page = re.sub(r"(?<!<pre>)<code>([^<\n]{1,28})</code>", r'<code class="whole">\1</code>', page)
@@ -143,13 +159,23 @@ def make(source, target, css, scripts, root):
     assert len(ids) == len(set(ids)), "an id is there twice"
     broken = [a for a in re.findall(r'href="#([^"]+)"', page) if a not in ids]
     assert not broken, f"no such anchor: {broken}"
-    assert "{{" not in page.replace("{{ ", ""), "a placeholder is left"
-    target.write_text(page)
-    print(f"{target.relative_to(docs.parent)}: {len(page) >> 10} KB")
+    stack = []
+    for end, tag in re.findall(r"<(/?)(section|div|dl|ul|ol|details|figure|main|nav|table)\b", page):
+        assert not end or stack.pop() == tag, f"</{tag}> closes something else"
+        stack += [] if end else [tag]
+    assert not stack, f"left open: {stack}"
+    assert not re.search(r"\{\{\w+\}\}", page), "a placeholder is left"
+    write(target, page)
 
 
+spec = Path(os.environ.get("ORBS_SPEC", docs.parent / "client/openapi.json")).read_text()
+api = Docs(json.loads(spec), "".join(f.read_text() for f in sorted((docs.parent / "client").glob("*.go"))))
+write(docs / "openapi.json", spec)
 check_contrast((build / "code.css").read_text())
 make(build / "page.html", docs / "index.html", [build / "page.css", build / "code.css", build / "tabs.css"], ["page.js", "code.js", "tabs.js", "orb.js"], "")
 article = docs / "blog/source/article.html"
 if article.exists():
     make(article, docs / "blog/index.html", [article.parent / "article.css", build / "code.css"], ["code.js"], "../")
+if "--check" in sys.argv:
+    sys.exit(f"Not up to date: {', '.join(old)}" if old else 0)
+print("Changed:", ", ".join(old) or "nothing")

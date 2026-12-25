@@ -19,6 +19,12 @@
 .live > .tab > .snippet:nth-child(2), .live > .tab > .tabs:nth-child(2) > .row { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
 .live > .tab > .tabs:nth-child(2) > .row { background: var(--paper); }
 .live > .tab > .tabs:nth-child(2) > .row button[aria-selected=true] { background: var(--head); }
+/* In tabs, the language needs no line of its own: Copy goes up into the row. */
+.live > .tab > .snippet:nth-child(2):not(:has(> .file)) { overflow: visible; }
+.live > .tab > .snippet:nth-child(2):not(:has(> .file)) > figcaption { display: none; }
+.live > .tab > .snippet:nth-child(2):not(:has(> .file)) > pre { border-radius: 0 0 6px 6px; }
+.live > .tab > .snippet:nth-child(2):not(:has(> .file)) > button { top: -37px; background: var(--head); }
+.live > .tab > .tabs:nth-child(2) .snippet > button { background: var(--paper) !important; }
 @media (max-width: 600px) { .row button { padding: 2px 13px 0; } }
 @media print {
   .row { display: none; }

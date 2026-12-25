@@ -1,0 +1,27 @@
+/* The same task for different situations: one row of tabs on top of the frame. In the source
+   and without JavaScript the variants stand under each other, each with its label. */
+.tabs { margin: 0 0 20px; max-width: 58rem; }
+.tabs, .tab { scroll-margin-top: 64px; }
+.tab { margin-bottom: 20px; }
+@media (min-width: 860px) and (min-height: 480px) { .tabs, .tab { scroll-margin-top: 20px; } }
+.tab > h4 { margin: 0 0 8px; font: 600 .875rem/1.4 var(--mono); }
+.tab > :last-child { margin-bottom: 0; }
+.row { display: flex; overflow-x: auto; background: var(--head); border: 1px solid var(--edge); border-radius: 7px 7px 0 0; scrollbar-width: none; }
+.row button {
+  flex: none; min-height: 42px; padding: 2px 18px 0; border: 0; border-right: 1px dashed var(--edge); border-radius: 0; background: none;
+  font: 600 .8125rem/1 var(--mono); color: var(--sign); white-space: nowrap; cursor: pointer;
+}
+.row button:hover { color: var(--name); }
+.row button[aria-selected=true] { background: var(--paper); color: var(--code); box-shadow: inset 0 3px var(--name); }
+.row button:focus-visible { outline-offset: -4px; }
+.live > .tab { margin: 0; }
+.live > .tab > h4 { display: none; }
+.live > .tab > .snippet:nth-child(2), .live > .tab > .tabs:nth-child(2) > .row { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.live > .tab > .tabs:nth-child(2) > .row { background: var(--paper); }
+.live > .tab > .tabs:nth-child(2) > .row button[aria-selected=true] { background: var(--head); }
+@media (max-width: 600px) { .row button { padding: 2px 13px 0; } }
+@media print {
+  .row { display: none; }
+  .live > .tab { display: block !important; content-visibility: visible !important; margin-bottom: 20px; }
+  .live > .tab > h4 { display: block; }
+}

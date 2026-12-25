@@ -1,0 +1,132 @@
+package runtime
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log"
+	"os"
+	"time"
+)
+
+// weights are how much of the pool an orb gets beside others.
+var weights = map[string]float64{"low": 1, "normal": 2, "high": 4}
+
+// priority is one that an orb was given. "" is normal.
+type priority struct {
+	Level string    `json:"level"`
+	Until time.Time `json:"until"` // zero: until it is changed
+
+	length time.Duration // of one that starts when the orb is ready
+}
+
+// newPriority checks what someone asks for. "" is normal, and no end.
+func newPriority(level, length string) (p priority, err error) {
+	if level == "" {
+		level = "normal"
+	}
+	if weights[level] == 0 {
+		return p, fail(400, "The priority must be low, normal or high.")
+	}
+	if p.Level = level; length == "" {
+		return p, nil
+	}
+	if level == "normal" {
+		return p, fail(400, "Normal has no end: a duration goes with low or high.")
+	}
+	if p.length, err = time.ParseDuration(length); err != nil || p.length <= 0 {
+		return p, fail(400, "%q is not a duration, like 30m or 2h.", length)
+	}
+	return p, nil
+}
+
+// from starts its time. Round leaves only the wall clock, which goes on while the computer
+// sleeps.
+func (p priority) from(now time.Time) priority {
+	if p.length > 0 {
+		p.Until, p.length = now.Add(p.length).Round(0), 0
+	}
+	return p
+}
+
+// at is what it is at a time: normal when it is over.
+func (p priority) at(now time.Time) priority {
+	if p.Level == "" || !p.Until.IsZero() && !now.Round(0).Before(p.Until) {
+		return priority{Level: "normal"}
+	}
+	return p
+}
+
+// left is in whole seconds, 0 without an end.
+func (p priority) left(now time.Time) int {
+	if p.length > 0 {
+		return max(1, int(p.length.Seconds()))
+	}
+	if p.Until.IsZero() {
+		return 0
+	}
+	return max(1, int(p.Until.Sub(now.Round(0)).Seconds()))
+}
+
+func readPriorities() map[string]priority {
+	all := map[string]priority{}
+	data, err := os.ReadFile(statePath("priorities.json"))
+	if err == nil {
+		err = json.Unmarshal(data, &all)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Print(err)
+	}
+	return all
+}
+
+// priorityOf is by the machine's ID, which a rename doesn't change.
+func (r *Runtime) priorityOf(id string) priority {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.priorities[id].at(time.Now())
+}
+
+func (r *Runtime) keepPriority(id string, p priority) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := time.Now()
+	delete(r.priorities, id)
+	if p.Level != "normal" {
+		r.priorities[id] = p.from(now)
+	}
+	for id, p := range r.priorities {
+		if p.at(now).Level == "normal" {
+			delete(r.priorities, id)
+		}
+	}
+	data, err := json.Marshal(r.priorities)
+	if err != nil {
+		return err
+	}
+	return writeState("priorities.json", data)
+}
+
+// SetPriority replaces the orb's priority, and its end.
+func (r *Runtime) SetPriority(name, level, length string) (Orb, error) {
+	name, err := clean(name)
+	if err != nil {
+		return Orb{}, err
+	}
+	if level == "" {
+		return Orb{}, fail(400, "The priority must be low, normal or high.")
+	}
+	p, err := newPriority(level, length)
+	if err != nil {
+		return Orb{}, err
+	}
+	defer r.hold(name)()
+	o, err := r.ready(name, "login", "updating")
+	if err != nil {
+		return o, err
+	}
+	if err := r.keepPriority(o.ID, p); err != nil {
+		return o, err
+	}
+	return r.Get(name)
+}

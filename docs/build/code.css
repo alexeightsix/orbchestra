@@ -1,0 +1,71 @@
+/* Snippets, inline code and tables, for the docs page and the article. */
+@font-face { font-family: "JetBrains Mono"; src: url("{{root}}fonts/JetBrainsMono-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("{{root}}fonts/JetBrainsMono-Italic.woff2") format("woff2"); font-style: italic; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("{{root}}fonts/JetBrainsMono-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+:root {
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --paper: #f3f9fa; --head: #e4f0f2; --edge: #c3d9de; --shade: #0b6b7c38;
+  --code: #17333b; --comment: #587078; --string: #93500a; --keyword: #7a3b9c; --name: #00677a; --number: #b23a24; --key: #2458a6; --sign: #54707a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0f2329; --head: #15313a; --edge: #28505b; --shade: #00000080;
+    --code: #d6e6ea; --comment: #88a5ae; --string: #f0c27b; --keyword: #cfa9f2; --name: #72d6e4; --number: #ff9f8c; --key: #9ec5ff; --sign: #8fabb4;
+  }
+}
+.whole { white-space: nowrap; }
+code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
+:not(pre) > code, kbd {
+  background: var(--paper); border: 1px solid var(--edge); border-radius: 4px; padding: .06em .32em;
+  font-size: .84em; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.snippet { position: relative; margin: 0 0 20px; max-width: 58rem; border: 1px solid var(--edge); border-radius: 7px; background: var(--paper); overflow: hidden; }
+.snippet figcaption {
+  display: flex; align-items: center; min-height: 36px; padding: 0 92px 0 18px; background: var(--head);
+  font: 600 .8125rem/1.3 var(--mono); color: var(--sign); border-bottom: 1px dashed var(--edge);
+}
+.snippet figcaption.file { color: var(--code); }
+.snippet pre {
+  margin: 0; padding: 15px 18px 17px; overflow-x: auto; color: var(--code); font-size: .84375rem; line-height: 1.72; tab-size: 2;
+  scrollbar-width: thin; scrollbar-color: var(--edge) transparent;
+  /* A shade at an edge that has more text behind it: the covers scroll along, the shades stay. */
+  background:
+    linear-gradient(90deg, var(--paper) 40%, transparent) 0 0 / 44px 100% no-repeat local,
+    linear-gradient(270deg, var(--paper) 40%, transparent) 100% 0 / 44px 100% no-repeat local,
+    linear-gradient(90deg, var(--shade), transparent) 0 0 / 16px 100% no-repeat scroll,
+    linear-gradient(270deg, var(--shade), transparent) 100% 0 / 16px 100% no-repeat scroll,
+    var(--paper);
+}
+.snippet pre:focus-visible { outline-offset: -4px; }
+.snippet pre code { font-size: 1em; }
+.snippet button {
+  position: absolute; top: 3px; right: 5px; min-width: 74px; min-height: 30px; padding: 0 10px; border: 0; border-radius: 5px; background: none;
+  font: 600 .8125rem/1 var(--mono); color: var(--name); text-align: right; cursor: pointer; transition: color .2s;
+}
+.snippet button:hover { text-decoration: underline; text-underline-offset: .25em; }
+.snippet button.done { color: var(--sign); text-decoration: none; }
+.snippet i { font-style: normal; }
+.snippet .c { color: var(--comment); font-style: italic; }
+.snippet .s { color: var(--string); }
+.snippet .k { color: var(--keyword); }
+.snippet .n { color: var(--name); }
+.snippet .f { color: var(--name); font-weight: 600; }
+.snippet .m { color: var(--number); }
+.snippet .a { color: var(--key); }
+.snippet .p { color: var(--sign); }
+/* A command has a prompt, which can't be selected or copied. What it prints stands back. */
+.snippet .in::before { content: "$ "; color: var(--sign); }
+.snippet .out { color: var(--sign); }
+.wide { margin: 0 0 20px; max-width: 58rem; border: 1px solid var(--edge); border-radius: 7px; overflow-x: auto; }
+.wide table { width: 100%; margin: 0; border-collapse: collapse; }
+.wide th, .wide td { text-align: left; vertical-align: top; padding: 10px 18px; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--edge); }
+.wide thead th { background: var(--head); border-bottom-style: dashed; }
+.wide th { font-weight: 600; }
+.wide tr:last-child > * { border-bottom: 0; }
+.wide thead tr:last-child > * { border-bottom: 1px dashed var(--edge); }
+@media (max-width: 600px) {
+  .snippet pre { padding: 13px 14px 15px; font-size: .8125rem; }
+  .snippet figcaption { padding-left: 14px; }
+  .wide th, .wide td { padding: 9px 12px; }
+}
+@media print { .snippet pre { white-space: pre-wrap; } .snippet button { display: none; } }

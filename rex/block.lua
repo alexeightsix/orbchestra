@@ -1,0 +1,137 @@
+-- The orbs as a Rex block, which orbs.lua declares. People see what each orb uses. Agents
+-- call its methods, which are the orbs API one to one:
+--
+--   b=$(rex block new dev.orbs.orbs -b "$REX_BLOCK" --focus=false)
+--   rex block inspect "$b" --json
+--   rex block call -b "$b" create '{"name":"xyz"}'
+local orbs = "@orbs@"
+
+local function exec(argv, timeout)
+  local r, err = rex.exec(argv, { timeout = timeout })
+  if not r then error(err, 0) end
+  return r
+end
+
+-- What the API answers, or its error. Empty lists have to be marked, or they turn into {}.
+local function api(method, path, body)
+  local r = exec({ orbs, "api", method, "/v1/" .. path, body and rex.json.encode(body) }, 60)
+  if r.timed_out then error("No answer within 60 seconds. It may still be going on.", 0) end
+  if not r.ok then error((r.stderr:gsub("^orbs: ", ""):gsub("%s+$", "")), 0) end
+  return rex.json.decode(r.stdout)
+end
+
+local function orb(name, rest)
+  return "orbs/" .. name:gsub("[^%w-]", function(c) return ("%%%02X"):format(c:byte()) end) .. (rest or "")
+end
+
+local function setting(s)
+  if s.type == "list" then s.value, s.default = rex.json.array(s.value or {}), rex.json.array(s.default or {}) end
+  return s
+end
+
+local methods = {}
+local function method(name, args, description, run)
+  methods[name] = { description = description, args = args, run = function(_, a) return run(a) end }
+end
+
+method("list", {}, "All orbs. An orb has id, name, state (running, stopped, creating, updating, login, failed, stopping or destroying), url (to open when the state is login) and error.",
+  function() return rex.json.array(api("GET", "orbs")) end)
+method("get", { name = "string", log = "integer?" }, "One orb, with the progress log of what is being done to it now, from line `log`.",
+  function(a)
+    local o = api("GET", orb(a.name, "?log=" .. (a.log or 0)))
+    o.log = rex.json.array(o.log or {})
+    return o
+  end)
+method("create", { name = "string" }, "Make an orb, a disposable NixOS machine. xyz makes orb-xyz. Answers at once with the state creating: call get until it is running.",
+  function(a) return api("POST", "orbs", { name = a.name }) end)
+method("start", { name = "string" }, "Start a stopped orb.", function(a) return api("POST", orb(a.name, "/start")) end)
+method("stop", { name = "string" }, "Stop an orb. Its files stay.", function(a) return api("POST", orb(a.name, "/stop")) end)
+method("rename", { name = "string", new = "string" }, "Rename an orb.",
+  function(a) return api("PATCH", orb(a.name), { name = a.new }) end)
+method("update", { name = "string" }, "Apply the newest NixOS config. Answers at once with the state updating: call get until it is running.",
+  function(a) return api("POST", orb(a.name, "/update")) end)
+method("destroy", { name = "string" }, "Delete an orb and everything in it, for good.",
+  function(a) return api("DELETE", orb(a.name)) end)
+method("exec", { name = "string", command = "array", root = "boolean?", timeout = "integer?" },
+  'Run a command in an orb, such as ["uname","-a"], without a shell. Answers stdout, stderr, code and timed_out. timeout is in seconds, 30 by default and at most 120. Give rex a longer --timeout too: its own is 10s.',
+  function(a)
+    local argv = api("POST", orb(a.name, "/exec"), { command = a.command, root = a.root }).argv
+    local r = exec(argv, math.max(1, math.min(a.timeout or 30, 120)))
+    return { stdout = r.stdout, stderr = r.stderr, code = r.code, timed_out = r.timed_out or false }
+  end)
+method("logs", { name = "string" }, "The log of how an orb was made or updated, also after it failed.",
+  function(a) return api("GET", orb(a.name, "/logs")) end)
+method("pool", {}, "The cores and MiB of memory that the orbs share, and what each one uses and may use.",
+  function() return api("GET", "pool") end)
+method("config_get", {}, "All settings: key, type, value, default, set (false is the default), description, and any choices, min and max.",
+  function()
+    local all = api("GET", "config")
+    for _, s in ipairs(all) do setting(s) end
+    return rex.json.array(all)
+  end)
+method("config_set", { key = "string", value = "any?" }, "Change a setting. Without a value, it goes back to the default.",
+  function(a) return setting(api("PATCH", "config", { key = a.key, value = a.value == nil and rex.json.null or a.value })) end)
+
+local function prompt(provider) return "prompt" .. (provider and orb(provider):gsub("^orbs", "") or "") end
+
+method("prompt_get", { provider = "string?" }, "The base prompt that agents in the orbs get: text, and default (true if it was not changed). With a provider, such as claude, the part only that one gets. Without, also lists the providers.",
+  function(a) return api("GET", prompt(a.provider)) end)
+method("prompt_set", { text = "string", provider = "string?" }, "Change the base prompt, or a provider's part of it.",
+  function(a) return api("PUT", prompt(a.provider), { text = a.text }) end)
+method("prompt_reset", { provider = "string?" }, "Put the base prompt, or a provider's part of it, back to the default.",
+  function(a) return api("DELETE", prompt(a.provider)) end)
+method("schema", {}, "The whole orbs API as OpenAPI 3.1.", function() return api("GET", "schema") end)
+
+local style = rex.tui.style
+local used, dim, bold = style{ fg = "cyan" }, style{ dim = true }, style{ bold = true }
+
+-- Solid for what is in use, light for what may still be taken.
+local function bar(now, limit, total, width)
+  local a = math.min(width, math.floor(now / total * width + 0.5))
+  local b = math.min(width, math.max(a, math.floor(limit / total * width + 0.5)))
+  return used(("█"):rep(a)), dim(("▒"):rep(b - a) .. ("·"):rep(width - b))
+end
+
+local function look(self)
+  local ok, all = pcall(api, "GET", "orbs")
+  local fine, pool = pcall(api, "GET", "pool")
+  self.state.error = not ok and tostring(all) or nil
+  self.state.orbs = ok and all or {}
+  self.state.pool = fine and pool or nil
+end
+
+rex.block_type{
+  name = "dev.orbs.orbs",
+  title = "Orbs",
+  description = "Disposable NixOS machines (orbs) for agents to work in. Shows what each one uses, live. Its methods make, run commands in, and destroy them.",
+  methods = methods,
+  create = function(self)
+    self:after(0, look)
+    self:every(2, look)
+  end,
+  draw = function(self, frame)
+    local s, pool = self.state, self.state.pool
+    if s.error then
+      frame:print(2, 2, s.error)
+      return
+    end
+    if pool then
+      local busy = (pool.busy or "") ~= "" and " while " .. pool.busy .. " is open" or ""
+      frame:print(2, 2, bold(("%g cores and %g GB to share%s"):format(pool.cores, pool.memory / 1024, busy)))
+    end
+    if #(s.orbs or {}) == 0 then frame:print(2, 4, dim("No orbs.")) end
+    local width = math.max(4, math.min(30, math.floor((frame.width - 48) / 2)))
+    for i, o in ipairs(s.orbs or {}) do
+      local y, m = i + 3, pool and (pool.machines or {})[o.name]
+      local x = frame:print(2, y, ("%-15.14s"):format((o.name:gsub("^orb%-", ""))))
+      if not m or o.state ~= "running" then
+        frame:print(x, y, dim(o.state))
+      else
+        x = frame:print(x, y, bar(m.cores, m.max_cores, pool.cores, width))
+        x = frame:print(x, y, (" %4.1f/%-4g "):format(m.cores, m.max_cores))
+        x = frame:print(x, y, bar(m.memory, m.max_memory, pool.memory, width))
+        frame:print(x, y, (" %4.1f/%.1f GB"):format(m.memory / 1024, m.max_memory / 1024))
+      end
+    end
+  end,
+}

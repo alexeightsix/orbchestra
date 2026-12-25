@@ -1,0 +1,46 @@
+#!/bin/sh
+# open NAME: the full UI (Orbs… in the palette) runs this on Enter. Shows the orb's tab in
+# the app that has the panel, then closes the panel.
+exec "${REX_BIN_DIR:+$REX_BIN_DIR/}rex" do - name="$1" <<'LUA'
+local session = "Orbs" -- also in orbs.lua and watch.lua
+
+local function find()
+  for _, s in ipairs(rex.call("session.list").sessions or {}) do
+    if s.label == session then
+      local a = rex.session.attach{ session_id = s.session_id }
+      for _, w in ipairs(a and a.view.windows or {}) do
+        for _, layer in ipairs(w.layers or {}) do
+          for _, b in ipairs(layer.blocks or {}) do
+            if b.label == rex.args.name then return s.session_id, w.window_id end
+          end
+        end
+      end
+    end
+  end
+end
+
+local panel, here = rex.block_id, rex.session_id
+local id, window
+for _ = 1, 40 do
+  id, window = find()
+  if id then break end
+  rex.sleep(0.25)
+end
+if not id then error(rex.args.name .. " has no tab. It may be stopped, or rex/watch.lua isn't running.", 0) end
+
+rex.session.attach{ session_id = here }
+local client
+for _, b in ipairs(rex.call("session.list_blocks", { session_id = here }).blocks) do
+  if b.block_id == panel then client = b.owner end -- who typed in it last
+end
+if not client then error("Rex doesn't say which app this is.", 0) end
+local ok, err = rex.call("client.perform", {
+  client_id = client,
+  action = "session.select",
+  args = { session_id = id, window_id = window },
+})
+if not ok then
+  error(tostring(err) .. "\nTurn on Remote Control in the Rex app: Settings, General, Client Info.", 0)
+end
+rex.call("block.close", { session_id = here, block_id = panel })
+LUA

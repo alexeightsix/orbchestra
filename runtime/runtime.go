@@ -1,0 +1,618 @@
+// Package runtime has the orbs and everything done to them. Its HTTP API (api.go) is the
+// way in for every client.
+package runtime
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"maps"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/alexeightsix/orbs/driver"
+)
+
+const (
+	base   = "nixos-base" // built once; new orbs are copies of it
+	prefix = "orb-"
+	every  = 5 * time.Second // between two looks at the pool
+	keep   = 5 * time.Minute // how it ended, for who waits for the orb
+)
+
+// Error is one the caller can do something about.
+type Error struct {
+	Status  int
+	Message string
+}
+
+func (e Error) Error() string { return e.Message }
+
+func fail(status int, format string, args ...any) error {
+	return Error{status, fmt.Sprintf(format, args...)}
+}
+
+// Orb is what the API answers about one.
+type Orb struct {
+	ID       string   `json:"id" about:"Stays the same when it is renamed. Empty until it exists."`
+	Name     string   `json:"name"`
+	State    string   `json:"state" enum:"running stopped stopping destroying creating updating login failed" about:"login: usable, but not on Tailscale until someone opens url. failed: it couldn't be made, and only this record is left, for 5 minutes."`
+	URL      string   `json:"url" about:"To open when the state is login."`
+	Error    string   `json:"error" about:"Why making or updating it failed."`
+	Notified bool     `json:"notified" about:"The desktop showed a notification of this state."`
+	Log      []string `json:"log,omitempty" about:"The output of what is being done to it now."`
+}
+
+// job is something slow being done to an orb.
+type job struct {
+	state, url, err string
+	log             []string
+	left            bool // there is a machine that isn't finished, as in unfinished.json
+	notified        bool
+	ended           time.Time
+	retry           time.Time // when to try again to remove what is left
+	wait            time.Duration
+}
+
+type Runtime struct {
+	driver driver.Driver
+	mu     sync.Mutex // jobs, shown and held. Never locked while the driver works: that can take long
+	jobs   map[string]*job
+	held   map[string]*sync.Mutex // see hold
+	ending map[string]string      // the state of those being stopped or destroyed
+	shown  *Pool
+	base   sync.Mutex // one at a time builds or copies the base
+}
+
+func New(d driver.Driver) *Runtime {
+	r := &Runtime{driver: d, jobs: map[string]*job{}, held: map[string]*sync.Mutex{}, ending: map[string]string{}}
+	// Being made when the daemon last stopped, so never finished: Sweep removes them.
+	for _, name := range readUnfinished() {
+		if valid.MatchString(name) {
+			r.jobs[name] = &job{state: "failed", err: "It was interrupted while being made.", left: true}
+		}
+	}
+	return r
+}
+
+// Share keeps sharing the pool.
+func (r *Runtime) Share() {
+	p := &pool{driver: r.driver}
+	last := ""
+	for ; ; time.Sleep(every) {
+		shown, err := p.step()
+		if err != nil {
+			if err.Error() != last { // not the same line every few seconds
+				last = err.Error()
+				log.Print("pool: ", err)
+			}
+			continue
+		}
+		last = ""
+		r.mu.Lock()
+		r.shown = shown
+		r.mu.Unlock()
+	}
+}
+
+func (r *Runtime) Pool() *Pool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.shown
+}
+
+var valid = regexp.MustCompile(`^orb-[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$`)
+
+// clean is the orb's name for what someone typed.
+func clean(name string) (string, error) {
+	name = strings.Join(strings.FieldsFunc(strings.ToLower(name), func(c rune) bool { return c == ' ' || c == '_' }), "-")
+	if !strings.HasPrefix(name, prefix) {
+		name = prefix + name
+	}
+	if !valid.MatchString(name) {
+		return "", fail(400, "Use small letters, digits and dashes.")
+	}
+	return name, nil
+}
+
+// hold makes other requests that change these orbs wait until release.
+func (r *Runtime) hold(names ...string) (release func()) {
+	slices.Sort(names) // the same order for all, or two could wait for each other
+	names = slices.Compact(names)
+	var locks []*sync.Mutex
+	for _, name := range names {
+		r.mu.Lock()
+		if r.held[name] == nil {
+			r.held[name] = &sync.Mutex{}
+		}
+		lock := r.held[name]
+		r.mu.Unlock()
+		lock.Lock()
+		locks = append(locks, lock)
+	}
+	return func() {
+		for _, lock := range locks {
+			lock.Unlock()
+		}
+	}
+}
+
+func (r *Runtime) List() ([]Orb, error) {
+	// The jobs first: one that ends meanwhile must not make its orb seem missing.
+	jobs := map[string]job{}
+	r.mu.Lock()
+	for name, j := range r.jobs {
+		jobs[name] = *j
+	}
+	ending := maps.Clone(r.ending)
+	r.mu.Unlock()
+	orbs := []Orb{}
+	if r.driver.Up() {
+		machines, err := r.driver.Machines()
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range machines {
+			if valid.MatchString(m.Name) {
+				state := "stopped"
+				if m.Running {
+					state = "running"
+				}
+				orbs = append(orbs, Orb{ID: m.ID, Name: m.Name, State: state})
+			}
+		}
+	}
+	for name, j := range jobs {
+		i := slices.IndexFunc(orbs, func(o Orb) bool { return o.Name == name })
+		if i < 0 {
+			if j.state == "" {
+				continue // an update's result, for one that is gone
+			}
+			orbs = append(orbs, Orb{Name: name})
+			i = len(orbs) - 1
+		}
+		if j.state != "" {
+			orbs[i].State = j.state
+		}
+		orbs[i].URL, orbs[i].Error, orbs[i].Notified, orbs[i].Log = j.url, j.err, j.notified, slices.Clone(j.log)
+	}
+	for i, o := range orbs {
+		if state := ending[o.Name]; state != "" {
+			orbs[i].State = state
+		}
+	}
+	slices.SortFunc(orbs, func(a, b Orb) int { return strings.Compare(a.Name, b.Name) })
+	return orbs, nil
+}
+
+func (r *Runtime) Get(name string) (Orb, error) {
+	name, err := clean(name)
+	if err != nil {
+		return Orb{}, err
+	}
+	orbs, err := r.List()
+	if err != nil {
+		return Orb{}, err
+	}
+	for _, o := range orbs {
+		if o.Name == name {
+			return o, nil
+		}
+	}
+	return Orb{}, fail(404, "There is no %s.", name)
+}
+
+// ready returns the orb if nothing is being done to it, or only what allowed says.
+func (r *Runtime) ready(name string, allowed ...string) (Orb, error) {
+	o, err := r.Get(name)
+	if err != nil || slices.Contains(append(allowed, "running", "stopped"), o.State) {
+		return o, err
+	}
+	if o.State == "failed" {
+		return o, fail(409, "%s couldn't be made. Create it again, or destroy it.", o.Name)
+	}
+	return o, fail(409, "%s is %s.", o.Name, o.State)
+}
+
+func (r *Runtime) Create(name string) (Orb, error) {
+	name, err := clean(name)
+	if err != nil {
+		return Orb{}, err
+	}
+	defer r.hold(name)()
+	if state, left := r.state(name); left {
+		if err := r.removeRest(name); err != nil {
+			return Orb{}, fail(409, "What is left of %s can't be removed yet: %v", name, err)
+		}
+	} else if state != "" && state != "failed" {
+		return Orb{}, fail(409, "%s already exists.", name)
+	}
+	// Not List: it misses those of a driver that is off.
+	if _, exists, err := r.find(name); err != nil {
+		return Orb{}, err
+	} else if exists {
+		return Orb{}, fail(409, "%s already exists.", name)
+	}
+	r.background(name, "creating", r.create)
+	return Orb{Name: name, State: "creating"}, nil
+}
+
+func (r *Runtime) Destroy(name string) error {
+	name, err := clean(name)
+	if err != nil {
+		return err
+	}
+	defer r.hold(name)()
+	o, err := r.ready(name, "failed", "login")
+	if err != nil {
+		return err
+	}
+	defer r.end(name, "destroying")()
+	if _, left := r.state(name); left {
+		err = r.removeRest(name)
+	} else if o.State != "failed" && o.ID != "" {
+		r.quietly(name, "tailscale", "logout") // or it stays in the tailnet's list
+		err = r.driver.Delete(name)
+	}
+	if err == nil {
+		r.forget(name)
+	}
+	return err
+}
+
+// state is that of the orb's job, and whether that left a half-made machine.
+func (r *Runtime) state(name string) (string, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if j := r.jobs[name]; j != nil {
+		return j.state, j.state == "failed" && j.left
+	}
+	return "", false
+}
+
+func (r *Runtime) forget(name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.jobs, name)
+}
+
+func (r *Runtime) Rename(name, new string) (Orb, error) {
+	name, err := clean(name)
+	if err != nil {
+		return Orb{}, err
+	}
+	if new, err = clean(new); err != nil {
+		return Orb{}, err
+	}
+	defer r.hold(name, new)()
+	o, err := r.ready(name)
+	if err != nil || name == new {
+		return o, err
+	}
+	if o.State == "running" && !r.driver.RenamesRunning() {
+		return o, fail(409, "Stop %s first: %s can't rename it while it runs.", name, r.driver.Name())
+	}
+	if _, err := r.Get(new); err == nil {
+		return o, fail(409, "%s already exists.", new)
+	}
+	if err := r.driver.Rename(name, new); err != nil {
+		return o, err
+	}
+	r.forget(name)
+	os.Rename(logPath(name), logPath(new))
+	r.quietly(new, "tailscale", "set", "--hostname="+new)
+	return r.Get(new)
+}
+
+func (r *Runtime) Start(name string) (Orb, error) {
+	name, err := clean(name)
+	if err != nil {
+		return Orb{}, err
+	}
+	if err := r.notEnding(name); err != nil {
+		return Orb{}, err
+	}
+	defer r.hold(name)()
+	return r.start(name)
+}
+
+// end shows a state while an orb is stopped or destroyed, for who holds it.
+func (r *Runtime) end(name, state string) (ended func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ending[name] = state
+	return func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		delete(r.ending, name)
+	}
+}
+
+// notEnding refuses what would start an orb again as soon as it is stopped.
+func (r *Runtime) notEnding(name string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if state := r.ending[name]; state != "" {
+		return fail(409, "%s is %s.", name, state)
+	}
+	return nil
+}
+
+// start is Start for who holds the orb.
+func (r *Runtime) start(name string) (Orb, error) {
+	o, err := r.ready(name, "login")
+	if err != nil || o.State != "stopped" {
+		return o, err
+	}
+	if err := r.driver.Start(name); err != nil {
+		return o, err
+	}
+	r.applyPrompt(name)
+	return r.Get(name)
+}
+
+func (r *Runtime) Stop(name string) (Orb, error) {
+	name, err := clean(name)
+	if err != nil {
+		return Orb{}, err
+	}
+	defer r.hold(name)()
+	o, err := r.ready(name)
+	if err != nil || o.State != "running" {
+		return o, err
+	}
+	ended := r.end(name, "stopping")
+	err = r.driver.Stop(name)
+	ended()
+	if err != nil {
+		return o, err
+	}
+	return r.Get(name)
+}
+
+// Update applies the flake as it is now.
+func (r *Runtime) Update(name string) (Orb, error) {
+	name, err := clean(name)
+	if err != nil {
+		return Orb{}, err
+	}
+	defer r.hold(name)()
+	if o, err := r.ready(name); err != nil {
+		return o, err
+	}
+	o, err := r.start(name)
+	if err != nil {
+		return o, err
+	}
+	r.background(name, "updating", func(name string, j *job) error {
+		config, err := LoadConfig()
+		if err != nil {
+			return err
+		}
+		b, err := newBuild(config, r.driver.Name())
+		if err != nil {
+			return err
+		}
+		if err := r.rebuild(name, name, b, j); err != nil {
+			return err
+		}
+		r.applyPrompt(name)
+		return nil
+	})
+	return Orb{ID: o.ID, Name: name, State: "updating"}, nil
+}
+
+// Attach returns the command that opens a shell in it. The shell outlives the terminal:
+// attaching again finds it as it was.
+func (r *Runtime) Attach(name string) ([]string, error) {
+	name, err := clean(name)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.notEnding(name); err != nil {
+		return nil, err
+	}
+	defer r.hold(name)()
+	o, err := r.start(name)
+	if err != nil {
+		return nil, err
+	}
+	config, err := LoadConfig()
+	if err != nil {
+		return nil, err
+	}
+	if err := r.copyFiles(o.Name, config); err != nil {
+		return nil, err
+	}
+	r.gitIdentity(o.Name)
+	r.applyPrompt(o.Name)
+	if config.Tailscale && o.State != "login" && hasKey() {
+		// Tailscale forgets an ephemeral machine that was off for a while.
+		go func() {
+			if err := r.joinWithKey(o.Name); err != nil {
+				log.Printf("%s: %v", o.Name, err)
+			}
+		}()
+	}
+	first := `exec "$0"`
+	if config.Open != "" {
+		first = config.Open + "; " + first
+	}
+	return r.driver.Argv(o.Name, driver.As{TTY: true}, "sh", "-c",
+		`shell=$(getent passwd "$(id -un)" | cut -d: -f7)
+exec dtach -A .orbs-shell -r winch "$shell" -ic "$1" "$shell"`, "--", first), nil
+}
+
+// Exec returns the command that runs command in it.
+func (r *Runtime) Exec(name string, root bool, command []string) ([]string, error) {
+	if len(command) == 0 || command[0] == "" {
+		return nil, fail(400, "Which command?")
+	}
+	if command[0][0] == '-' { // the driver's command would take it for a flag of its own
+		return nil, fail(400, "A command can't start with a dash.")
+	}
+	o, err := r.Start(name)
+	if err != nil {
+		return nil, err
+	}
+	return r.driver.Argv(o.Name, driver.As{Root: root}, command...), nil
+}
+
+// background does work on an orb, for who holds it.
+func (r *Runtime) background(name, state string, work func(string, *job) error) {
+	j := &job{state: state}
+	r.mu.Lock()
+	r.jobs[name] = j
+	r.mu.Unlock()
+	record(name, fmt.Sprintf("\n== %s %s", time.Now().Format(time.DateTime), state))
+	go func() {
+		err := work(name, j)
+		if !r.current(name, j) { // destroyed
+			return
+		}
+		text, failed := "Ready.", "Couldn't be made: "
+		if state == "updating" {
+			text, failed = "Updated.", "The update failed: "
+		}
+		if err == nil {
+			record(name, "Done.")
+		} else {
+			note(name, state+" failed: "+err.Error())
+			text = failure(name, failed+short(err.Error()))
+		}
+		sent := notify(name, text) // before anyone can see the new state
+
+		defer r.sweep(name) // after the unlock
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		j.state, j.url, j.notified, j.ended = "", "", sent, time.Now()
+		if err == nil {
+			j.log = nil
+			return
+		}
+		j.err = failure(name, err.Error())
+		if state == "creating" {
+			j.state = "failed"
+		}
+	}()
+}
+
+// current says that the job is still the orb's: not when that was destroyed.
+func (r *Runtime) current(name string, j *job) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.jobs[name] == j
+}
+
+func (r *Runtime) say(name string, j *job, line string) {
+	record(name, line)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	j.log = append(j.log, line)
+}
+
+// Sweep keeps removing what is left of orbs that couldn't be made, and old logs.
+func (r *Runtime) Sweep() {
+	for cleaned := (time.Time{}); ; time.Sleep(every) {
+		r.mu.Lock()
+		maps.DeleteFunc(r.jobs, func(_ string, j *job) bool {
+			failedUpdate := j.state == "" && j.err != "" // shown until the next one
+			return !j.ended.IsZero() && time.Since(j.ended) > keep && !j.left && !failedUpdate
+		})
+		names := slices.Collect(maps.Keys(r.jobs))
+		r.mu.Unlock()
+		for _, name := range names {
+			r.sweep(name)
+		}
+		if time.Since(cleaned) > 24*time.Hour {
+			removeOldLogs()
+			cleaned = time.Now()
+		}
+	}
+}
+
+// sweep removes the machine of an orb that couldn't be made.
+func (r *Runtime) sweep(name string) {
+	if _, left := r.state(name); !left {
+		return // without waiting for who holds it
+	}
+	defer r.hold(name)()
+	r.mu.Lock()
+	j := r.jobs[name]
+	due := j != nil && j.state == "failed" && j.left && time.Now().After(j.retry) // it may have changed
+	r.mu.Unlock()
+	if !due || !r.driver.Up() {
+		return
+	}
+	err := r.removeRest(name)
+	if err != nil {
+		note(name, "couldn't remove what is left of it: "+err.Error())
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err != nil {
+		j.wait = min(max(2*j.wait, every), 10*time.Minute)
+		j.retry = time.Now().Add(j.wait)
+	} else if j.ended.IsZero() { // from before the daemon started: nobody waits for it
+		delete(r.jobs, name)
+	}
+}
+
+// removeRest deletes a half-made machine, for who holds the orb.
+func (r *Runtime) removeRest(name string) error {
+	if _, exists, err := r.find(name); err != nil {
+		return err
+	} else if exists {
+		if err := r.driver.Delete(name); err != nil {
+			return err
+		}
+	}
+	if err := r.unfinished(name, false); err != nil {
+		return err
+	}
+	note(name, "removed what was left of it")
+	return nil
+}
+
+// unfinished says whether the orb has a machine that nobody may use yet.
+func (r *Runtime) unfinished(name string, is bool) error {
+	if err := writeUnfinished(name, is); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if j := r.jobs[name]; j != nil {
+		j.left = is
+	}
+	return nil
+}
+
+func readUnfinished() (names []string) {
+	data, err := os.ReadFile(statePath("unfinished.json"))
+	if err == nil {
+		err = json.Unmarshal(data, &names)
+	}
+	if err != nil && !os.IsNotExist(err) {
+		log.Print(err)
+	}
+	return names
+}
+
+var unfinishedFile sync.Mutex
+
+func writeUnfinished(name string, is bool) error {
+	unfinishedFile.Lock()
+	defer unfinishedFile.Unlock()
+	names := slices.DeleteFunc(readUnfinished(), func(n string) bool { return n == name })
+	if is {
+		names = append(names, name)
+	}
+	data, _ := json.Marshal(names)
+	return writeState("unfinished.json", data)
+}
+
+func writeState(name string, data []byte) error { return WritePrivate(statePath(name), data) }

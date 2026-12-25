@@ -1,0 +1,46 @@
+# ~/.config/orbs/config.toml. Every line is optional: these are the defaults, and what is
+# commented out is an example. An edit applies to the next thing you do, without a restart
+# (except driver, user and uid).
+
+# driver = "orbstack"  # or "incus"; the first one installed if left out
+
+# What the machines are built from: any flake with a NixOS configuration for them.
+# A private or local one works too, but the orb itself must be able to fetch its inputs.
+flake = "github:alexeightsix/orbs"
+
+# Your own tools, without a flake of your own: an ordinary NixOS module that is added to that
+# configuration. A .nix file, or a folder with a default.nix. For example, in orb.nix:
+#   { pkgs, ... }: { environment.systemPackages = [ pkgs.ripgrep pkgs.nodejs ]; }
+# module = "~/.config/orbs/orb.nix"
+
+# Who you are in an orb. The same as orbs.user and orbs.uid in the flake.
+user = "orb"
+uid = 501
+
+# What a new shell runs first. Leaving it gives you the shell.
+# open = "claude"
+
+# Puts each orb on your tailnet by its name. `orbs key` saves a key for it; without one
+# you open a link for each orb.
+tailscale = false
+
+# Public keys that may log in over SSH.
+# authorized_keys = ["~/.ssh/id_ed25519.pub"]
+
+# Files and folders to copy into each orb's home, when it is made and each time you open its
+# shell. Changes in an orb don't come back.
+[copy]
+# "~/.config/nvim" = ".config/nvim"
+
+[orbstack]
+machine = "orbstack" # the NixOS configuration in the flake
+cpu = 0              # cores that all orbs share; 0 is what OrbStack is set to now
+memory = 0           # the same, in MiB
+# While this program runs on the host, they get fewer cores.
+# busy_app = "Live"
+# busy_cpu = 4
+
+[incus]
+machine = "incus" # on ARM the default is "incus-aarch64"
+cpu = 0           # 0 leaves the host one core
+memory = 0        # 0 is three quarters of the host's

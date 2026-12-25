@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# What runs in an orb's tab: tab NAME. Shows the orb being made, says in Rex how that is
+# going, then becomes the orb's shell.
+name=$1
+
+# get FIELD: state or notified. Nothing if the orb is gone or the daemon is down.
+get() { @orbs@ api GET "/v1/orbs/$name?log=999999" 2>/dev/null | sed -nE "s/.*\"$1\":\"?([a-z]+).*/\1/p"; }
+
+# status STATE TEXT [KIND]: the tab's spinner or mark (OSC 7501).
+status() { printf '\e]7501;state=%s:app=orbs:msg=%s%s\e\\' "$1" "$(printf %s "$2" | base64 | tr -d '\n')" "${3:+:kind=$3}"; }
+# OSC 777, unless the daemon told the desktop itself.
+notify() { [[ $(get notified) == true ]] || printf '\e]777;notify;Orbs;%s\e\\' "$1"; }
+
+# Keeps the reason on screen until Enter, or until the orb is made again or destroyed.
+failed() {
+  notify "$1 failed"
+  status error "$1 failed"
+  echo "$1 failed. Press Enter to go on."
+  SECONDS=0
+  while true; do
+    read -r -t 2 && break
+    (($? > 128)) || exit 1 # no terminal any more
+    case $(get state) in
+    creating | updating | login) exec "$0" "$name" ;;
+    # Destroyed. The daemon itself forgets a failed one after 5 minutes.
+    '') if ((SECONDS < 280)) && @orbs@ list >/dev/null 2>&1; then exit; fi ;;
+    esac
+  done
+  case $(get state) in
+  running | stopped) ;; # only the update failed
+  *) exit ;;
+  esac
+}
+
+state=$(get state)
+case $state in
+creating | updating | login)
+  doing="Making $name"
+  [[ $state != updating ]] || doing="Updating $name"
+  status working "$doing"
+  if ! @orbs@ wait "$name"; then
+    failed "$doing"
+  elif [[ $(get state) == login ]]; then
+    status blocked "$name needs its link opened" auth
+    notify "$name needs its link opened"
+    clear
+    # `orbs shell` shows the link and waits. This only updates the tab after it.
+    (
+      trap 'status idle ""; exit' INT
+      while [[ $(get state) == login ]]; do sleep 1; done
+      status "done" "$name is ready"
+    ) &
+  else
+    status "done" "$name is ready"
+    notify "$name is ready"
+  fi
+  ;;
+esac
+exec @orbs@ shell "$name"

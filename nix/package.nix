@@ -1,0 +1,35 @@
+{ buildGoModule, lib }:
+buildGoModule {
+  pname = "orbs";
+  version = "0.1.0";
+
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../go.mod
+      ../go.sum
+      ../guide.md
+      ./prompt.md
+      ../rex
+      (lib.fileset.fileFilter (file: file.hasExt "go") ../.)
+    ];
+  };
+  vendorHash = "sha256-pbA/AlBz3cQYRTMnQ/qBPcinYOKokrBLNhkbRTq54gE=";
+
+  # The Rex plugin runs orbs by its full path.
+  postInstall = ''
+    mkdir -p $out/share/orbs
+    cp -r rex $out/share/orbs/rex
+    grep -rl @orbs@ $out/share/orbs/rex | while read -r file; do
+      substituteInPlace "$file" --replace-fail @orbs@ $out/bin/orbs
+    done
+  '';
+
+  meta = {
+    description = "Disposable NixOS machines for coding agents";
+    homepage = "https://github.com/alexeightsix/orbs";
+    license = lib.licenses.mit;
+    mainProgram = "orbs";
+    platforms = lib.platforms.unix;
+  };
+}

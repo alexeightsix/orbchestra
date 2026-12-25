@@ -1,0 +1,1456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Documentation of orbs: disposable NixOS machines for coding agents, in OrbStack on a Mac or Incus on Linux. Install, commands, config, HTTP API and security.">
+<title>orbs: disposable NixOS machines for coding agents</title>
+<link rel="canonical" href="https://alexeightsix.github.io/orbs/">
+<style>
+/*
+  One page that scrolls. The stack beside it is a pool of fixed height that all chapters
+  share: a row grows with the part of the window that its chapter fills, and the others give
+  way. Without JavaScript or with reduced motion the rows are equal. On a phone it is a list
+  at the top.
+*/
+:root {
+  color-scheme: light dark;
+  --deck: #fbfdfd; --ink: #10282e; --quiet: #48626a; --line: #cadde1; --well: #e8f3f5;
+  --link: #075e6e; --water: #0b6b7c; --deep: #085766; --foam: #fff; --rope: #cf3a24; --warn: #a92a17;
+  --ropes: color-mix(in srgb, var(--foam) 62%, var(--water)) 0 14px, var(--water) 14px 18px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --deck: #0b181c; --ink: #d9e7ea; --quiet: #94adb4; --line: #23404a; --well: #122a31;
+    --link: #7ad3e2; --water: #0c4450; --deep: #0f5564; --foam: #e4f4f7; --rope: #e2553e; --warn: #ff9480;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--deck); color: var(--ink);
+  font: 16px/1.55 "Avenir Next", Avenir, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+a { color: var(--link); text-underline-offset: .18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--rope); outline-offset: 2px; }
+
+/* A chapter. On a phone its name stays while it is read. */
+.chapter > h2 { position: sticky; top: 0; z-index: 2; margin: 0; background: var(--water); font-size: 1.15rem; line-height: 1.3; font-weight: 600; }
+.chapter > h2 a { display: block; padding: 11px 20px; color: var(--foam); text-decoration: none; }
+.chapter > h2 a:hover { text-decoration: underline; }
+.chapter > h2 a:focus-visible { outline-color: var(--foam); outline-offset: -5px; }
+.body { padding: 24px 20px 48px; container-type: inline-size; }
+[id] { scroll-margin-top: 64px; }
+.chapter { scroll-margin-top: 0; }
+
+/* The stack, as a list at the top */
+.pool { display: grid; grid-template: repeat(6, 44px) / 1fr 1fr; grid-auto-flow: column; background: var(--water); }
+.pool a { display: flex; align-items: center; padding: 0 20px; color: var(--foam); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.pool a:not(:nth-child(6n + 1)) { border-top: 1px dashed color-mix(in srgb, var(--foam) 38%, transparent); }
+.pool a:hover { background: var(--deep); }
+.pool a:focus-visible { outline-color: var(--foam); outline-offset: -5px; }
+.pool + main { border-top: 6px solid var(--deck); }
+
+/* Text */
+p, ul, ol, dl, .demo { margin: 0 0 16px; }
+p, li, dd { max-width: 68ch; overflow-wrap: break-word; }
+ul, ol { padding-left: 1.25em; }
+li { margin-bottom: 6px; }
+.lead { margin: 0 0 16px; font-size: 1.5rem; line-height: 1.3; font-weight: 600; max-width: 30ch; letter-spacing: -.01em; text-wrap: balance; }
+h3 { margin: 0 0 12px; font-size: 1.125rem; line-height: 1.35; font-weight: 600; text-wrap: balance; }
+h3 a { color: inherit; text-decoration: none; }
+h3 a:hover { text-decoration: underline; }
+.part { padding-top: 20px; margin-top: 24px; border-top: 1px solid var(--line); }
+.part:first-child { padding-top: 0; margin-top: 0; border-top: 0; }
+.part > div > :last-child { margin-bottom: 0; }
+button {
+  font: inherit; font-size: .8125rem; font-weight: 600; line-height: 1; color: var(--link); background: var(--deck);
+  border: 1px solid var(--line); border-radius: 4px; min-height: 30px; padding: 0 10px; cursor: pointer; white-space: nowrap;
+}
+button:hover { border-color: var(--link); }
+button[aria-pressed=true] { background: var(--water); border-color: var(--water); color: var(--foam); }
+dt { font-family: var(--mono); font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+dt a { color: inherit; text-decoration: none; }
+dt a:hover { text-decoration: underline; }
+dd { margin: 2px 0 14px; }
+dd small { color: var(--quiet); font-size: .875rem; display: block; }
+.warn { border: 1px solid var(--warn); border-radius: 4px; padding: 12px 16px; max-width: 68ch; }
+.warn strong { color: var(--warn); }
+
+/* With room, headings stand beside what they are about. */
+@container (min-width: 760px) {
+  .part { display: grid; grid-template-columns: 176px minmax(0, 1fr); column-gap: 32px; }
+  dl.keys { display: grid; grid-template-columns: 210px minmax(0, 1fr); column-gap: 24px; }
+  dl.keys dt { padding: 2px 0 14px; }
+  dl.keys dd { margin-top: 0; }
+}
+
+/* The orb. The script moves it, only along lines that are free of text. */
+main { position: relative; }
+.ball {
+  position: absolute; z-index: 1; left: 0; top: 0; width: 24px; height: 24px; margin: -12px 0 0 -12px;
+  border-radius: 50%; pointer-events: none; will-change: transform;
+  background: radial-gradient(circle at 34% 28%, #a6e0ea, var(--water) 46%, var(--deep) 80%);
+}
+@media (prefers-color-scheme: dark) { .ball { background: radial-gradient(circle at 34% 28%, #e4f8fb, var(--link) 40%, #2d8b9c 80%); } }
+
+/* The pool, to try */
+.demo { border: 1px solid var(--line); border-radius: 4px; padding: 16px; max-width: 92ch; }
+.demo header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.demo label { display: flex; gap: 8px; align-items: center; min-height: 30px; }
+.demo input { accent-color: var(--water); width: 18px; height: 18px; margin: 0; }
+.orb { display: grid; grid-template-columns: 5.5em 1fr auto; gap: 4px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.orb b { font: 600 .875rem var(--mono); }
+.orb span { grid-column: 1 / -1; font-size: .875rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.orb div { display: flex; gap: 6px; }
+.orb button:first-child { width: 4.6em; }
+.rows { margin-bottom: -10px; }
+.meter { position: relative; height: 14px; background: var(--well); border-radius: 2px; overflow: hidden; }
+.meter i { position: absolute; inset: 0 auto 0 0; transition: width .4s; }
+.meter .may { background: repeating-linear-gradient(115deg, var(--water) 0 2px, transparent 2px 6px); }
+.meter .uses { background: var(--water); }
+@media (prefers-color-scheme: dark) {
+  .meter .may { background: repeating-linear-gradient(115deg, var(--link) 0 2px, transparent 2px 6px); }
+  .meter .uses { background: var(--link); }
+}
+
+@container (max-width: 480px) {
+  .orb { grid-template-columns: 1fr auto; }
+  .orb .meter { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* The stack, beside the text */
+@media (min-width: 860px) and (min-height: 480px) {
+  body { display: grid; grid-template-columns: 236px minmax(0, 1fr); }
+  .pool { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+  .pool::after { /* a lane rope, open where the text belongs to the row */
+    content: ""; position: absolute; inset: 0 0 0 auto; width: 6px;
+    background: repeating-linear-gradient(var(--ropes));
+  }
+  .pool a { flex: 1 1 0; min-height: 0; padding: 0 24px; transition: flex-grow .2s linear, background-color .2s, color .2s; }
+  .pool a:not(:first-child) { border-top: 1px dashed color-mix(in srgb, var(--foam) 38%, transparent); }
+  .pool a[aria-current] { position: relative; z-index: 1; background: var(--deck); color: var(--ink); }
+  .pool a[aria-current]:focus-visible { outline-color: var(--rope); }
+  .pool + main { border: 0; }
+  .chapter + .chapter { border-top: 1px solid var(--line); }
+  .chapter > h2 { position: static; background: none; font-size: 2rem; line-height: 1.2; letter-spacing: -.02em; }
+  .chapter > h2 a { padding: 36px 40px 0; color: var(--ink); }
+  .chapter > h2 a:focus-visible { outline-color: var(--rope); }
+  .body { padding: 26px 40px 64px; max-width: 1120px; }
+  [id] { scroll-margin-top: 20px; }
+  .chapter { scroll-margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media print {
+  body { display: block; }
+  .pool, .demo, .ball { display: none; }
+  .chapter > h2 { position: static; }
+}
+/* Snippets, inline code and tables, for the docs page and the article. */
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Italic.woff2") format("woff2"); font-style: italic; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+:root {
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --paper: #f3f9fa; --head: #e4f0f2; --edge: #c3d9de; --shade: #0b6b7c38;
+  --code: #17333b; --comment: #587078; --string: #93500a; --keyword: #7a3b9c; --name: #00677a; --number: #b23a24; --key: #2458a6; --sign: #54707a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0f2329; --head: #15313a; --edge: #28505b; --shade: #00000080;
+    --code: #d6e6ea; --comment: #88a5ae; --string: #f0c27b; --keyword: #cfa9f2; --name: #72d6e4; --number: #ff9f8c; --key: #9ec5ff; --sign: #8fabb4;
+  }
+}
+.whole { white-space: nowrap; }
+code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
+:not(pre) > code, kbd {
+  background: var(--paper); border: 1px solid var(--edge); border-radius: 4px; padding: .06em .32em;
+  font-size: .84em; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.snippet { position: relative; margin: 0 0 20px; max-width: 58rem; border: 1px solid var(--edge); border-radius: 7px; background: var(--paper); overflow: hidden; }
+.snippet figcaption {
+  display: flex; align-items: center; min-height: 36px; padding: 0 92px 0 18px; background: var(--head);
+  font: 600 .8125rem/1.3 var(--mono); color: var(--sign); border-bottom: 1px dashed var(--edge);
+}
+.snippet figcaption.file { color: var(--code); }
+.snippet pre {
+  margin: 0; padding: 15px 18px 17px; overflow-x: auto; color: var(--code); font-size: .84375rem; line-height: 1.72; tab-size: 2;
+  scrollbar-width: thin; scrollbar-color: var(--edge) transparent;
+  /* A shade at an edge that has more text behind it: the covers scroll along, the shades stay. */
+  background:
+    linear-gradient(90deg, var(--paper) 40%, transparent) 0 0 / 44px 100% no-repeat local,
+    linear-gradient(270deg, var(--paper) 40%, transparent) 100% 0 / 44px 100% no-repeat local,
+    linear-gradient(90deg, var(--shade), transparent) 0 0 / 16px 100% no-repeat scroll,
+    linear-gradient(270deg, var(--shade), transparent) 100% 0 / 16px 100% no-repeat scroll,
+    var(--paper);
+}
+.snippet pre:focus-visible { outline-offset: -4px; }
+.snippet pre code { font-size: 1em; }
+.snippet button {
+  position: absolute; top: 3px; right: 5px; min-width: 74px; min-height: 30px; padding: 0 10px; border: 0; border-radius: 5px; background: none;
+  font: 600 .8125rem/1 var(--mono); color: var(--name); text-align: right; cursor: pointer; transition: color .2s;
+}
+.snippet button:hover { text-decoration: underline; text-underline-offset: .25em; }
+.snippet button.done { color: var(--sign); text-decoration: none; }
+.snippet i { font-style: normal; }
+.snippet .c { color: var(--comment); font-style: italic; }
+.snippet .s { color: var(--string); }
+.snippet .k { color: var(--keyword); }
+.snippet .n { color: var(--name); }
+.snippet .f { color: var(--name); font-weight: 600; }
+.snippet .m { color: var(--number); }
+.snippet .a { color: var(--key); }
+.snippet .p { color: var(--sign); }
+/* A command has a prompt, which can't be selected or copied. What it prints stands back. */
+.snippet .in::before { content: "$ "; color: var(--sign); }
+.snippet .out { color: var(--sign); }
+.wide { margin: 0 0 20px; max-width: 58rem; border: 1px solid var(--edge); border-radius: 7px; overflow-x: auto; }
+.wide table { width: 100%; margin: 0; border-collapse: collapse; }
+.wide th, .wide td { text-align: left; vertical-align: top; padding: 10px 18px; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--edge); }
+.wide thead th { background: var(--head); border-bottom-style: dashed; }
+.wide th { font-weight: 600; }
+.wide tr:last-child > * { border-bottom: 0; }
+.wide thead tr:last-child > * { border-bottom: 1px dashed var(--edge); }
+@media (max-width: 600px) {
+  .snippet pre { padding: 13px 14px 15px; font-size: .8125rem; }
+  .snippet figcaption { padding-left: 14px; }
+  .wide th, .wide td { padding: 9px 12px; }
+}
+@media print { .snippet pre { white-space: pre-wrap; } .snippet button { display: none; } }
+/* The same task for different situations: one row of tabs on top of the frame. In the source
+   and without JavaScript the variants stand under each other, each with its label. */
+.tabs { margin: 0 0 20px; max-width: 58rem; }
+.tabs, .tab { scroll-margin-top: 64px; }
+.tab { margin-bottom: 20px; }
+@media (min-width: 860px) and (min-height: 480px) { .tabs, .tab { scroll-margin-top: 20px; } }
+.tab > h4 { margin: 0 0 8px; font: 600 .875rem/1.4 var(--mono); }
+.tab > :last-child { margin-bottom: 0; }
+.row { display: flex; overflow-x: auto; background: var(--head); border: 1px solid var(--edge); border-radius: 7px 7px 0 0; scrollbar-width: none; }
+.row button {
+  flex: none; min-height: 42px; padding: 2px 18px 0; border: 0; border-right: 1px dashed var(--edge); border-radius: 0; background: none;
+  font: 600 .8125rem/1 var(--mono); color: var(--sign); white-space: nowrap; cursor: pointer;
+}
+.row button:hover { color: var(--name); }
+.row button[aria-selected=true] { background: var(--paper); color: var(--code); box-shadow: inset 0 3px var(--name); }
+.row button:focus-visible { outline-offset: -4px; }
+.live > .tab { margin: 0; }
+.live > .tab > h4 { display: none; }
+.live > .tab > .snippet:nth-child(2), .live > .tab > .tabs:nth-child(2) > .row { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.live > .tab > .tabs:nth-child(2) > .row { background: var(--paper); }
+.live > .tab > .tabs:nth-child(2) > .row button[aria-selected=true] { background: var(--head); }
+@media (max-width: 600px) { .row button { padding: 2px 13px 0; } }
+@media print {
+  .row { display: none; }
+  .live > .tab { display: block !important; content-visibility: visible !important; margin-bottom: 20px; }
+  .live > .tab > h4 { display: block; }
+}
+
+</style>
+</head>
+<body>
+<nav class="pool" aria-label="Chapters">
+<a href="#orbs">Orbs</a>
+<a href="#install">Install</a>
+<a href="#machine">Your machine</a>
+<a href="#commands">Commands</a>
+<a href="#agents">For agents</a>
+<a href="#config">Config</a>
+<a href="#pool">Pool</a>
+<a href="#api">HTTP API</a>
+<a href="#tailscale">Tailscale</a>
+<a href="#rex">Rex</a>
+<a href="#drivers">Drivers</a>
+<a href="#security">Security</a>
+</nav>
+<main>
+
+<section class="chapter" id="orbs"><h2><a href="#orbs">Orbs</a></h2><div class="body">
+<section class="part"><h3 id="what"><a href="#what">What it is</a></h3><div>
+<h1 class="lead">An orb is a NixOS machine for a coding agent. Make one, let it work, destroy it.</h1>
+<p>All orbs are copies of one machine that you describe in a Nix flake. They share one pool of CPU and memory.</p>
+<p>If you are a coding agent, or want yours to make orbs, start with <a href="#agents">For agents</a>. The code is on <a href="https://github.com/alexeightsix/orbs">GitHub</a>.</p>
+</div></section>
+<section class="part"><h3 id="first"><a href="#first">First orb</a></h3><div>
+<p>After you <a href="#install">install</a> it:</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> create fix-login</span>
+<span class="in"><i class="f">orbs</i> shell fix-login</span></code></pre></figure>
+<p>The first <code class="whole">create</code> builds a base machine, which takes a few minutes. Later ones copy it.</p>
+<p>Close the terminal and the shell keeps running. <code class="whole">orbs shell fix-login</code> finds it as it was.</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> destroy fix-login</span></code></pre></figure>
+<p>This deletes the machine and everything in it, without asking.</p>
+</div></section>
+<section class="part"><h3 id="parts"><a href="#parts">How it fits together</a></h3><div>
+<dl class="keys">
+<dt>orbs serve</dt><dd>The daemon. It makes the orbs, shares the pool and answers an <a href="#api">HTTP API</a> on a unix socket.</dd>
+<dt>orbs</dt><dd>The command. It asks the daemon for everything. So does the <a href="#rex">Rex plugin</a>, and so can your program.</dd>
+<dt>driver</dt><dd>What runs the machines: <a href="#drivers">OrbStack</a> on a Mac, <a href="#drivers">Incus</a> on Linux.</dd>
+<dt>flake</dt><dd>What is in the machines. Add <a href="#machine">your own tools</a> in one file.</dd>
+</dl>
+</div></section>
+</div></section>
+
+<section class="chapter" id="install"><h2><a href="#install">Install</a></h2><div class="body">
+<section class="part"><h3 id="setup"><a href="#setup">Set it up</a></h3><div>
+<div class="tabs" data-set="os" data-label="Your system">
+<section class="tab" id="mac" data-key="mac"><h4>Mac</h4>
+<div class="tabs" data-set="way" data-label="How to install on a Mac">
+<section class="tab" id="mac-script" data-key="script"><h4>Script</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">-fsSLO</i> https://raw.githubusercontent.com/alexeightsix/orbs/main/setup.sh</span>
+<span class="in"><i class="f">bash</i> setup.sh</span></code></pre></figure>
+<p>For a Mac without a Nix configuration. It needs Apple silicon and macOS 15 or newer.</p>
+<p>It installs Nix, OrbStack, orbs with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Open OrbStack once afterwards.</p>
+</section>
+<section class="tab" id="mac-nix-darwin" data-key="plain"><h4>nix-darwin</h4>
+<figure class="snippet"><figcaption class="file">configuration.nix</figcaption><pre><code><i class="p">{</i>
+  <i class="a">imports</i> <i class="p">=</i> <i class="p">[</i>
+    <i class="s">"</i><i class="s">${</i><i class="n">builtins</i><i class="p">.</i>fetchTarball <i class="s">"</i><i class="s">https://github.com/alexeightsix/orbs/archive/main.tar.gz</i><i class="s">"</i><i class="s">}</i><i class="s">/nix/host-darwin.nix</i><i class="s">"</i>
+  <i class="p">]</i><i class="p">;</i>
+  <i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">enable</i> <i class="p">=</i> true<i class="p">;</i>
+<i class="p">}</i></code></pre></figure>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">sudo</i> <i class="f">darwin-rebuild</i> switch</span></code></pre></figure>
+<p>For <a href="https://github.com/nix-darwin/nix-darwin">nix-darwin</a> without a flake. Install <a href="https://orbstack.dev">OrbStack</a> and open it once. To stay on one version, put a commit in place of <code class="whole">main</code>.</p>
+</section>
+<section class="tab" id="mac-flake" data-key="flake"><h4>nix-darwin, flake</h4>
+<figure class="snippet"><figcaption class="file">flake.nix</figcaption><pre><code><i class="p">{</i>
+  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbs</i><i class="s">"</i><i class="p">;</i>
+
+  <i class="a">outputs</i> <i class="p">=</i> <i class="p">{</i> nix-darwin<i class="p">,</i> orbs<i class="p">,</i> <i class="p">.</i><i class="p">.</i><i class="p">.</i> <i class="p">}</i><i class="p">:</i> <i class="p">{</i>
+    <i class="a">darwinConfigurations</i><i class="a">.</i><i class="a">my-mac</i> <i class="p">=</i> nix-darwin<i class="p">.</i>lib<i class="p">.</i>darwinSystem <i class="p">{</i>
+      <i class="a">modules</i> <i class="p">=</i> <i class="p">[</i>
+        ./configuration.nix
+        orbs<i class="p">.</i>darwinModules<i class="p">.</i>host
+        <i class="p">{</i> <i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">enable</i> <i class="p">=</i> true<i class="p">;</i> <i class="p">}</i>
+      <i class="p">]</i><i class="p">;</i>
+    <i class="p">}</i><i class="p">;</i>
+  <i class="p">}</i><i class="p">;</i>
+<i class="p">}</i></code></pre></figure>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">sudo</i> <i class="f">darwin-rebuild</i> switch <i class="a">--flake</i> .#my-mac</span></code></pre></figure>
+<p>For nix-darwin with a flake. Install <a href="https://orbstack.dev">OrbStack</a> and open it once.</p>
+</section>
+</div>
+<p>The daemon starts when you log in. Its log is <code>~/.local/state/orbs/logs/daemon.log</code>. That of the Rex plugin is <code class="whole">rex.log</code> beside it.</p>
+</section>
+<section class="tab" id="linux" data-key="linux"><h4>Linux</h4>
+<div class="tabs" data-set="way" data-label="How to install on Linux">
+<section class="tab" id="linux-script" data-key="script"><h4>Script</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">-fsSLO</i> https://raw.githubusercontent.com/alexeightsix/orbs/main/setup.sh</span>
+<span class="in"><i class="f">bash</i> setup.sh</span></code></pre></figure>
+<p>For Ubuntu 24.04, Debian 13 or newer, and Fedora, on x86-64 or ARM64.</p>
+<p>It installs Nix, Incus, orbs with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Restart the computer once afterwards.</p>
+</section>
+<section class="tab" id="nixos" data-key="plain"><h4>NixOS</h4>
+<figure class="snippet"><figcaption class="file">/etc/nixos/configuration.nix</figcaption><pre><code><i class="p">{</i>
+  <i class="a">imports</i> <i class="p">=</i> <i class="p">[</i>
+    ./hardware-configuration.nix
+    <i class="s">"</i><i class="s">${</i><i class="n">builtins</i><i class="p">.</i>fetchTarball <i class="s">"</i><i class="s">https://github.com/alexeightsix/orbs/archive/main.tar.gz</i><i class="s">"</i><i class="s">}</i><i class="s">/nix/host-nixos.nix</i><i class="s">"</i>
+  <i class="p">]</i><i class="p">;</i>
+  <i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">enable</i> <i class="p">=</i> true<i class="p">;</i>
+  <i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">user</i> <i class="p">=</i> <i class="s">"</i><i class="s">you</i><i class="s">"</i><i class="p">;</i>
+<i class="p">}</i></code></pre></figure>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">sudo</i> <i class="f">nixos-rebuild</i> switch</span></code></pre></figure>
+<p>For NixOS without a flake. Name a user that exists, then log out and in again. To stay on one version, put a commit in place of <code class="whole">main</code>.</p>
+</section>
+<section class="tab" id="nixos-flake" data-key="flake"><h4>NixOS, flake</h4>
+<figure class="snippet"><figcaption class="file">flake.nix</figcaption><pre><code><i class="p">{</i>
+  <i class="a">inputs</i><i class="a">.</i><i class="a">nixpkgs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:NixOS/nixpkgs/nixos-26.11</i><i class="s">"</i><i class="p">;</i>
+  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbs</i><i class="s">"</i><i class="p">;</i>
+
+  <i class="a">outputs</i> <i class="p">=</i> <i class="p">{</i> nixpkgs<i class="p">,</i> orbs<i class="p">,</i> <i class="p">.</i><i class="p">.</i><i class="p">.</i> <i class="p">}</i><i class="p">:</i> <i class="p">{</i>
+    <i class="a">nixosConfigurations</i><i class="a">.</i><i class="a">my-server</i> <i class="p">=</i> nixpkgs<i class="p">.</i>lib<i class="p">.</i>nixosSystem <i class="p">{</i>
+      <i class="a">modules</i> <i class="p">=</i> <i class="p">[</i>
+        ./configuration.nix
+        orbs<i class="p">.</i>nixosModules<i class="p">.</i>host
+        <i class="p">{</i>
+          <i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">enable</i> <i class="p">=</i> true<i class="p">;</i>
+          <i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">user</i> <i class="p">=</i> <i class="s">"</i><i class="s">you</i><i class="s">"</i><i class="p">;</i>
+        <i class="p">}</i>
+      <i class="p">]</i><i class="p">;</i>
+    <i class="p">}</i><i class="p">;</i>
+  <i class="p">}</i><i class="p">;</i>
+<i class="p">}</i></code></pre></figure>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">sudo</i> <i class="f">nixos-rebuild</i> switch <i class="a">--flake</i> .#my-server</span></code></pre></figure>
+<p>For NixOS with a flake. Name a user that exists, then log out and in again.</p>
+</section>
+</div>
+<p>The user is now in the group <code class="whole">incus-admin</code>, which <code class="whole">orbs</code> needs to open shells. That group is as powerful as root. The daemon is the system service <code class="whole">orbs</code>, and its log is <code class="whole">journalctl -u orbs</code>.</p>
+<p>The NixOS module turns on Incus with a network and storage, and nftables. Storage is one btrfs file that grows to 100 GiB at most. For something else, set the whole <code class="whole">networks</code>, <code class="whole">storage_pools</code> or <code class="whole">profiles</code> list in <code class="whole">virtualisation.incus.preseed</code>.</p>
+</section>
+</div>
+<p>orbs uses flakes itself. You don’t need to turn them on.</p>
+</div></section>
+<section class="part"><h3 id="script"><a href="#script">The script</a></h3><div>
+<dl class="keys">
+<dt>--dry-run</dt><dd>Shows the plan and stops.</dd>
+<dt>--yes</dt><dd>Doesn’t ask whether to go on.</dd>
+<dt>--without-rex</dt><dd>Leaves Rex out.</dd>
+<dt>--without-tailscale</dt><dd>Leaves Tailscale out.</dd>
+<dt>--flake REF</dt><dd>Takes orbs from another flake.</dd>
+<dt>--uninstall</dt><dd>Removes what the script added. Asks before anything with data.</dd>
+</dl>
+<p>You can run it again at any time. On NixOS it changes nothing in the system: it prints what to add to your configuration.</p>
+</div></section>
+<section class="part"><h3 id="options"><a href="#options">Module options</a></h3><div>
+<p>For nix-darwin and NixOS, under <code class="whole">services.orbs</code>.</p>
+<dl class="keys">
+<dt>enable</dt><dd>Runs the daemon and installs the <code class="whole">orbs</code> command.<small>Default: false</small></dd>
+<dt>user</dt><dd>Whose orbs they are.<small>On a Mac: system.primaryUser, and nothing else works. On NixOS: no default</small></dd>
+<dt>package</dt><dd>The orbs package.<small>Default: nix/package.nix</small></dd>
+<dt>rex.enable</dt><dd>Keeps a tab in <a href="#rex">Rex</a> for each running orb.<small>Default: false</small></dd>
+<dt>rex.command</dt><dd>The full path of the <code class="whole">rex</code> command, such as <code>/etc/profiles/per-user/you/bin/rex</code>.<small>No default. Needed with rex.enable</small></dd>
+</dl>
+</div></section>
+<section class="part"><h3 id="byhand"><a href="#byhand">Only the command</a></h3><div>
+<div class="tabs" data-set="flakes" data-label="Nix with or without flakes">
+<section class="tab" id="nix-env" data-key="no"><h4>nix-env</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">nix-env</i> <i class="a">-f</i> https://github.com/alexeightsix/orbs/archive/main.tar.gz <i class="a">-i</i></span>
+<span class="in"><i class="f">orbs</i> serve</span></code></pre></figure>
+</section>
+<section class="tab" id="nix-profile" data-key="yes"><h4>nix profile (flakes on)</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">nix</i> profile install github:alexeightsix/orbs</span>
+<span class="in"><i class="f">orbs</i> serve</span></code></pre></figure>
+</section>
+</div>
+<p>You run the daemon yourself. OrbStack or Incus must be installed, and <code class="whole">nix</code> must be in the path.</p>
+</div></section>
+<section class="part"><h3 id="check"><a href="#check">Check it</a></h3><div>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> list</span></code></pre></figure>
+<p>It prints nothing when there are no orbs. If it says that the daemon isn’t running, read the log.</p>
+</div></section>
+</div></section>
+
+<section class="chapter" id="machine"><h2><a href="#machine">Your machine</a></h2><div class="body">
+<section class="part"><h3 id="own"><a href="#own">Add your tools</a></h3><div>
+<p>An orb has only what it needs by itself. Describe the rest in Nix:</p>
+<div class="tabs" data-set="machine" data-label="Where your tools are described">
+<section class="tab" id="own-module" data-key="module"><h4>A file</h4>
+<figure class="snippet"><figcaption class="file">~/.config/orbs/orb.nix</figcaption><pre><code><i class="p">{</i> pkgs<i class="p">,</i> <i class="p">.</i><i class="p">.</i><i class="p">.</i> <i class="p">}</i><i class="p">:</i>
+<i class="p">{</i>
+  <i class="a">environment</i><i class="a">.</i><i class="a">systemPackages</i> <i class="p">=</i> <i class="p">[</i> pkgs<i class="p">.</i>nodejs pkgs<i class="p">.</i>ripgrep <i class="p">]</i><i class="p">;</i>
+  <i class="a">virtualisation</i><i class="a">.</i><i class="a">docker</i><i class="a">.</i><i class="a">enable</i> <i class="p">=</i> true<i class="p">;</i>
+  <i class="a">users</i><i class="a">.</i><i class="a">users</i><i class="a">.</i><i class="a">orb</i><i class="a">.</i><i class="a">extraGroups</i> <i class="p">=</i> <i class="p">[</i> <i class="s">"</i><i class="s">docker</i><i class="s">"</i> <i class="p">]</i><i class="p">;</i>
+<i class="p">}</i></code></pre></figure>
+<figure class="snippet"><figcaption class="file">~/.config/orbs/config.toml</figcaption><pre><code><i class="a">module</i> <i class="p">=</i> <i class="s">"</i><i class="s">~/.config/orbs/orb.nix</i><i class="s">"</i></code></pre></figure>
+<p>The file is an ordinary NixOS module. It can also be a folder with a <code class="whole">default.nix</code>, which can import the other files in it.</p>
+</section>
+<section class="tab" id="own-flake" data-key="flake"><h4>Your own flake</h4>
+<div class="tabs" data-set="os" data-label="What runs the orbs">
+<section class="tab" id="flake-orbstack" data-key="mac"><h4>OrbStack</h4>
+<figure class="snippet"><figcaption class="file">flake.nix</figcaption><pre><code><i class="p">{</i>
+  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbs</i><i class="s">"</i><i class="p">;</i>
+  <i class="a">inputs</i><i class="a">.</i><i class="a">nixpkgs</i><i class="a">.</i><i class="a">follows</i> <i class="p">=</i> <i class="s">"</i><i class="s">orbs/nixpkgs</i><i class="s">"</i><i class="p">;</i>
+
+  <i class="a">outputs</i> <i class="p">=</i> <i class="p">{</i> nixpkgs<i class="p">,</i> orbs<i class="p">,</i> <i class="p">.</i><i class="p">.</i><i class="p">.</i> <i class="p">}</i><i class="p">:</i> <i class="p">{</i>
+    <i class="a">nixosConfigurations</i><i class="a">.</i><i class="a">orbstack</i> <i class="p">=</i> nixpkgs<i class="p">.</i>lib<i class="p">.</i>nixosSystem <i class="p">{</i>
+      <i class="a">modules</i> <i class="p">=</i> <i class="p">[</i>
+        orbs<i class="p">.</i>nixosModules<i class="p">.</i>orbstack
+        <i class="p">(</i><i class="p">{</i> pkgs<i class="p">,</i> <i class="p">.</i><i class="p">.</i><i class="p">.</i> <i class="p">}</i><i class="p">:</i> <i class="p">{</i>
+          <i class="a">nixpkgs</i><i class="a">.</i><i class="a">hostPlatform</i> <i class="p">=</i> <i class="s">"</i><i class="s">aarch64-linux</i><i class="s">"</i><i class="p">;</i>
+          <i class="a">environment</i><i class="a">.</i><i class="a">systemPackages</i> <i class="p">=</i> <i class="p">[</i> pkgs<i class="p">.</i>nodejs pkgs<i class="p">.</i>ripgrep <i class="p">]</i><i class="p">;</i>
+          <i class="a">virtualisation</i><i class="a">.</i><i class="a">docker</i><i class="a">.</i><i class="a">enable</i> <i class="p">=</i> true<i class="p">;</i>
+          <i class="a">users</i><i class="a">.</i><i class="a">users</i><i class="a">.</i><i class="a">orb</i><i class="a">.</i><i class="a">extraGroups</i> <i class="p">=</i> <i class="p">[</i> <i class="s">"</i><i class="s">docker</i><i class="s">"</i> <i class="p">]</i><i class="p">;</i>
+        <i class="p">}</i><i class="p">)</i>
+      <i class="p">]</i><i class="p">;</i>
+    <i class="p">}</i><i class="p">;</i>
+  <i class="p">}</i><i class="p">;</i>
+<i class="p">}</i></code></pre></figure>
+</section>
+<section class="tab" id="flake-incus" data-key="linux"><h4>Incus</h4>
+<figure class="snippet"><figcaption class="file">flake.nix</figcaption><pre><code><i class="p">{</i>
+  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbs</i><i class="s">"</i><i class="p">;</i>
+  <i class="a">inputs</i><i class="a">.</i><i class="a">nixpkgs</i><i class="a">.</i><i class="a">follows</i> <i class="p">=</i> <i class="s">"</i><i class="s">orbs/nixpkgs</i><i class="s">"</i><i class="p">;</i>
+
+  <i class="a">outputs</i> <i class="p">=</i> <i class="p">{</i> nixpkgs<i class="p">,</i> orbs<i class="p">,</i> <i class="p">.</i><i class="p">.</i><i class="p">.</i> <i class="p">}</i><i class="p">:</i> <i class="p">{</i>
+    <i class="a">nixosConfigurations</i><i class="a">.</i><i class="a">incus</i> <i class="p">=</i> nixpkgs<i class="p">.</i>lib<i class="p">.</i>nixosSystem <i class="p">{</i>
+      <i class="a">modules</i> <i class="p">=</i> <i class="p">[</i>
+        orbs<i class="p">.</i>nixosModules<i class="p">.</i>incus
+        <i class="p">(</i><i class="p">{</i> pkgs<i class="p">,</i> <i class="p">.</i><i class="p">.</i><i class="p">.</i> <i class="p">}</i><i class="p">:</i> <i class="p">{</i>
+          <i class="a">nixpkgs</i><i class="a">.</i><i class="a">hostPlatform</i> <i class="p">=</i> <i class="s">"</i><i class="s">x86_64-linux</i><i class="s">"</i><i class="p">;</i>
+          <i class="a">environment</i><i class="a">.</i><i class="a">systemPackages</i> <i class="p">=</i> <i class="p">[</i> pkgs<i class="p">.</i>nodejs pkgs<i class="p">.</i>ripgrep <i class="p">]</i><i class="p">;</i>
+          <i class="a">virtualisation</i><i class="a">.</i><i class="a">docker</i><i class="a">.</i><i class="a">enable</i> <i class="p">=</i> true<i class="p">;</i>
+          <i class="a">users</i><i class="a">.</i><i class="a">users</i><i class="a">.</i><i class="a">orb</i><i class="a">.</i><i class="a">extraGroups</i> <i class="p">=</i> <i class="p">[</i> <i class="s">"</i><i class="s">docker</i><i class="s">"</i> <i class="p">]</i><i class="p">;</i>
+        <i class="p">}</i><i class="p">)</i>
+      <i class="p">]</i><i class="p">;</i>
+    <i class="p">}</i><i class="p">;</i>
+  <i class="p">}</i><i class="p">;</i>
+<i class="p">}</i></code></pre></figure>
+<p>On ARM64, call it <code class="whole">incus-aarch64</code>, with <code class="whole">aarch64-linux</code>.</p>
+</section>
+</div>
+<figure class="snippet"><figcaption class="file">~/.config/orbs/config.toml</figcaption><pre><code><i class="a">flake</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:you/orb</i><i class="s">"</i>   <i class="c"># or "/Users/you/orb"</i></code></pre></figure>
+<p>If the configuration has another name, set <a href="#key-machine"><code class="whole">machine</code></a>. A flake and a module can be used together.</p>
+</section>
+</div>
+</div></section>
+<section class="part"><h3 id="apply"><a href="#apply">Apply a change</a></h3><div>
+<p>The next <code class="whole">orbs create</code> sees a change of the module or the flake, and updates the base first. For an orb that exists:</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> update fix-login</span></code></pre></figure>
+<p>If your flake is in a git repository, Nix only sees files that git knows. Run <code class="whole">git add</code> on new ones.</p>
+<p>The host fetches the flake, so it can be private or local. Its inputs are fetched inside the machine, which has none of your logins.</p>
+</div></section>
+<section class="part"><h3 id="user"><a href="#user">The user</a></h3><div>
+<p>Two options of the modules must match <a href="#key-user"><code class="whole">user</code></a> and <a href="#key-uid"><code class="whole">uid</code></a> in the config file.</p>
+<dl class="keys">
+<dt>orbs.user</dt><dd>Who the shells belong to.<small>Default: "orb"</small></dd>
+<dt>orbs.uid</dt><dd>That user’s ID.<small>Default: 501</small></dd>
+</dl>
+<p>If you change one of them, restart the daemon and delete the old base. The next <code class="whole">create</code> builds a new one. Orbs you already have keep the old user, so make those again.</p>
+<div class="tabs" data-set="os" data-label="What runs the orbs">
+<section class="tab" id="base-orbstack" data-key="mac"><h4>OrbStack</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orb</i> delete nixos-base</span></code></pre></figure>
+</section>
+<section class="tab" id="base-incus" data-key="linux"><h4>Incus</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">incus</i> delete <i class="a">--force</i> nixos-base</span></code></pre></figure>
+</section>
+</div>
+</div></section>
+<section class="part"><h3 id="inside"><a href="#inside">What the module sets</a></h3><div>
+<ul>
+<li>The user, with <code class="whole">sudo</code> without a password.</li>
+<li>Git, <code class="whole">dtach</code> (it keeps the shell open) and Nix with flakes.</li>
+<li>Tailscale, installed but not logged in.</li>
+<li>A <a href="#prompt">short text for coding agents</a>.</li>
+<li>An SSH server that takes keys only, and no root. The firewall lets SSH in over Tailscale only.</li>
+</ul>
+</div></section>
+</div></section>
+
+<section class="chapter" id="commands"><h2><a href="#commands">Commands</a></h2><div class="body">
+<section class="part"><h3 id="names"><a href="#names">Names</a></h3><div>
+<p><code class="whole">NAME</code> can be <code class="whole">fix-login</code> or <code class="whole">orb-fix-login</code>. They are the same orb: the machine is always called <code class="whole">orb-fix-login</code>. Use letters, digits and dashes, 42 characters at most. Capitals become small, and spaces and underscores become dashes.</p>
+</div></section>
+<section class="part"><h3 id="every"><a href="#every">Every command</a></h3><div>
+<dl class="keys">
+<dt id="cmd-orbs"><a href="#cmd-orbs">orbs</a></dt><dd>All of this <a href="#screen">on one screen</a>.</dd>
+<dt id="cmd-create"><a href="#cmd-create">orbs create NAME</a></dt><dd>Makes an orb and shows the progress. If that fails, the half-made machine is deleted. Read <code class="whole">orbs logs NAME</code>, then create it again.</dd>
+<dt id="cmd-logs"><a href="#cmd-logs">orbs logs NAME</a></dt><dd>What was done to it, also when it is gone or could not be made. A log is deleted 30 days after its last line. Keys and login links are left out.</dd>
+<dt id="cmd-shell"><a href="#cmd-shell">orbs shell NAME</a></dt><dd>Opens its shell. Waits if the orb is being made, and starts it if it is stopped. The shell outlives the terminal.</dd>
+<dt id="cmd-run"><a href="#cmd-run">orbs run NAME CMD...</a></dt><dd>Runs a command in it, as your user in the home folder, without a terminal. Starts the orb if it is stopped.</dd>
+<dt id="cmd-list"><a href="#cmd-list">orbs list [--json]</a></dt><dd>The orbs and their <a href="#states">states</a>. <code class="whole">--json</code> prints what the API answers.</dd>
+<dt id="cmd-start"><a href="#cmd-start">orbs start NAME</a></dt><dd>Starts it.</dd>
+<dt id="cmd-stop"><a href="#cmd-stop">orbs stop NAME</a></dt><dd>Stops it. The files stay, the programs end.</dd>
+<dt id="cmd-rename"><a href="#cmd-rename">orbs rename NAME NEW</a></dt><dd>Renames it, on Tailscale too if it is running. With Incus, stop it first.</dd>
+<dt id="cmd-update"><a href="#cmd-update">orbs update NAME</a></dt><dd>Applies the flake as it is now. Starts the orb if it is stopped.</dd>
+<dt id="cmd-destroy"><a href="#cmd-destroy">orbs destroy NAME</a></dt><dd>Deletes it and everything in it. It does not ask.</dd>
+<dt id="cmd-wait"><a href="#cmd-wait">orbs wait NAME</a></dt><dd>Waits until it can be used and prints its state: <code class="whole">running</code>, <code class="whole">stopped</code> or <code class="whole">login</code>.</dd>
+<dt id="cmd-top"><a href="#cmd-top">orbs top</a></dt><dd>The same list, only to look at. <kbd>q</kbd> leaves.</dd>
+<dt id="cmd-config"><a href="#cmd-config">orbs config</a></dt><dd>All <a href="#config">settings</a> and their values.</dd>
+<dt>orbs config get KEY</dt><dd>One of them.</dd>
+<dt>orbs config set KEY VALUE</dt><dd>Changes one in the file, and says what is wrong with a value that can’t be used.</dd>
+<dt>orbs config unset KEY</dt><dd>Back to the default. <code class="whole">orbs config</code> and <code class="whole">get</code> also take <code class="whole">--json</code>.</dd>
+<dt id="cmd-prompt"><a href="#cmd-prompt">orbs prompt</a></dt><dd>What <a href="#prompt">agents in orbs are told</a>. <code class="whole">--for claude</code>, <code class="whole">codex</code> or <code class="whole">opencode</code> is about what only that one is told, here and below.</dd>
+<dt>orbs prompt show</dt><dd>Only the text.</dd>
+<dt>orbs prompt edit</dt><dd>Opens it in <code class="whole">$VISUAL</code>, <code class="whole">$EDITOR</code> or <code class="whole">vi</code>.</dd>
+<dt>orbs prompt set FILE</dt><dd>Takes it from a file, or from a pipe if that is <code class="whole">-</code>.</dd>
+<dt>orbs prompt reset</dt><dd>Back to what the flake says.</dd>
+<dt id="cmd-key"><a href="#cmd-key">orbs key</a></dt><dd>Saves a <a href="#withkey">Tailscale key</a>.</dd>
+<dt id="cmd-api"><a href="#cmd-api">orbs api METHOD PATH [JSON]</a></dt><dd>Calls the <a href="#api">API</a> and prints the answer.</dd>
+<dt id="cmd-schema"><a href="#cmd-schema">orbs schema</a></dt><dd>The API as an OpenAPI document. Works without the daemon.</dd>
+<dt id="cmd-guide"><a href="#cmd-guide">orbs guide</a></dt><dd>How a <a href="#agents">coding agent</a> makes and uses orbs.</dd>
+<dt id="cmd-serve"><a href="#cmd-serve">orbs serve</a></dt><dd>The daemon that all of these ask. The host module runs it.</dd>
+</dl>
+</div></section>
+<section class="part"><h3 id="screen"><a href="#screen">On one screen</a></h3><div>
+<p><code class="whole">orbs</code> alone, in a terminal, shows the orbs and what they use. The bars are solid for what is in use, light for what may still be taken, and dots for the rest. A <code class="whole">!</code> after the state means that the last thing done to the orb failed: select it to see why.</p>
+<dl class="keys">
+<dt>↑ ↓ or j k</dt><dd>Select an orb.</dd>
+<dt>Enter</dt><dd>Open its shell. Leaving the shell brings you back.</dd>
+<dt>n</dt><dd>New orb.</dd>
+<dt>r</dt><dd>Rename.</dd>
+<dt>s</dt><dd>Start or stop.</dd>
+<dt>u</dt><dd>Update.</dd>
+<dt>l</dt><dd>Its log.</dd>
+<dt>d</dt><dd>Destroy, after a question.</dd>
+<dt>c</dt><dd>Settings. Enter changes one, <kbd>x</kbd> goes back to the default. Type a list as <code class="whole">["a", "b"]</code>.</dd>
+<dt>p</dt><dd>What <a href="#prompt">agents in orbs are told</a>, in your editor.</dd>
+<dt>? and q</dt><dd>Help, and quit. Esc goes back.</dd>
+</dl>
+<p>If <code class="whole">ORBS_OPEN</code> is the path of a program, Enter runs that with the name of the orb. <code class="whole">NO_COLOR</code> turns colours off.</p>
+</div></section>
+<section class="part"><h3 id="examples"><a href="#examples">Examples</a></h3><div>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> run fix-login git clone https://github.com/you/app</span>
+<span class="in"><i class="f">orbs</i> run fix-login sh <i class="a">-c</i> <i class="s">'cd app &amp;&amp; npm test'</i></span>
+<span class="in"><i class="f">orbs</i> api GET /v1/pool</span></code></pre></figure>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> list</span>
+<span class="out">orb-fix-login                  running
+</span><span class="out">orb-new-parser                 creating
+</span></code></pre></figure>
+<p>A command that fails prints the reason and exits with 1.</p>
+<p>The desktop of the host shows a notification when an orb is ready, has failed or needs its Tailscale link. On Linux that takes <code class="whole">notify-send</code>.</p>
+</div></section>
+</div></section>
+<section class="chapter" id="agents"><h2><a href="#agents">For agents</a></h2><div class="body">
+<section class="part"><h3 id="teach"><a href="#teach">Tell an agent</a></h3><div>
+<p>A coding agent on the host can make orbs and work in them. This prints a short text that teaches it how:</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> guide</span></code></pre></figure>
+<p>Put one line in your <code class="whole">CLAUDE.md</code> or <code class="whole">AGENTS.md</code>, and the agent runs that when it needs a machine:</p>
+<figure class="snippet"><figcaption class="file">CLAUDE.md</figcaption><pre><code>You can make disposable NixOS machines (orbs) for your work. Run `orbs guide` to see how.</code></pre></figure>
+</div></section>
+<section class="part"><h3 id="useone"><a href="#useone">Make an orb and use it</a></h3><div>
+<div class="tabs" data-set="by" data-label="What the agent uses">
+<section class="tab" id="bycommand" data-key="command"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> create demo</span>
+<span class="in"><i class="f">orbs</i> run demo git clone https://github.com/you/app</span>
+<span class="in"><i class="f">orbs</i> run demo sh <i class="a">-c</i> <i class="s">'cd app &amp;&amp; npm test &gt; ~/result.txt 2&gt;&amp;1'</i></span>
+<span class="in"><i class="f">orbs</i> run demo cat result.txt</span>
+<span class="in"><i class="f">orbs</i> destroy demo</span></code></pre></figure>
+<p><code class="whole">create</code> returns when the orb can be used. Another agent can work in the orb, if it is installed and logged in there:</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> run demo claude <i class="a">-p</i> <i class="s">"Run the tests in ~/app and fix what fails"</i></span></code></pre></figure>
+<p>What is neither pushed nor copied out is lost when the orb is destroyed.</p>
+</section>
+<section class="tab" id="byapi" data-key="api"><h4>HTTP API</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="a">S</i>=<i class="f">~/.local/state/orbs/api.sock</i></span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs <i class="a">-d</i> <i class="s">'{"name": "demo"}'</i></span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/demo        # again, until it isn't creating</span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/demo/exec <i class="a">-d</i> <i class="s">'{"command": ["uname", "-a"]}'</i></span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> DELETE http://orbs/v1/orbs/demo</span></code></pre></figure>
+<p><code class="whole">exec</code> answers the command to run on the host. Run that to get the result. <a href="#calls">All calls</a>.</p>
+</section>
+<section class="tab" id="byblock" data-key="block"><h4>Rex block</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="a">b</i>=<i class="p">$(</i><i class="f">rex</i> block new dev.orbs.orbs <i class="a">-b</i> <i class="s">"</i><i class="a">$REX_BLOCK</i><i class="s">"</i> <i class="a">--focus</i>=false<i class="p">)</i></span>
+<span class="in"><i class="f">rex</i> block inspect <i class="s">"</i><i class="a">$b</i><i class="s">"</i> <i class="a">--json</i>          # its methods and what they take</span>
+<span class="in"><i class="f">rex</i> block call <i class="a">-b</i> <i class="s">"</i><i class="a">$b</i><i class="s">"</i> create <i class="s">'{"name": "demo"}'</i></span>
+<span class="in"><i class="f">rex</i> block call <i class="a">-b</i> <i class="s">"</i><i class="a">$b</i><i class="s">"</i> get <i class="s">'{"name": "demo"}'</i>     # until it is running</span>
+<span class="in"><i class="f">rex</i> <i class="a">--timeout</i> 60s block call <i class="a">-b</i> <i class="s">"</i><i class="a">$b</i><i class="s">"</i> exec <i class="s">'{"name": "demo", "command": ["uname", "-a"]}'</i></span>
+<span class="in"><i class="f">rex</i> block call <i class="a">-b</i> <i class="s">"</i><i class="a">$b</i><i class="s">"</i> destroy <i class="s">'{"name": "demo"}'</i></span></code></pre></figure>
+<p>In <a href="https://www.superlogical.com/rex">Rex</a> 1.1 or newer, with <a href="#rexinstall">the plugin</a> on, there is a block called <code class="whole">dev.orbs.orbs</code>. It shows what each orb uses, and its methods are the API. Older versions don’t have it.</p>
+<p>The methods are <code class="whole">list</code>, <code class="whole">get</code>, <code class="whole">create</code>, <code class="whole">start</code>, <code class="whole">stop</code>, <code class="whole">rename</code>, <code class="whole">update</code>, <code class="whole">destroy</code>, <code class="whole">exec</code>, <code class="whole">logs</code>, <code class="whole">pool</code>, <code class="whole">config_get</code>, <code class="whole">config_set</code>, <code class="whole">prompt_get</code>, <code class="whole">prompt_set</code>, <code class="whole">prompt_reset</code> and <code class="whole">schema</code>. Here <code class="whole">exec</code> runs the command and answers <code class="whole">stdout</code>, <code class="whole">stderr</code> and <code class="whole">code</code>. It stops after 30 seconds, or after <code class="whole">timeout</code>, which can be 120 at most. <code class="whole">rex</code> itself waits 10 seconds, so give it a longer <code class="whole">--timeout</code>. A block runs one call at a time.</p>
+<p>The palette action <strong>Tell Agent About Orbs</strong> sends a line about all this to the agent in the focused pane. It sends nothing if no agent reports its status there, or if the agent is waiting for an answer. <code class="whole">rex skill setup</code> makes agents report it.</p>
+</section>
+</div>
+</div></section>
+<section class="part"><h3 id="prompt"><a href="#prompt">Agents inside an orb</a></h3><div>
+<p>Each machine has a short text for the agents in it. It says that:</p>
+<ul>
+<li>they are in an orb and may break things;</li>
+<li>what they don’t push or copy out is lost;</li>
+<li>cores and memory are shared and change;</li>
+<li>they must not print, copy or send the logins;</li>
+<li>other machines are not part of the task unless you say so.</li>
+</ul>
+<p>This adds to your own instructions. <a href="https://github.com/alexeightsix/orbs/blob/main/nix/prompt.md">The whole text</a>.</p>
+</div></section>
+<section class="part"><h3 id="setprompt"><a href="#setprompt">Change what they are told</a></h3><div>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt                      # what it is now</span>
+<span class="in"><i class="f">orbs</i> prompt edit                 # for every agent</span>
+<span class="in"><i class="f">orbs</i> prompt edit <i class="a">--for</i> claude    # added for Claude Code only</span>
+<span class="in"><i class="f">orbs</i> prompt reset                # back to the flake's</span></code></pre></figure>
+<p>Running orbs get it at once, others when they start. An agent that already runs must be restarted. An empty text means no base prompt. The <a href="#get-prompt">API</a>, the <a href="#screen">screen</a> and <a href="#rexwhat">Rex</a> can change it too.</p>
+<p>An agent gets three texts, in this order. Each has an option for <a href="#own">your module or flake</a>:</p>
+<dl class="keys">
+<dt>orbs.prompt</dt><dd>The base, for every agent. One set with <code class="whole">orbs prompt</code> wins.<small>Default: nix/prompt.md</small></dd>
+<dt>orbs.extraPrompt</dt><dd>Always added: what is special about your machines.<small>Default: ""</small></dd>
+<dt>orbs.providerPrompts</dt><dd>For one agent: <code class="whole">.claude</code>, <code class="whole">.codex</code> or <code class="whole">.opencode</code>. One set with <code class="whole">orbs prompt</code> wins.<small>Default: ""</small></dd>
+</dl>
+<p>They read it from these files:</p>
+<dl class="keys">
+<dt>Claude Code</dt><dd><code class="whole">/etc/claude-code/CLAUDE.md</code></dd>
+<dt>Codex</dt><dd><code class="whole">/etc/codex/config.toml</code>. If your own Codex config sets <code class="whole">developer_instructions</code>, that wins.</dd>
+<dt>opencode</dt><dd><code class="whole">/etc/opencode/opencode.json</code></dd>
+<dt>Others</dt><dd>Nothing by themselves. Point them to <code class="whole">/etc/orbs/prompt.md</code>, which has the first two texts.</dd>
+</dl>
+</div></section>
+<section class="part"><h3 id="resources"><a href="#resources">Cores and memory</a></h3><div>
+<p>An agent on the host can see and change what the orbs share:</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> api GET /v1/pool               # size, limits, what is used and free</span>
+<span class="in"><i class="f">orbs</i> api GET /v1/config             # settings with types, defaults and ranges</span>
+<span class="in"><i class="f">orbs</i> config set orbstack.cpu <i class="m">8</i></span>
+<span class="in"><i class="f">orbs</i> config set orbstack.memory <i class="m">16384</i></span>
+<span class="in"><i class="f">orbs</i> schema                         # the whole API, as OpenAPI</span></code></pre></figure>
+<p>With Incus the keys start with <code class="whole">incus</code>. Less applies within seconds. More can need <a href="#tables">a restart of OrbStack</a>, which stops everything in it. The guide tells agents to ask you for that.</p>
+</div></section>
+<section class="part"><h3 id="together"><a href="#together">Agents in different orbs</a></h3><div>
+<p>An orb can’t reach the daemon, so by default an agent in it can’t control other orbs. With SSH and <a href="#tailscale">Tailscale</a> it can:</p>
+<figure class="snippet"><figcaption class="file">~/.config/orbs/config.toml</figcaption><pre><code><i class="a">tailscale</i> <i class="p">=</i> <i class="k">true</i>
+<i class="a">authorized_keys</i> <i class="p">=</i> <i class="p">[</i><i class="s">"</i><i class="s">~/.ssh/orbs.pub</i><i class="s">"</i><i class="p">]</i>
+
+<i class="k">[</i><i class="k">copy</i><i class="k">]</i>
+<i class="s">"</i><i class="s">~/.ssh/orbs</i><i class="s">"</i> <i class="p">=</i> <i class="s">"</i><i class="s">.ssh/id_ed25519</i><i class="s">"</i></code></pre></figure>
+<p>Make that key for this use: <code>ssh-keygen -t ed25519 -f ~/.ssh/orbs</code>, without a passphrase. From one orb, with MagicDNS on in your tailnet:</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">ssh</i> orb@orb-other claude <i class="a">-p</i> <i class="s">"What are you working on?"</i></span></code></pre></figure>
+<p>If that key may also log in to the host, agents in orbs can run <code class="whole">orbs</code> there, and everything else that your user can. Then a mistake, or a text that tricks the agent, reaches all orbs and the host. The prompt asks agents to leave other machines alone, but <a href="#nolimits">nothing enforces it</a>.</p>
+</div></section>
+<section class="part"><h3 id="mcp"><a href="#mcp">MCP</a></h3><div>
+<p>Version 1 has no MCP server. It is on the <a href="https://github.com/alexeightsix/orbs/blob/main/V2.md">list for version 2</a>.</p>
+</div></section>
+</div></section>
+
+
+<section class="chapter" id="config"><h2><a href="#config">Config</a></h2><div class="body">
+<section class="part"><h3 id="file"><a href="#file">The file</a></h3><div>
+<p><code class="whole">~/.config/orbs/config.toml</code>, on the host. The file and every line in it are optional. An edit applies to the next thing you do, but <code class="whole">driver</code>, <code class="whole">user</code> and <code class="whole">uid</code> need a restart of the daemon.</p>
+<figure class="snippet"><figcaption class="file">~/.config/orbs/config.toml</figcaption><pre><code><i class="a">flake</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:you/orb</i><i class="s">"</i>
+<i class="a">open</i> <i class="p">=</i> <i class="s">"</i><i class="s">claude</i><i class="s">"</i>
+<i class="a">tailscale</i> <i class="p">=</i> <i class="k">true</i>
+<i class="a">authorized_keys</i> <i class="p">=</i> <i class="p">[</i><i class="s">"</i><i class="s">~/.ssh/id_ed25519.pub</i><i class="s">"</i><i class="p">]</i>
+
+<i class="k">[</i><i class="k">copy</i><i class="k">]</i>
+<i class="s">"</i><i class="s">~/.config/nvim</i><i class="s">"</i> <i class="p">=</i> <i class="s">"</i><i class="s">.config/nvim</i><i class="s">"</i>
+
+<i class="k">[</i><i class="k">orbstack</i><i class="k">]</i>
+<i class="a">cpu</i> <i class="p">=</i> <i class="m">8</i>
+<i class="a">memory</i> <i class="p">=</i> <i class="m">16384</i>
+<i class="a">busy_app</i> <i class="p">=</i> <i class="s">"</i><i class="s">Live</i><i class="s">"</i>
+<i class="a">busy_cpu</i> <i class="p">=</i> <i class="m">4</i></code></pre></figure>
+<p>Top-level keys go above the first <code class="whole">[table]</code>. Or let the command write the file. A key in a table has a dot:</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> config set open claude</span>
+<span class="in"><i class="f">orbs</i> config set orbstack.cpu <i class="m">8</i></span>
+<span class="in"><i class="f">orbs</i> config set <i class="s">'copy."~/.config/nvim"'</i> .config/nvim</span>
+<span class="in"><i class="f">orbs</i> config unset open</span></code></pre></figure>
+<p>This works when the file is a link too, but not when Nix manages it.</p>
+</div></section>
+<section class="part"><h3 id="keys"><a href="#keys">Top-level keys</a></h3><div>
+<dl class="keys">
+<dt id="key-driver"><a href="#key-driver">driver</a></dt><dd>What runs the machines: <code class="whole">"orbstack"</code> or <code class="whole">"incus"</code>.<small>Default: the first of these that is installed</small></dd>
+<dt id="key-flake"><a href="#key-flake">flake</a></dt><dd>Where the <a href="#machine">machine’s configuration</a> is. Any flake reference.<small>Default: "github:alexeightsix/orbs"</small></dd>
+<dt id="key-module"><a href="#key-module">module</a></dt><dd>A <a href="#own-module">NixOS module of your own</a> that is added to that: a <code class="whole">.nix</code> file, or a folder with a <code class="whole">default.nix</code>. The path starts with <code class="whole">/</code> or <code class="whole">~/</code>.<small>Default: none</small></dd>
+<dt id="key-user"><a href="#key-user">user</a></dt><dd>Your user in an orb. The same as <code class="whole">orbs.user</code> in the flake.<small>Default: "orb"</small></dd>
+<dt id="key-uid"><a href="#key-uid">uid</a></dt><dd>That user’s ID. The same as <code class="whole">orbs.uid</code> in the flake.<small>Default: 501</small></dd>
+<dt id="key-open"><a href="#key-open">open</a></dt><dd>What a new shell runs first, such as <code class="whole">"claude"</code>. Leaving it gives you the shell.<small>Default: nothing</small></dd>
+<dt id="key-tailscale"><a href="#key-tailscale">tailscale</a></dt><dd>Puts each new orb on <a href="#tailscale">your tailnet</a>.<small>Default: false</small></dd>
+<dt id="key-authorized_keys"><a href="#key-authorized_keys">authorized_keys</a></dt><dd>Public key files on the host. Their keys may log in over SSH.<small>Default: none</small></dd>
+<dt id="key-copy"><a href="#key-copy">[copy]</a></dt><dd>Files and folders to copy into the orb’s home: <code>"source on the host" = "path in the home"</code>. <code class="whole">"~"</code> is the home itself. A source that is missing is an error.<small>Default: none</small></dd>
+</dl>
+<p>The files of <code class="whole">copy</code> and the SSH keys go in when an orb is made and each time you open its shell. Copied files overwrite what is there. Nothing comes back to the host, and what you remove from the config stays in the orbs that have it. Read <a href="#copied">what copying means</a> before you copy a login.</p>
+<p>Opening a shell also sets the orb’s global git name and email to the host’s.</p>
+</div></section>
+<section class="part"><h3 id="tables"><a href="#tables">[orbstack] and [incus]</a></h3><div>
+<p>Each driver has its own table with the same keys.</p>
+<dl class="keys">
+<dt id="key-machine"><a href="#key-machine">machine</a></dt><dd>Which <code class="whole">nixosConfigurations</code> of the flake to use.<small>Default: "orbstack", and "incus" or on ARM "incus-aarch64"</small></dd>
+<dt id="key-cpu"><a href="#key-cpu">cpu</a></dt><dd>Cores that all orbs share.<small>Default: 0. OrbStack: what it is set to now. Incus: all but one</small></dd>
+<dt id="key-memory"><a href="#key-memory">memory</a></dt><dd>Memory that they share, in MiB.<small>Default: 0. OrbStack: what it is set to now. Incus: three quarters of the host’s</small></dd>
+<dt id="key-busy_app"><a href="#key-busy_app">busy_app</a></dt><dd>A program on the host, by its exact process name. While it runs, the orbs get <code class="whole">busy_cpu</code> cores.<small>Default: none</small></dd>
+<dt id="key-busy_cpu"><a href="#key-busy_cpu">busy_cpu</a></dt><dd>Cores that they share while <code class="whole">busy_app</code> runs. Both must be set.<small>Default: none</small></dd>
+</dl>
+<p>With OrbStack, <code class="whole">cpu</code> and <code class="whole">memory</code> change OrbStack’s own size, so they also count for its Docker containers. Less applies to the orbs within seconds. More applies when OrbStack restarts: <code class="whole">orb stop</code>, then <code class="whole">orb start</code>. That stops every orb and container. <code class="whole">waiting</code> in the <a href="#poolanswer">pool’s answer</a> says if a restart is needed.</p>
+</div></section>
+<section class="part"><h3 id="places"><a href="#places">Other files</a></h3><div>
+<dl class="keys">
+<dt>~/.config/orbs/prompt.md</dt><dd>The <a href="#prompt">base prompt</a>, if you set one. Those of single agents are in <code class="whole">prompts/</code> beside it.</dd>
+<dt>~/.config/orbs/tailscale-key</dt><dd>What <code class="whole">orbs key</code> saves.</dd>
+<dt>~/.local/state/orbs/api.sock</dt><dd>The API. <code class="whole">ORBS_SOCKET</code> sets another path, for the daemon and for the command.</dd>
+<dt>~/.local/state/orbs/logs/</dt><dd>What <code class="whole">orbs logs</code> prints.</dd>
+<dt>~/.local/state/orbs/</dt><dd>What the daemon remembers: which flake the base has, and which orbs aren’t finished.</dd>
+</dl>
+</div></section>
+</div></section>
+
+<section class="chapter" id="pool"><h2><a href="#pool">Pool</a></h2><div class="body">
+<section class="part"><h3 id="sharing"><a href="#sharing">How it is shared</a></h3><div>
+<p>Every five seconds the daemon looks at what each running machine uses, and sets new limits for the orbs.</p>
+<ul>
+<li>An orb that works alone may use every core.</li>
+<li>Orbs that work at the same time get equal shares, and also what the others leave unused. Working means more than half a core.</li>
+<li>One that rests keeps the right to a share, so it can wake up at once.</li>
+<li>Each may use the memory it has now plus what is free. 512 MiB is kept back. An orb that takes too much runs out by itself, instead of taking the others down.</li>
+<li>With only one machine there is no memory limit but the pool.</li>
+</ul>
+<p>The limits can add up to more than the pool. They say what an orb may take, not what is set aside for it.</p>
+<p>Other machines that run in OrbStack or Incus count as taken, but get no limits. The base machine shares like an orb while it is being built.</p>
+</div></section>
+<section class="part"><h3 id="play"><a href="#play">Try it</a></h3><div>
+<div class="demo" id="try" hidden>
+<header><label><input type="checkbox"> <span><code class="whole">busy_app</code> is open</span></label><button type="button" class="add">Add an orb</button></header>
+<div class="rows"></div>
+</div>
+<p>An example pool of 10 cores and 16 GB, with <code class="whole">busy_cpu = 6</code>. The same rules in a table, for OrbStack:</p>
+<div class="wide" tabindex="0" role="region" aria-label="Limits for a pool of 10 cores"><table>
+<thead><tr><th scope="col">Orbs</th><th scope="col">Each that works may use</th><th scope="col">Each that rests may use</th></tr></thead>
+<tbody>
+<tr><td>1 works</td><td>10 cores</td><td>–</td></tr>
+<tr><td>1 works, 2 rest</td><td>10 cores</td><td>5 cores</td></tr>
+<tr><td>2 work, 1 rests</td><td>5 cores</td><td>3 cores</td></tr>
+<tr><td>3 work</td><td>3 cores</td><td>–</td></tr>
+</tbody></table></div>
+<p>This is when those that work use all they may. OrbStack takes whole cores only. Incus takes tenths, so three that work get 3.3 each.</p>
+</div></section>
+<section class="part"><h3 id="watch"><a href="#watch">Watch it</a></h3><div>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> top</span></code></pre></figure>
+<p>For programs there is <a href="#get-pool"><code class="whole">GET /v1/pool</code></a>. The size is set with <a href="#key-cpu"><code class="whole">cpu</code></a>, <a href="#key-memory"><code class="whole">memory</code></a>, <a href="#key-busy_app"><code class="whole">busy_app</code></a> and <a href="#key-busy_cpu"><code class="whole">busy_cpu</code></a>.</p>
+</div></section>
+</div></section>
+
+<section class="chapter" id="api"><h2><a href="#api">HTTP API</a></h2><div class="body">
+<section class="part"><h3 id="socket"><a href="#socket">The socket</a></h3><div>
+<p>JSON over HTTP, on a unix socket that only its user can open. The host in the URL can be anything.</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="a">S</i>=<i class="f">~/.local/state/orbs/api.sock</i></span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs</span></code></pre></figure>
+</div></section>
+<section class="part"><h3 id="orb"><a href="#orb">An orb</a></h3><div>
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
+  <i class="a">"id"</i><i class="p">:</i> <i class="s">"01JX..."</i><i class="p">,</i>
+  <i class="a">"name"</i><i class="p">:</i> <i class="s">"orb-fix-login"</i><i class="p">,</i>
+  <i class="a">"state"</i><i class="p">:</i> <i class="s">"updating"</i><i class="p">,</i>
+  <i class="a">"url"</i><i class="p">:</i> <i class="s">""</i><i class="p">,</i>
+  <i class="a">"error"</i><i class="p">:</i> <i class="s">""</i><i class="p">,</i>
+  <i class="a">"notified"</i><i class="p">:</i> <i class="k">false</i><i class="p">,</i>
+  <i class="a">"log"</i><i class="p">:</i> <i class="p">[</i><i class="s">"building the system configuration..."</i><i class="p">]</i>
+<i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>id</dt><dd>Stays the same when the orb is renamed. Empty until the machine exists.</dd>
+<dt>name</dt><dd>Always starts with <code class="whole">orb-</code>. Calls take it with or without.</dd>
+<dt>state</dt><dd>One of the <a href="#states">states</a>.</dd>
+<dt>url</dt><dd>What to open when the state is <code class="whole">login</code>. It can be empty for the first seconds.</dd>
+<dt>error</dt><dd>Why making or updating it failed.</dd>
+<dt>notified</dt><dd>Whether the desktop of the host already showed a notification about this state.</dd>
+<dt>log</dt><dd>What is being done to it, line by line. Left out when there is nothing.</dd>
+</dl>
+</div></section>
+<section class="part"><h3 id="states"><a href="#states">States</a></h3><div>
+<dl class="keys">
+<dt>creating</dt><dd>It is being made. Nothing else can be done to it yet.</dd>
+<dt>login</dt><dd>It is made and can be used, but waits for someone to open <code class="whole">url</code> to put it on Tailscale. It stops waiting after 15 minutes or a little more.</dd>
+<dt>running</dt><dd>It is on.</dd>
+<dt>stopped</dt><dd>It is off.</dd>
+<dt>updating</dt><dd>The flake is being applied. If that fails, the state goes back to <code class="whole">running</code> and <code class="whole">error</code> says why.</dd>
+<dt>stopping, destroying</dt><dd>Wait. This takes seconds.</dd>
+<dt>failed</dt><dd>It could not be made. What was left of the machine is deleted at once. The entry stays for five minutes, so that you can see why, and the <a href="#cmd-logs">log</a> for longer.</dd>
+</dl>
+<p>In <code class="whole">login</code>, an orb can be started, attached to, used with <code class="whole">exec</code> and destroyed, but not stopped, renamed or updated.</p>
+</div></section>
+<section class="part"><h3 id="calls"><a href="#calls">Calls</a></h3><div>
+<dl class="keys">
+<dt id="get-orbs"><a href="#get-orbs">GET /v1/orbs</a></dt><dd>All orbs, sorted by name.</dd>
+<dt id="post-orbs"><a href="#post-orbs">POST /v1/orbs</a></dt><dd>Makes one. Takes <code class="whole">{"name": "..."}</code>. Answers with the state <code class="whole">creating</code>, before it is done.</dd>
+<dt id="get-orb"><a href="#get-orb">GET /v1/orbs/NAME</a></dt><dd>One orb. <code class="whole">?log=N</code> leaves out the first N lines of <code class="whole">log</code>.</dd>
+<dt id="patch-orb"><a href="#patch-orb">PATCH /v1/orbs/NAME</a></dt><dd>Renames it. Takes <code class="whole">{"name": "..."}</code>. Answers the orb.</dd>
+<dt id="delete-orb"><a href="#delete-orb">DELETE /v1/orbs/NAME</a></dt><dd>Destroys it. Answers <code class="whole">null</code>.</dd>
+<dt id="post-start"><a href="#post-start">POST /v1/orbs/NAME/start</a></dt><dd>Starts it. Answers the orb.</dd>
+<dt id="post-stop"><a href="#post-stop">POST /v1/orbs/NAME/stop</a></dt><dd>Stops it. Answers the orb.</dd>
+<dt id="post-update"><a href="#post-update">POST /v1/orbs/NAME/update</a></dt><dd>Applies the flake. Answers with the state <code class="whole">updating</code>, before it is done.</dd>
+<dt id="post-attach"><a href="#post-attach">POST /v1/orbs/NAME/attach</a></dt><dd>Starts it if needed, and copies the files of <code class="whole">copy</code>. Answers <code class="whole">{"argv": [...]}</code>: the command to run in a terminal for its shell.</dd>
+<dt id="post-exec"><a href="#post-exec">POST /v1/orbs/NAME/exec</a></dt><dd>Starts it if needed. Takes <code>{"command": ["..."], "root": false}</code>. Answers <code class="whole">{"argv": [...]}</code>: the command to run on the host. The API does not run it.</dd>
+<dt id="get-logs"><a href="#get-logs">GET /v1/orbs/NAME/logs</a></dt><dd>What was done to it, also when it is gone. Answers <code class="whole">{"log": "..."}</code>.</dd>
+<dt id="get-config"><a href="#get-config">GET /v1/config</a></dt><dd>A list of all settings: <code class="whole">key</code>, <code class="whole">type</code>, <code class="whole">value</code>, <code class="whole">default</code>, <code class="whole">set</code> (it is in the file), <code class="whole">description</code>, and <code class="whole">choices</code>, <code class="whole">min</code> and <code class="whole">max</code> if there are any. <code class="whole">zero</code> is what 0 means. <code class="whole">?key=orbstack.cpu</code> leaves only that one in the list.</dd>
+<dt id="patch-config"><a href="#patch-config">PATCH /v1/config</a></dt><dd>Changes one in the file. Takes <code>{"key": "orbstack.cpu", "value": 8}</code>. The value <code class="whole">null</code> is the default again. Answers the setting.</dd>
+<dt id="get-pool"><a href="#get-pool">GET /v1/pool</a></dt><dd>The size of the pool, what is free, and what each running orb uses and may use. <a href="#poolanswer">Example</a>.</dd>
+<dt id="get-prompt"><a href="#get-prompt">GET /v1/prompt</a></dt><dd>The <a href="#prompt">base prompt</a>: <code class="whole">text</code>, <code class="whole">default</code> (it isn’t set) and <code class="whole">providers</code>, the agents that can have their own.</dd>
+<dt id="put-prompt"><a href="#put-prompt">PUT /v1/prompt</a></dt><dd>Sets it. Takes <code class="whole">{"text": "..."}</code>, 64 KB at most. Answers the prompt.</dd>
+<dt id="delete-prompt"><a href="#delete-prompt">DELETE /v1/prompt</a></dt><dd>Back to what the flake says. Answers the prompt.</dd>
+<dt id="provider-prompt"><a href="#provider-prompt">/v1/prompt/PROVIDER</a></dt><dd>The same three calls, for what only <code class="whole">claude</code>, <code class="whole">codex</code> or <code class="whole">opencode</code> is told.</dd>
+<dt id="get-schema"><a href="#get-schema">GET /v1/schema</a></dt><dd>All of this as an OpenAPI 3.1 document.</dd>
+</dl>
+</div></section>
+<section class="part"><h3 id="curl"><a href="#curl">With curl</a></h3><div>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs <i class="a">-d</i> <i class="s">'{"name": "fix-login"}'</i></span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="s">"http://orbs/v1/orbs/fix-login?log=0"</i></span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/fix-login/exec <i class="a">-d</i> <i class="s">'{"command": ["uname", "-a"]}'</i></span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-login/attach</span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-login/update</span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-login/stop</span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> PATCH http://orbs/v1/orbs/fix-login <i class="a">-d</i> <i class="s">'{"name": "fix-logout"}'</i></span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-logout/start</span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> DELETE http://orbs/v1/orbs/fix-logout</span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/fix-logout/logs</span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/pool</span>
+<span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> PATCH http://orbs/v1/config <i class="a">-d</i> <i class="s">'{"key": "orbstack.cpu", "value": 8}'</i></span></code></pre></figure>
+<p>To follow <code class="whole">create</code> or <code class="whole">update</code>, ask for the orb again with <code class="whole">?log=</code> the number of lines you have, until the state changes.</p>
+</div></section>
+<section class="part"><h3 id="poolanswer"><a href="#poolanswer">The pool’s answer</a></h3><div>
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
+  <i class="a">"cores"</i><i class="p">:</i> <i class="m">10</i><i class="p">,</i>
+  <i class="a">"memory"</i><i class="p">:</i> <i class="m">16384</i><i class="p">,</i>
+  <i class="a">"busy"</i><i class="p">:</i> <i class="s">""</i><i class="p">,</i>
+  <i class="a">"machines"</i><i class="p">:</i> <i class="p">{</i>
+    <i class="a">"orb-fix-login"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">3.02</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">2210</i><i class="p">,</i> <i class="a">"max_cores"</i><i class="p">:</i> <i class="m">10</i><i class="p">,</i> <i class="a">"max_memory"</i><i class="p">:</i> <i class="m">16384</i><i class="p">}</i>
+  <i class="p">},</i>
+  <i class="a">"configured"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">12</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">16384</i><i class="p">},</i>
+  <i class="a">"actual"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">10</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">16384</i><i class="p">},</i>
+  <i class="a">"waiting"</i><i class="p">:</i> <i class="s">"OrbStack has 10 cores and 16384 MiB. It gets 12 and 16384 when it restarts: ..."</i><i class="p">,</i>
+  <i class="a">"host"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">14</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">49152</i><i class="p">},</i>
+  <i class="a">"others"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
+  <i class="a">"free"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">6.98</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">14174</i><i class="p">},</i>
+  <i class="a">"busy_app"</i><i class="p">:</i> <i class="s">""</i><i class="p">,</i>
+  <i class="a">"busy_cpu"</i><i class="p">:</i> <i class="m">0</i>
+<i class="p">}</i></code></pre></figure>
+<p>Memory is in MiB. The answer is <code class="whole">null</code> when the driver is not running, and for a moment after the daemon starts.</p>
+<dl class="keys">
+<dt>cores, memory</dt><dd>What the orbs share now.</dd>
+<dt>busy</dt><dd>The <code class="whole">busy_app</code> while it runs. There are fewer cores then.</dd>
+<dt>configured</dt><dd>What the settings ask for.</dd>
+<dt>actual</dt><dd>What the driver has: OrbStack’s own size, or the host’s with Incus.</dd>
+<dt>waiting</dt><dd>What only applies after a restart of OrbStack. Empty if nothing waits.</dd>
+<dt>host</dt><dd>What the computer has.</dd>
+<dt>others</dt><dd>What machines use that are not orbs.</dd>
+<dt>free</dt><dd>What nothing uses now.</dd>
+</dl>
+</div></section>
+<section class="part"><h3 id="errors"><a href="#errors">Errors</a></h3><div>
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"error"</i><i class="p">:</i> <i class="s">"There is no orb-fix-login."</i><i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>400</dt><dd>A name, command or setting that can’t be used, or a body that is not a JSON object. The text says which.</dd>
+<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>409</dt><dd>Not now: the name is taken, the orb is in a state that doesn’t allow it, or the config file can’t be changed.</dd>
+<dt>500</dt><dd>The driver, Nix or the config file failed. The text says how.</dd>
+</dl>
+</div></section>
+</div></section>
+
+<section class="chapter" id="tailscale"><h2><a href="#tailscale">Tailscale</a></h2><div class="body">
+<section class="part"><h3 id="tson"><a href="#tson">Turn it on</a></h3><div>
+<p>In <code class="whole">~/.config/orbs/config.toml</code>, above the tables:</p>
+<figure class="snippet"><figcaption class="file">~/.config/orbs/config.toml</figcaption><pre><code><i class="a">tailscale</i> <i class="p">=</i> <i class="k">true</i>
+<i class="a">authorized_keys</i> <i class="p">=</i> <i class="p">[</i><i class="s">"</i><i class="s">~/.ssh/id_ed25519.pub</i><i class="s">"</i><i class="p">]</i></code></pre></figure>
+<p>Each new orb joins your tailnet under its name. From any machine there:</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">ssh</i> orb@orb-fix-login</span></code></pre></figure>
+</div></section>
+<section class="part"><h3 id="withkey"><a href="#withkey">With a key</a></h3><div>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> key</span></code></pre></figure>
+<ol>
+<li>It opens Tailscale’s page for keys.</li>
+<li>Choose Generate auth key, and turn on Reusable and Ephemeral.</li>
+<li>Paste the key in the terminal. It stays hidden.</li>
+</ol>
+<p>Orbs now join by themselves, and leave when you destroy them. Tailscale also forgets an ephemeral machine that has been off for a while. It joins again when you open its shell.</p>
+<p>A key lasts 90 days at most. When it stops working, new orbs ask for a login again. Run <code class="whole">orbs key</code> with a new one.</p>
+</div></section>
+<section class="part"><h3 id="withoutkey"><a href="#withoutkey">Without a key</a></h3><div>
+<p>Each new orb waits in the state <code class="whole">login</code>. <code class="whole">orbs shell</code> shows a link: open it to add the orb. Ctrl+C skips this and opens the shell.</p>
+</div></section>
+</div></section>
+
+<section class="chapter" id="rex"><h2><a href="#rex">Rex</a></h2><div class="body">
+<section class="part"><h3 id="rexwhat"><a href="#rexwhat">What it does</a></h3><div>
+<p><a href="https://www.superlogical.com/rex">Rex</a> is a terminal multiplexer. The plugin gives every running orb a tab in a session called <code class="whole">Orbs</code>, and adds these to the command palette:</p>
+<dl class="keys">
+<dt>Orbs…</dt><dd><a href="#screen">All of it on one screen</a>, in a floating panel. The same again closes it. Enter goes to the orb’s tab, if Remote Control is on in the Rex app: Settings, General, Client Info.</dd>
+<dt>Orb Usage</dt><dd><code class="whole">orbs top</code> in a small panel. The same again closes it.</dd>
+<dt>New Orb…</dt><dd>Asks for a name, makes the orb and goes to its tab.</dd>
+<dt>Go to Orb…</dt><dd>Goes to its tab. Starts the orb if it is stopped.</dd>
+<dt>Destroy Orb…</dt><dd>Asks if you are sure, then destroys it.</dd>
+<dt>Orb Settings…</dt><dd>Changes a <a href="#config">setting</a>.</dd>
+<dt>Orb Prompt…</dt><dd>Edits what <a href="#prompt">agents in orbs are told</a>: everyone, or one agent.</dd>
+<dt>Tell Agent About Orbs</dt><dd>Sends a line about orbs to the agent in the focused pane. <a href="#byblock">More</a>.</dd>
+</dl>
+<p>Renaming a tab renames its orb, and the other way round. A tab you close comes back with its shell still going. Stopping or destroying the orb is what ends it.</p>
+</div></section>
+<section class="part"><h3 id="rexinstall"><a href="#rexinstall">Turn it on</a></h3><div>
+<p>In the configuration of the host, with the path that <code class="whole">which rex</code> prints:</p>
+<figure class="snippet"><figcaption>Nix</figcaption><pre><code><i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">rex</i><i class="a">.</i><i class="a">enable</i> <i class="p">=</i> true<i class="p">;</i>
+<i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">rex</i><i class="a">.</i><i class="a">command</i> <i class="p">=</i> <i class="s">"</i><i class="s">/etc/profiles/per-user/you/bin/rex</i><i class="s">"</i><i class="p">;</i></code></pre></figure>
+<p>In Rex’s <code class="whole">~/.config/rex/init.lua</code>:</p>
+<figure class="snippet"><figcaption class="file">~/.config/rex/init.lua</figcaption><pre><code><i class="n">dofile</i><i class="p">(</i><i class="s">"</i><i class="s">/run/current-system/sw/share/orbs/rex/orbs.lua</i><i class="s">"</i><i class="p">)</i></code></pre></figure>
+<p>Then run <code class="whole">rex config reload</code>.</p>
+</div></section>
+<section class="part"><h3 id="rexremote"><a href="#rexremote">From another computer</a></h3><div>
+<p>The palette actions work on the machine that holds the focused session. The steps below follow Rex’s documentation, but have not been tested with a second computer yet.</p>
+<ol>
+<li>On the machine with the orbs: turn on the plugin as above, and SSH. <code class="whole">rex</code> and <code class="whole">orbs</code> must be in the path of an SSH login.</li>
+<li>On the other computer: install Rex 1.1 or newer and the orbs package, without <code class="whole">services.orbs</code>. With Nix: <code>nix profile install github:alexeightsix/orbs</code>.</li>
+<li>There, in <code class="whole">~/.config/rex/init.lua</code>:
+<figure class="snippet"><figcaption class="file">~/.config/rex/init.lua</figcaption><pre><code>rex<i class="p">.</i><i class="f">host</i><i class="p">{</i> <i class="a">label</i> <i class="p">=</i> <i class="s">"</i><i class="s">desk</i><i class="s">"</i><i class="p">,</i> <i class="a">endpoint</i> <i class="p">=</i> <i class="s">"</i><i class="s">ssh://you@desk</i><i class="s">"</i> <i class="p">}</i>
+<i class="n">dofile</i><i class="p">(</i><i class="n">os.getenv</i><i class="p">(</i><i class="s">"</i><i class="s">HOME</i><i class="s">"</i><i class="p">)</i> <i class="p">..</i> <i class="s">"</i><i class="s">/.nix-profile/share/orbs/rex/orbs.lua</i><i class="s">"</i><i class="p">)</i></code></pre></figure></li>
+<li>Run <code class="whole">rex config reload</code>, and open a session on that host.</li>
+</ol>
+<p>The host can be a Tailscale name. Rex for iOS uses the <code class="whole">init.lua</code> of the host, so there is nothing to install there.</p>
+</div></section>
+<section class="part"><h3 id="client"><a href="#client">As an example client</a></h3><div>
+<p>The plugin uses only the <code class="whole">orbs</code> command and the <a href="#api">API</a>. It is a good start for a plugin for another program.</p>
+<dl class="keys">
+<dt>rex/orbs.lua</dt><dd>The palette actions. They call the API with <code class="whole">orbs api</code>.</dd>
+<dt>rex/watch.lua</dt><dd>Compares <code class="whole">orbs list --json</code> with the tabs every two seconds, and opens what is missing. It knows an orb by its <code class="whole">id</code>, so it notices a rename.</dd>
+<dt>rex/tab</dt><dd>What runs in a tab. It shows how making the orb goes, then becomes <code class="whole">orbs shell</code>.</dd>
+<dt>rex/block.lua</dt><dd>The <a href="#byblock">block for agents</a>.</dd>
+<dt>rex/open</dt><dd>Goes to an orb’s tab from the panel. It is the <code class="whole">ORBS_OPEN</code> program.</dd>
+</dl>
+</div></section>
+</div></section>
+
+<section class="chapter" id="drivers"><h2><a href="#drivers">Drivers</a></h2><div class="body">
+<section class="part"><h3 id="two"><a href="#two">The two there are</a></h3><div>
+<dl class="keys">
+<dt>orbstack</dt><dd>On a Mac. The orbs are machines in OrbStack’s one Linux virtual machine. Its size is the pool.</dd>
+<dt>incus</dt><dd>On Linux. The orbs are Incus containers on the host itself.</dd>
+</dl>
+</div></section>
+<section class="part"><h3 id="write"><a href="#write">Write one</a></h3><div>
+<ol>
+<li>Add a type in <code class="whole">driver/</code> with the methods of <code class="whole">Driver</code>.</li>
+<li>Add it to <code class="whole">Drivers</code> in <code class="whole">driver/driver.go</code>. That order is used when the config names no driver.</li>
+<li>Add its table to <code class="whole">Config</code> in <code class="whole">runtime/config.go</code>, with a default <code class="whole">machine</code>, and return it from <code class="whole">For</code>.</li>
+<li>Add a NixOS module like <code class="whole">nix/incus.nix</code>, which imports <code class="whole">nix/machine.nix</code>, and a configuration in <code class="whole">flake.nix</code>.</li>
+</ol>
+<p>The API and the clients need no change.</p>
+</div></section>
+<section class="part"><h3 id="interface"><a href="#interface">The interface</a></h3><div>
+<figure class="snippet"><figcaption class="file">driver/driver.go</figcaption><pre><code><i class="k">type</i> Machine <i class="k">struct</i> <i class="p">{</i>
+  ID      <i class="n">string</i> <i class="c">// stays the same when the machine is renamed</i>
+  Name    <i class="n">string</i>
+  Running <i class="n">bool</i>
+<i class="p">}</i>
+
+<i class="k">type</i> Driver <i class="k">interface</i> <i class="p">{</i>
+  <i class="f">Name</i><i class="p">(</i><i class="p">)</i> <i class="n">string</i>
+  <i class="f">Installed</i><i class="p">(</i><i class="p">)</i> <i class="n">bool</i>
+  <i class="c">// Up says whether it is running. It must not start it.</i>
+  <i class="f">Up</i><i class="p">(</i><i class="p">)</i> <i class="n">bool</i>
+  <i class="f">Machines</i><i class="p">(</i><i class="p">)</i> <i class="p">(</i><i class="p">[</i><i class="p">]</i>Machine<i class="p">,</i> <i class="n">error</i><i class="p">)</i>
+  <i class="c">// CreateBase makes a plain NixOS machine, running, ready for nixos-rebuild.</i>
+  <i class="f">CreateBase</i><i class="p">(</i>name <i class="n">string</i><i class="p">)</i> <i class="n">error</i>
+  <i class="c">// Clone makes a stopped copy of a stopped machine.</i>
+  <i class="f">Clone</i><i class="p">(</i>source<i class="p">,</i> name <i class="n">string</i><i class="p">)</i> <i class="n">error</i>
+  <i class="f">Start</i><i class="p">(</i>name <i class="n">string</i><i class="p">)</i> <i class="n">error</i>
+  <i class="f">Stop</i><i class="p">(</i>name <i class="n">string</i><i class="p">)</i> <i class="n">error</i>
+  <i class="f">Delete</i><i class="p">(</i>name <i class="n">string</i><i class="p">)</i> <i class="n">error</i>
+  <i class="f">Rename</i><i class="p">(</i>old<i class="p">,</i> new <i class="n">string</i><i class="p">)</i> <i class="n">error</i>
+  <i class="c">// RenamesRunning says whether Rename works on a running machine.</i>
+  <i class="f">RenamesRunning</i><i class="p">(</i><i class="p">)</i> <i class="n">bool</i>
+  <i class="c">// Argv is the command that runs command in the machine.</i>
+  <i class="f">Argv</i><i class="p">(</i>name <i class="n">string</i><i class="p">,</i> as As<i class="p">,</i> command <i class="p">...</i><i class="n">string</i><i class="p">)</i> <i class="p">[</i><i class="p">]</i><i class="n">string</i>
+  <i class="c">// Limit changes a running machine's limits. 0 MiB is no limit.</i>
+  <i class="f">Limit</i><i class="p">(</i>name <i class="n">string</i><i class="p">,</i> cores <i class="n">float64</i><i class="p">,</i> mib <i class="n">int</i><i class="p">)</i> <i class="n">error</i>
+  <i class="c">// WholeCores says that Limit only takes those.</i>
+  <i class="f">WholeCores</i><i class="p">(</i><i class="p">)</i> <i class="n">bool</i>
+  <i class="c">// Pool makes room for that much in total, where 0 is what suits the host, and</i>
+  <i class="c">// returns what there is.</i>
+  <i class="f">Pool</i><i class="p">(</i>cores<i class="p">,</i> mib <i class="n">int</i><i class="p">)</i> <i class="p">(</i><i class="n">int</i><i class="p">,</i> <i class="n">int</i><i class="p">,</i> <i class="n">error</i><i class="p">)</i>
+<i class="p">}</i>
+
+<i class="c">// Resizer is a driver whose pool is a machine of its own: Pool sets the size that it has</i>
+<i class="c">// after its next restart, which Resize says how to do.</i>
+<i class="k">type</i> Resizer <i class="k">interface</i><i class="p">{</i> <i class="f">Resize</i><i class="p">(</i><i class="p">)</i> <i class="n">string</i> <i class="p">}</i>
+
+<i class="k">type</i> As <i class="k">struct</i><i class="p">{</i> Root<i class="p">,</i> TTY <i class="n">bool</i> <i class="p">}</i></code></pre></figure>
+</div></section>
+<section class="part"><h3 id="expects"><a href="#expects">What it must do</a></h3><div>
+<ul>
+<li><code class="whole">Up</code> is asked every few seconds, so it must be quick.</li>
+<li><code class="whole">Machines</code> lists all machines, not only orbs. The daemon picks those that start with <code class="whole">orb-</code>.</li>
+<li><code class="whole">Start</code> returns when commands can run in the machine and it is on the network.</li>
+<li>The command of <code class="whole">Argv</code> must pass input and output through unchanged, unless <code class="whole">TTY</code> is set: the daemon sends archives that way. Without <code class="whole">Root</code> it starts in the user’s home.</li>
+<li>After <code class="whole">Clone</code>, the daemon gives the copy its own machine ID, SSH host keys and Tailscale state.</li>
+<li>To share the pool, the daemon reads <code class="whole">/sys/fs/cgroup</code> in each machine. It must be the machine’s own cgroup v2.</li>
+</ul>
+</div></section>
+</div></section>
+
+<section class="chapter" id="security"><h2><a href="#security">Security</a></h2><div class="body">
+<section class="part"><h3 id="short"><a href="#short">In short</a></h3><div>
+<p class="warn"><strong>Orbs keep an agent’s mistakes away from your files. They are not a safe place for hostile code.</strong> They are containers that share a kernel. They have the internet, and every login you copy in.</p>
+</div></section>
+<section class="part"><h3 id="reach"><a href="#reach">What an orb can reach</a></h3><div>
+<div class="wide" tabindex="0" role="region" aria-label="What an orb can reach"><table>
+<thead><tr><th scope="col">From an orb</th><th scope="col">OrbStack</th><th scope="col">Incus</th></tr></thead>
+<tbody>
+<tr><td>The host’s files</td><td>No. Only copies of what is in <code class="whole">copy</code></td><td>No. Only copies of what is in <code class="whole">copy</code></td></tr>
+<tr><td>Commands on the host</td><td>No</td><td>No</td></tr>
+<tr><td>The host over the network</td><td>No, says OrbStack. Over Tailscale, if both are on it</td><td>Only DNS and DHCP. Over Tailscale, if both are on it</td></tr>
+<tr><td>The internet</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Your local network</td><td>Expect yes</td><td>Expect yes</td></tr>
+<tr><td>Other orbs and machines</td><td>Yes, over the network</td><td>Yes, over the network</td></tr>
+<tr><td>The daemon’s socket</td><td>No</td><td>No</td></tr>
+</tbody></table></div>
+<p>An orb’s own firewall is closed except over Tailscale. The agent can open it: it is an administrator in its orb, and <code class="whole">sudo</code> asks for no password.</p>
+</div></section>
+<section class="part"><h3 id="nolimits"><a href="#nolimits">No permissions in version 1</a></h3><div>
+<p>There are no limits for each orb. One that has SSH access and copied logins can do whatever those allow, to other orbs and to the host too. The <a href="#prompt">text that agents are given</a> guides them, but enforces nothing.</p>
+</div></section>
+<section class="part"><h3 id="kernel"><a href="#kernel">One kernel</a></h3><div>
+<p>Orbs are containers, not virtual machines. A hole in the Linux kernel can let a program out.</p>
+<ul>
+<li>With OrbStack it lands in OrbStack’s virtual machine, with your other machines and Docker containers. OrbStack itself says that <a href="https://docs.orbstack.dev/machines/isolated">isolated machines are not a full security boundary</a>.</li>
+<li>With Incus it lands on the host itself. Nesting is on in each orb, for Docker and Nix, and that gives a program more of the kernel to attack.</li>
+</ul>
+</div></section>
+<section class="part"><h3 id="copied"><a href="#copied">Files in copy</a></h3><div>
+<p>Anything that runs in an orb can read the files in <a href="#key-copy"><code class="whole">copy</code></a>, and can send them away. That includes each package an agent installs. A login you copy works from anywhere, until you revoke it.</p>
+<ul>
+<li>Copy only what the agent needs. Prefer a login made for this, with few rights.</li>
+<li>Destroying an orb deletes its copy. It does not take back what was sent.</li>
+</ul>
+</div></section>
+<section class="part"><h3 id="tskey"><a href="#tskey">On your tailnet</a></h3><div>
+<p>With <code class="whole">tailscale = true</code> an orb can reach what your tailnet’s access rules allow, and the machines that may reach it get every port. A tag on the key lets you limit orbs in those rules.</p>
+<p>A saved key is put in the orb for a moment, for root only, while it joins. The agent can become root, so a hostile one could take the key and add other machines until the key ends. Without a key this can’t happen.</p>
+</div></section>
+<section class="part"><h3 id="control"><a href="#control">Who controls the daemon</a></h3><div>
+<p>Whoever can open the socket has full control. They can read, change and destroy every orb, and get the files in <code class="whole">copy</code> through one. There is no password.</p>
+<ul>
+<li>Only your user can open it, and root. That means every program that runs as you.</li>
+<li>Don’t put it on the network, and don’t mount it in a container or an orb.</li>
+<li>With Incus, that user is in the group <code class="whole">incus-admin</code>, which is as good as root on the host.</li>
+<li>Whoever can connect to a Rex server with the plugin can call every method of its <a href="#byblock">block</a>. Rex already lets them start any program as that user.</li>
+<li>Agents on the host run as you, so they can change every setting and <a href="#prompt">prompt</a> too.</li>
+<li>Whoever can change the flake decides what runs as root in the orbs.</li>
+</ul>
+</div></section>
+<section class="part"><h3 id="planned"><a href="#planned">Planned</a></h3><div>
+<p>Version 2 is planned to have a dashboard where you set what each orb may reach and do: other orbs, the host, its terminals, logins and the network. The ideas are in <a href="https://github.com/alexeightsix/orbs/blob/main/V2.md">V2.md</a>.</p>
+</div></section>
+</div></section>
+</main>
+<script>
+"use strict";
+const make = (tag, props, ...inside) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...inside);
+  return e;
+};
+
+/* The stack: which chapter is being read, and how much of the window each one fills. */
+{
+  const rows = [...document.querySelectorAll(".pool a")];
+  const chapters = rows.map(row => document.getElementById(row.hash.slice(1)));
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let waiting = false;
+  function share() {
+    waiting = false;
+    const height = innerHeight, boxes = chapters.map(c => c.getBoundingClientRect());
+    const end = scrollY + height >= document.documentElement.scrollHeight - 2;
+    const reading = end ? rows.length - 1 : Math.max(boxes.findLastIndex(b => b.top <= height * .3), 0);
+    rows.forEach((row, i) => {
+      const seen = Math.max(Math.min(boxes[i].bottom, height) - Math.max(boxes[i].top, 0), 0) / height;
+      row.style.flexGrow = still.matches ? "" : 1 + 3 * seen;
+      if (i === reading) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current");
+    });
+  }
+  const soon = () => { if (!waiting) waiting = requestAnimationFrame(share); };
+  addEventListener("scroll", soon, { passive: true });
+  addEventListener("resize", soon);
+  still.addEventListener("change", soon);
+  rows.forEach((row, i) => row.addEventListener("keydown", e => {
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: rows.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    rows[(to + rows.length) % rows.length].focus({ preventScroll: true });
+  }));
+  share();
+}
+
+/* The pool, to try: limits() of runtime/pool.go, for a driver that takes whole cores. */
+function limits(orbs, cores, mib) {
+  const spare = 512, busy = orbs.filter(o => o.cores > .5).length;
+  const sum = orbs.reduce((s, o) => ({ cores: s.cores + o.cores, mib: s.mib + o.mib }), { cores: 0, mib: 0 });
+  const free = Math.max(mib - spare - sum.mib, spare);
+  return orbs.map(o => {
+    const share = cores / (busy + (o.cores <= .5 ? 1 : 0));
+    const c = Math.min(Math.max(share, cores - (sum.cores - o.cores)), cores);
+    return {
+      cores: Math.max(1, Math.floor(c + .25)),
+      mib: orbs.length > 1 ? Math.floor((o.mib + free) / 256) * 256 : 0,
+    };
+  });
+}
+{
+  const demo = document.getElementById("try"), rows = demo.querySelector(".rows"), app = demo.querySelector("input");
+  const add = demo.querySelector(".add"), names = ["api", "web", "docs", "tests", "fix"], total = 10, memory = 16384;
+  let orbs = [{ name: "api", busy: true }, { name: "web", busy: false }], timer;
+  const gb = mib => (mib / 1024).toFixed(1);
+  const cores = () => app.checked ? 6 : total;
+  function look() {
+    for (const o of orbs) {
+      o.cores = o.busy ? Math.min(o.may?.cores ?? total, cores()) : 0;
+      o.mib = o.busy ? 3072 : 400;
+    }
+    limits(orbs, cores(), memory).forEach((l, i) => orbs[i].may = l);
+  }
+  function draw() {
+    const had = document.activeElement?.dataset?.key;
+    for (const row of [...rows.children]) if (!orbs.some(o => o.row === row)) row.remove();
+    for (const o of orbs) {
+      if (!o.row) {
+        o.uses = make("i", { className: "uses" }); o.max = make("i", { className: "may" }); o.text = make("span");
+        o.toggle = make("button", { type: "button", onclick() { o.busy = !o.busy; run(); } });
+        const gone = make("button", { type: "button", textContent: "Destroy", onclick() { orbs = orbs.filter(x => x !== o); add.focus(); run(); } });
+        gone.setAttribute("aria-label", "Destroy " + o.name);
+        o.row = make("div", { className: "orb" }, make("b", { textContent: o.name }), make("div", { className: "meter" }, o.max, o.uses), make("div", {}, o.toggle, gone), o.text);
+        rows.append(o.row);
+      }
+      o.uses.style.width = o.cores / total * 100 + "%";
+      o.max.style.width = o.may.cores / total * 100 + "%";
+      o.toggle.textContent = o.busy ? "Rest" : "Work";
+      o.toggle.setAttribute("aria-label", (o.busy ? "Let " + o.name + " rest" : "Give " + o.name + " work"));
+      o.text.textContent = `uses ${o.cores} of ${o.may.cores} cores it may use, ${gb(o.mib)} of ${gb(o.may.mib || memory)} GB`;
+    }
+    add.disabled = orbs.length >= names.length;
+  }
+  function run() {
+    clearInterval(timer);
+    let left = 4;
+    look(); draw();
+    timer = setInterval(() => { look(); draw(); if (!--left) clearInterval(timer); }, 700);
+  }
+  add.onclick = () => { orbs.push({ name: names.find(n => !orbs.some(o => o.name === n)), busy: true }); run(); };
+  app.onchange = run;
+  demo.hidden = false;
+  run();
+}
+
+/* Copy: only the commands, if there is also what they print. */
+if (navigator.clipboard) for (const box of document.querySelectorAll(".snippet")) {
+  const pre = box.querySelector("pre"), button = document.createElement("button");
+  let timer;
+  const say = (text, done) => {
+    button.textContent = text;
+    button.classList.toggle("done", done);
+    clearTimeout(timer);
+    if (done) timer = setTimeout(say, 1800, "Copy", false);
+  };
+  button.type = "button";
+  button.setAttribute("aria-live", "polite");
+  button.onclick = async () => {
+    const code = pre.cloneNode(true);
+    for (const out of code.querySelectorAll(".out")) out.remove();
+    try { await navigator.clipboard.writeText(code.textContent.trim()); say("Copied", true); }
+    catch { getSelection().selectAllChildren(pre); say("Selected", true); }
+  };
+  say("Copy", false);
+  box.append(button);
+}
+
+/*
+  Tabs. A choice counts for every group with the same data-set, and is remembered. A closed
+  variant is hidden "until found": find in page and links to an anchor in it open it.
+*/
+{
+  const groups = [...document.querySelectorAll(".tabs")], chosen = {};
+  const variants = group => [...group.children].filter(e => e.matches(".tab"));
+  try { Object.assign(chosen, JSON.parse(localStorage.getItem("orbs-tabs"))); } catch {}
+  chosen.os ??= /Linux|X11/.test(navigator.platform + navigator.userAgent) && !/Android/.test(navigator.userAgent) ? "linux" : "mac";
+
+  function show(group) {
+    const all = variants(group), open = all.find(t => t.dataset.key === chosen[group.dataset.set]) || all[0];
+    for (const tab of all) {
+      if (tab === open) tab.removeAttribute("hidden"); else tab.setAttribute("hidden", "until-found");
+      tab.button.setAttribute("aria-selected", tab === open);
+      tab.button.tabIndex = tab === open ? 0 : -1;
+    }
+  }
+  // `still` keeps its place on the screen, whatever changes above it.
+  function choose(tab, still) {
+    const set = tab.parentElement.dataset.set, before = still?.getBoundingClientRect().top;
+    if (chosen[set] === tab.dataset.key && !tab.hidden) return;
+    chosen[set] = tab.dataset.key;
+    try { localStorage.setItem("orbs-tabs", JSON.stringify(chosen)); } catch {}
+    groups.filter(g => g.dataset.set === set).forEach(show);
+    if (still) scrollBy({ top: still.getBoundingClientRect().top - before, behavior: "instant" });
+    dispatchEvent(new Event("layout"));
+  }
+  function reveal(element) {
+    for (let tab = element?.closest(".tab"); tab; tab = tab.parentElement.closest(".tab")) choose(tab);
+  }
+  function follow() {
+    const to = document.getElementById(decodeURIComponent(location.hash.slice(1))), tab = to?.closest(".tab");
+    if (!tab) return;
+    reveal(tab);
+    // A variant itself has its label in the row above it.
+    (to === tab ? tab.parentElement : to).scrollIntoView();
+  }
+
+  for (const group of groups) {
+    const row = make("div", { className: "row" }), all = variants(group);
+    row.setAttribute("role", "tablist");
+    row.setAttribute("aria-label", group.dataset.label);
+    all.forEach((tab, i) => {
+      const button = tab.button = make("button", { type: "button", id: "tab-" + tab.id, textContent: tab.querySelector("h4").textContent });
+      button.setAttribute("role", "tab");
+      button.setAttribute("aria-controls", tab.id);
+      button.onclick = () => {
+        choose(tab, row);
+        history.replaceState(null, "", "#" + tab.id);
+      };
+      button.onkeydown = e => {
+        const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        const next = all[(to + all.length) % all.length];
+        next.button.click();
+        next.button.focus({ preventScroll: true });
+        next.button.scrollIntoView({ block: "nearest", inline: "nearest" });
+      };
+      tab.setAttribute("role", "tabpanel");
+      tab.setAttribute("aria-labelledby", button.id);
+      tab.addEventListener("beforematch", () => reveal(tab));
+      row.append(button);
+    });
+    group.prepend(row);
+    group.classList.add("live");
+    show(group);
+  }
+  addEventListener("hashchange", follow);
+  // Also a link to the anchor that is already in the address.
+  addEventListener("click", e => { if (e.target.closest?.('a[href^="#"]')) setTimeout(follow); });
+  follow();
+}
+
+/*
+  The orb. Each thing to read has a place for it, and between two places is a curve that no
+  text or box touches. It has one coordinate, `at`: 3.5 is halfway from place 3 to place 4.
+  A spring pulls that to the place being read, so what it overshoots is a small hop, and
+  scrolling back takes it back. Its size differs at each place, like an orb's share.
+*/
+{
+  const main = document.querySelector("main"), still = matchMedia("(prefers-reduced-motion: reduce)");
+  const ball = make("div", { className: "ball", hidden: true });
+  ball.setAttribute("aria-hidden", "true");
+  main.append(ball);
+  let places = [], curves = [], top = 0, at = 0, speed = 0, squash = 0, squashing = 0, last = 0, frame = 0;
+
+  const point = (c, t) => {
+    const u = 1 - t, a = u * u * u, b = 3 * u * u * t, d = 3 * u * t * t, e = t * t * t;
+    return [a * c[0] + b * c[2] + d * c[4] + e * c[6], a * c[1] + b * c[3] + d * c[5] + e * c[7]];
+  };
+
+  function measure() {
+    const from = main.getBoundingClientRect(), blocks = new Map(), step = 200;
+    top = from.top + scrollY;
+    const box = (b, by = 0, left = by) => ({ l: b.left - from.left - left, r: b.right - from.left + by, t: b.top - from.top - by, b: b.bottom - from.top + by });
+    const block = b => {
+      for (let i = Math.floor(b.t / step); i <= Math.floor(b.b / step); i++) {
+        if (!blocks.has(i)) blocks.set(i, []);
+        blocks.get(i).push(b);
+      }
+    };
+    const shown = what => [...main.querySelectorAll(what)].filter(e => !e.closest("[hidden]"));
+    const lines = e => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      return [...range.getClientRects()].filter(b => b.width);
+    };
+    for (const e of shown("h1, h2, h3, p, li, dt, dd")) {
+      for (const b of lines(e)) block(box(b, 4, e.tagName === "LI" ? 26 : 4));
+    }
+    const boxes = ".row, .snippet, .wide, .warn, .demo";
+    for (const e of shown(boxes)) block(box(e.getBoundingClientRect(), 1));
+
+    const margin = parseFloat(getComputedStyle(main.querySelector(".body")).paddingLeft), small = margin < 40;
+    const free = (x, y, r) => {
+      if (x < r || x > from.width - r || y < r) return false;
+      for (let i = Math.floor((y - r) / step); i <= Math.floor((y + r) / step); i++) {
+        for (const b of blocks.get(i) || []) {
+          const dx = x - Math.max(b.l, Math.min(x, b.r)), dy = y - Math.max(b.t, Math.min(y, b.b));
+          if (dx * dx + dy * dy < r * r - .5) return false;
+        }
+      }
+      return true;
+    };
+
+    // Where it can stop: at headings and boxes, and at other text where those are far apart.
+    const stops = [], taken = [];
+    for (const [what, gap] of [["h2, h3, " + boxes, 60], ["dt, p, li", 130]]) {
+      for (const e of shown(what)) {
+        const b = box(e.getBoundingClientRect());
+        if (b.b === b.t || taken.some(y => Math.abs(y - b.t) < gap)) continue;
+        taken.push(b.t);
+        const r = (small ? 5 : 9) + (small ? 1.5 : 3) * Math.min((b.b - b.t) / 240, 1);
+        const line = e.matches(boxes) ? null : box(lines(e)[0] || e.getBoundingClientRect()), y = line ? (line.t + line.b) / 2 : b.t + r;
+        const spots = [[r + 1, y, 0], [margin - 4 - r, y, .3]];
+        if (!small) {
+          if (/^H/.test(e.tagName)) {
+            const end = box(lines(e).at(-1));
+            spots.push([end.r + r + 8, (end.t + end.b) / 2, 3]);
+          } else spots.push([b.l - r - 6, y, 2]);
+          if (!line) for (const f of [.96, .7, .4]) spots.push([b.l + (b.r - b.l) * f, b.t - r - 1, 4]);
+        }
+        stops.push({ y: b.t, r, spots: spots.filter((p, i) => i < 1 || free(p[0], p[1], r)) });
+      }
+    }
+    stops.sort((a, b) => a.y - b.y);
+
+    const curve = (a, b, r) => {
+      const dx = b.x - a.x, drop = Math.abs(b.y - a.y);
+      for (const hop of small ? [30] : [54, 30, 14]) {
+        const y = Math.min(a.y, b.y) - hop, low = y + drop * .4;
+        for (const [p, q] of [[.3, .85], [1, 1], [0, .1], [0, 1]]) {
+          const c = [a.x, a.y, a.x + dx * p, a.y <= b.y ? y : low, a.x + dx * q, a.y <= b.y ? low : y, b.x, b.y];
+          const n = Math.ceil((Math.abs(dx) + drop + 2 * hop) / 5);
+          let i = 1;
+          while (i < n && free(...point(c, i / n), r)) i++;
+          if (i >= n) return c;
+        }
+      }
+    };
+    // The best chain of places that has a free curve from each to the next.
+    let row = [];
+    stops.forEach((s, i) => {
+      row = s.spots.map(([x, y, worth]) => {
+        const me = { x, y, r: s.r, read: s.y, score: i ? -1 : worth };
+        for (const p of row) {
+          const score = p.score + worth + Math.min(Math.abs(p.x - x) / 150, 2);
+          if (score <= me.score) continue;
+          const c = curve(p, me, Math.max(p.r, s.r));
+          if (c) Object.assign(me, { score, from: p, curve: c });
+        }
+        return me;
+      }).filter(p => !i || p.from);
+    });
+    const y = places.length ? where()[1] : null;
+    places = [];
+    curves = [];
+    for (let p = row.length && row.reduce((a, b) => b.score > a.score ? b : a); p; p = p.from) {
+      places.unshift(p);
+      if (p.curve) curves.unshift(p.curve);
+    }
+    // It goes on from where it is.
+    at = y === null ? aim() : places.reduce((best, p, i) => Math.abs(p.y - y) < Math.abs(places[best].y - y) ? i : best, 0);
+    speed = 0;
+  }
+
+  // The place being read. The line it is read at moves down the window with the page.
+  function aim() {
+    if (still.matches) return 0;
+    const all = document.documentElement.scrollHeight - innerHeight;
+    const line = scrollY - top + innerHeight * (.2 + .6 * (all > 0 ? scrollY / all : 0));
+    return Math.max(places.findLastIndex(p => p.read <= line), 0);
+  }
+  const seen = y => y > scrollY - top - 40 && y < scrollY - top + innerHeight + 40;
+  function where() {
+    const i = Math.min(Math.floor(at), places.length - 2), t = at - i;
+    const [x, y] = point(curves[i], t);
+    return [x, y, places[i].r + (places[i + 1].r - places[i].r) * t];
+  }
+  function draw() {
+    const [x, y, r] = where(), q = Math.max(-.12, Math.min(squash, .25)), size = r / 12;
+    ball.style.transform = `translate(${x}px, ${y + r * q}px) scale(${size * (1 + q * .3)}, ${size * (1 - q)})`;
+  }
+  function move(now) {
+    const to = aim();
+    let left = Math.max(0, Math.min((now - last) / 1000, .05));
+    last = now;
+    // Out of sight it doesn't go all the way: it comes in from the nearest place outside.
+    if (Math.abs(to - at) > 3 && !seen(where()[1])) {
+      const back = Math.sign(at - to);
+      let i = to;
+      while (places[i + back] && seen(places[i].y)) i += back;
+      if (Math.abs(i - to) < Math.abs(at - to)) at = i;
+    }
+    for (const dt = 1 / 240; left > 0; left -= dt) {
+      const was = at;
+      speed += ((to - at) * 70 - speed * 8.5) * dt;
+      speed = Math.max(-14, Math.min(speed, 14));
+      at += speed * dt;
+      if (at < 0 || at > places.length - 1) { at = Math.max(0, Math.min(at, places.length - 1)); speed *= -.4; }
+      // It lands wherever it passes a place.
+      if (Math.floor(was) !== Math.floor(at)) squashing += Math.min(Math.abs(speed), 8) * .9;
+      squashing += (-squash * 500 - squashing * 22) * dt;
+      squash += squashing * dt;
+    }
+    const rest = Math.abs(to - at) < .002 && Math.abs(speed) < .02 && Math.abs(squash) < .004 && Math.abs(squashing) < .1;
+    if (rest) { at = to; speed = squash = squashing = 0; }
+    draw();
+    frame = rest ? 0 : requestAnimationFrame(move);
+  }
+  function wake() {
+    if (places.length < 2 || frame) return;
+    if (still.matches) { at = 0; draw(); return; }
+    if (aim() === at) return;
+    last = performance.now();
+    frame = requestAnimationFrame(move);
+  }
+  addEventListener("scroll", wake, { passive: true });
+  still.addEventListener("change", wake);
+  // Also when the fonts arrive, or the pool to try gets another row.
+  const again = () => {
+    measure();
+    ball.hidden = places.length < 2;
+    if (!ball.hidden) { draw(); wake(); }
+  };
+  new ResizeObserver(again).observe(main);
+  addEventListener("layout", again);
+}
+
+</script>
+</body>
+</html>

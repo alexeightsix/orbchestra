@@ -90,7 +90,15 @@ func newSessionTest(t *testing.T, orbs ...string) *sessionTest {
 		os.MkdirAll(filepath.Join(dir, name), 0o755)
 		f.machines = append(f.machines, driver.Machine{ID: fmt.Sprint(i), Name: name, Running: true})
 	}
-	t.Cleanup(func() { exec.Command("pkill", "-f", `[d]tach -n \.orbs-shell`).Run() })
+	t.Cleanup(func() { // the shells write their history when they end: wait for that
+		for range 100 {
+			exec.Command("pkill", "-f", `[d]tach -n \.orbs-shell`).Run()
+			if exec.Command("pgrep", "-f", `[d]tach -n \.orbs-shell`).Run() != nil {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	})
 
 	project := filepath.Join(host, "dev", "app")
 	write(t, filepath.Join(project, "kept.txt"), "committed\n")

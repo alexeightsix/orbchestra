@@ -133,7 +133,7 @@ main { position: relative; }
 
 /* The stack, beside the text */
 @media (min-width: 860px) and (min-height: 480px) {
-  body { display: grid; grid-template-columns: 236px minmax(0, 1fr); }
+  .site { display: grid; grid-template-columns: 236px minmax(0, 1fr); }
   .pool { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
   .pool::after { /* a lane rope, open where the text belongs to the row */
     content: ""; position: absolute; inset: 0 0 0 auto; width: 3px;
@@ -154,7 +154,7 @@ main { position: relative; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print {
-  body { display: block; }
+  .site { display: block; }
   .pool, .demo, .ball { display: none; }
   .chapter > h2 { position: static; }
 }

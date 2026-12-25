@@ -4,14 +4,89 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="Orbchestra runs coding agents in orbs: disposable NixOS machines, in OrbStack on a Mac or Incus on Linux. Install, commands, config, HTTP API and security.">
-<title>Orbchestra: disposable NixOS machines for coding agents</title>
+<meta name="description" content="Every coding agent gets a machine of its own, made in seconds and thrown away after. Run many at once on a Mac or a Linux server, and your computer stays yours.">
+<title>Orbchestra: every coding agent gets a machine of its own</title>
 <link rel="canonical" href="https://alexeightsix.github.io/orbchestra/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Orbchestra: every coding agent gets a machine of its own">
+<meta property="og:description" content="Every coding agent gets a machine of its own, made in seconds and thrown away after. Run many at once on a Mac or a Linux server, and your computer stays yours.">
+<meta property="og:url" content="https://alexeightsix.github.io/orbchestra/">
+<meta name="twitter:card" content="summary">
 <style>
 {{css}}
 </style>
 </head>
 <body>
+<header class="landing">
+<div class="hero">
+<div class="say">
+<p class="mark"><span class="dot" aria-hidden="true"></span>Orbchestra</p>
+<h1>Every coding agent gets a machine of its own. Yours stays yours.</h1>
+<p class="for">For people who run coding agents such as Claude Code and Codex on a Mac or a Linux server. Run many at once. Each works in an orb, a machine you throw away after.</p>
+<div class="install" id="get">
+<pre data-lang="sh"><code>curl -fsSLO https://raw.githubusercontent.com/alexeightsix/orbchestra/main/setup.sh &amp;&amp; bash setup.sh</code></pre>
+</div>
+<p class="systems">Mac with Apple silicon, Ubuntu, Debian or Fedora. It shows its plan and asks first.</p>
+<p class="more-links"><a href="#install">Install</a> <span aria-hidden="true">·</span> <a href="#what">Docs</a> <span aria-hidden="true">·</span> <a href="https://github.com/alexeightsix/orbchestra">GitHub</a> <span aria-hidden="true">·</span> MIT licence</p>
+</div>
+<div class="show">
+<figure class="scene" id="hero-scene" role="img" aria-label="A pool of 10 cores shared by three orbs. fix-login has a high priority and may use 6 cores, tests a normal one and 3, docs a low one and 1.">
+<div class="lanes" aria-hidden="true">
+<div class="lane" style="--may: 6"><b>fix-login</b><span class="track"><i class="swim"></i></span><em>high · 6</em></div>
+<div class="lane" style="--may: 3"><b>tests</b><span class="track"><i class="swim"></i></span><em>normal · 3</em></div>
+<div class="lane" style="--may: 1"><b>docs</b><span class="track"><i class="swim"></i></span><em>low · 1</em></div>
+</div>
+<figcaption>One pool of 10 cores. What an orb may use, by priority.</figcaption>
+</figure>
+<ul class="proofs">
+<li><b>About 6 s</b> to a new orb</li>
+<li><b>One pool</b> of CPU and memory</li>
+<li><b>One API</b> for every change</li>
+<li><b>One flake</b> or a plain Nix module</li>
+</ul>
+</div>
+</div>
+</header>
+
+<section class="story" aria-label="The story of an orb">
+<div class="beat" id="story-trouble">
+<div class="words"><h2>The trouble</h2>
+<p>You let an agent run without asking, on your own computer, with your files and your logins. Then you want five of them.</p></div>
+<div class="fig" role="img" aria-label="Five agents inside your computer, next to your files and your logins."><div class="computer"><b>your computer</b><span class="chip">your files</span><span class="chip">your logins</span><span class="chip agent">agent</span><span class="chip agent">agent</span><span class="chip agent">agent</span><span class="chip agent">agent</span><span class="chip agent">agent</span></div></div>
+</div>
+<div class="beat" id="story-orb">
+<div class="words"><h2>An orb</h2>
+<p>Each agent gets an <a href="#what">orb</a>: a machine of its own, made in seconds from one description, a <a href="#machine">flake</a>. <code>fix-login</code> can break it. You throw it away.</p></div>
+<div class="fig" role="img" aria-label="The file flake.nix becomes an orb called fix-login."><div class="make"><span class="card">flake.nix</span><span class="arrow" aria-hidden="true">→</span><span class="big"><i class="swim"></i>fix-login</span></div></div>
+</div>
+<div class="beat" id="story-pool">
+<div class="words"><h2>The pool</h2>
+<p>The orbs share what your computer can spare, the <a href="#pool">pool</a>. The busy one grows and the others give. <code>fix-login</code> matters now, so it gets a high <a href="#priority">priority</a>.</p></div>
+<div class="fig" role="img" aria-label="In a pool of 10 cores, fix-login may use 6, tests 3 and docs 1. When tests and docs are done, fix-login may use 10.">
+<div class="lanes two" aria-hidden="true">
+<div class="lane" style="--may: 6"><b>fix-login</b><span class="track"><i class="swim"></i></span><em>6</em></div>
+<div class="lane" style="--may: 3"><b>tests</b><span class="track"><i class="swim"></i></span><em>3</em></div>
+<div class="lane" style="--may: 1"><b>docs</b><span class="track"><i class="swim"></i></span><em>1</em></div>
+<p class="then">tests and docs are done</p>
+<div class="lane" style="--may: 10"><b>fix-login</b><span class="track"><i class="swim"></i></span><em>10</em></div>
+</div></div>
+</div>
+<div class="beat" id="story-together">
+<div class="words"><h2>Together</h2>
+<p>An agent can make orbs for helpers, and they talk to each other. You see each one in a <a href="#rex">tab</a>. All of it goes through one <a href="#api">API</a>, so your own program can do it too: a ticket becomes an orb.</p></div>
+<div class="fig" role="img" aria-label="Three tabs, fix-login, fix-login-tests and fix-login-docs. A ticket becomes an orb through the API.">
+<div class="together"><div class="strip" aria-hidden="true"><span class="on">fix-login</span><span>fix-login-tests</span><span>fix-login-docs</span></div><p class="flow" aria-hidden="true"><span>ticket</span> → <code>POST /v1/orbs</code> → <span>orb</span></p></div></div>
+</div>
+<div class="beat" id="story-end">
+<div class="words"><h2>The end</h2>
+<p>The work is pushed, so you <a href="#cmd-destroy">destroy</a> the orb. It is gone and your computer is as it was.</p>
+<p class="go"><a class="button" href="#install">Install</a></p>
+<p class="limit">Orbs keep an agent’s mistakes away from your files. They are not a safe place for hostile code: see <a href="#security">Security</a>.</p></div>
+<div class="fig" role="img" aria-label="After git push and orbs destroy, fix-login is gone. Your files and logins are unchanged."><div class="after"><code>git push</code><code>orbs destroy fix-login</code><span class="gone"><i></i>fix-login</span><div class="computer"><b>your computer</b><span class="chip">your files</span><span class="chip">your logins</span></div></div></div>
+</div>
+</section>
+
+<div class="site">
 <nav class="pool" aria-label="Chapters">
 <a href="#start">Orbchestra</a>
 <a href="#install">Install</a>
@@ -31,7 +106,7 @@
 
 <section class="chapter" id="start"><h2><a href="#start">Orbchestra</a></h2><div class="body">
 <section class="part"><h3 id="what"><a href="#what">What it is</a></h3><div>
-<h1 class="lead">Orbchestra runs coding agents in orbs: NixOS machines that you make for a task and destroy after it.</h1>
+<p class="lead">Orbchestra runs coding agents in orbs: NixOS machines that you make for a task and destroy after it.</p>
 <p>An agent can install and break anything in an orb, and your own computer stays as it was. NixOS is a Linux that is set up from a file, so all orbs are copies of one machine that you describe in Nix. They share one pool of CPU and memory.</p>
 <p>The command is <code>orbs</code>. If you are a coding agent, or want yours to make orbs, start with <a href="#agents">For agents</a>. The code is on <a href="https://github.com/alexeightsix/orbchestra">GitHub</a>.</p>
 </div></section>
@@ -797,6 +872,7 @@ dofile(os.getenv("HOME") .. "/.nix-profile/share/orbs/rex/orbs.lua")</code></pre
 </div></section>
 </div></section>
 </main>
+</div>
 <script>
 {{js}}
 </script>

@@ -2684,7 +2684,7 @@
     },
     "/v1/sessions/clone": {
       "post": {
-        "description": "The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.",
+        "description": "The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating, unless `to` is given.",
         "operationId": "cloneSession",
         "requestBody": {
           "content": {
@@ -2735,6 +2735,10 @@
                   },
                   "session": {
                     "description": "The ID of the session. Left out: the newest.",
+                    "type": "string"
+                  },
+                  "to": {
+                    "description": "Another host: a name for ssh, whose own orbs makes the new orbs. The call then answers when they are ready, and their log is in the answer.",
                     "type": "string"
                   }
                 },
@@ -2866,6 +2870,10 @@
                   },
                   "session": {
                     "description": "The ID of the session. Left out: the newest.",
+                    "type": "string"
+                  },
+                  "to": {
+                    "description": "Another host: a name for ssh, whose own orbs makes the new orbs. The call then answers when they are ready, and their log is in the answer.",
                     "type": "string"
                   }
                 },

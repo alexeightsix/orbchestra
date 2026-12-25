@@ -19,14 +19,16 @@ type Source struct {
 	Agent   string
 }
 
-// side is where a session is read from, or where it goes: the host, or an orb.
+// side is where a session is read from, or where it goes: the host, or an orb, which may be
+// on another host: then `orbs` there runs the commands, over ssh.
 type side struct {
 	r    *Runtime
 	orb  string // empty for the host
 	name string // for people
+	via  string // the other host, for ssh
 }
 
-func (r *Runtime) host() side { return side{r, "", "the host"} }
+func (r *Runtime) host() side { return side{r: r, name: "the host"} }
 
 // orbPlace is for an orb that runs.
 func (r *Runtime) orbPlace(name string) (side, error) {
@@ -37,7 +39,7 @@ func (r *Runtime) orbPlace(name string) (side, error) {
 	if o.State != "running" {
 		return side{}, fail(409, "%s is %s: start it first.", o.Name, o.State)
 	}
-	return side{r, o.Name, o.Name}, nil
+	return side{r: r, orb: o.Name, name: o.Name}, nil
 }
 
 func (r *Runtime) sourcePlace(from string) (side, error) {
@@ -48,6 +50,9 @@ func (r *Runtime) sourcePlace(from string) (side, error) {
 }
 
 func (p side) argv(command ...string) []string {
+	if p.via != "" {
+		return ssh(p.via, append([]string{"orbs", "run", p.orb}, command...)...)
+	}
 	if p.orb == "" {
 		return append([]string{"sh", "-c", `cd "$HOME" && exec "$@"`, "--"}, command...)
 	}
@@ -180,4 +185,14 @@ func newFolder(oldHome, folder, home string) string {
 		return path.Join(home, "dev", path.Base(folder))
 	}
 	return path.Join(home, filepath.ToSlash(inside))
+}
+
+// ssh is the command that runs another command on a host. The host's shell reads it, so each
+// word is quoted. No password is asked: the key has to work.
+func ssh(host string, command ...string) []string {
+	words := make([]string, len(command))
+	for i, word := range command {
+		words[i] = "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
+	}
+	return []string{"ssh", "-o", "BatchMode=yes", "--", host, strings.Join(words, " ")}
 }

@@ -40,6 +40,7 @@ type body struct {
 	Folder       string          `json:"folder" about:"The project folder of the session. In an orb, below its home folder unless it starts with /."`
 	Agent        string          `json:"agent" enum:"claude codex" about:"Only sessions of this agent."`
 	Count        int             `json:"count" about:"How many orbs. Left out: 1."`
+	To           string          `json:"to" about:"Another host: a name for ssh, whose own orbs makes the new orbs. The call then answers when they are ready, and their log is in the answer."`
 }
 
 // newOrb is what the call says about the new orb: for create, clone and move.
@@ -76,7 +77,7 @@ type route struct {
 const newOrbFields = "name? pattern? priority? for?"
 
 // sessionFields are what says which session, and from where.
-const sessionFields = newOrbFields + " from? session? folder? agent?"
+const sessionFields = newOrbFields + " from? session? folder? agent? to?"
 
 func routes() []route {
 	name := func(req *http.Request) string { return req.PathValue("name") }
@@ -95,13 +96,13 @@ func routes() []route {
 				query := req.URL.Query()
 				return r.Sessions(query.Get("orb"), query.Get("folder"), query.Get("agent"))
 			}},
-		{id: "cloneSession", call: "POST /v1/sessions/clone", cli: "orbs clone NAME [NEW]", about: "Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed. The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.", takes: sessionFields + " count?", answer: []Orb{},
+		{id: "cloneSession", call: "POST /v1/sessions/clone", cli: "orbs clone NAME [NEW]", about: "Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed. The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating, unless `to` is given.", takes: sessionFields + " count?", answer: []Orb{},
 			do: func(r *Runtime, _ *http.Request, b body) (any, error) {
-				return r.Transfer(b.source(), b.newOrb(), b.Count, false)
+				return r.Transfer(b.source(), b.To, b.newOrb(), b.Count, false)
 			}},
 		{id: "moveSession", call: "POST /v1/sessions/move", cli: "orbs move NAME [NEW]", about: "Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted. Only when everything has arrived and its checksums are the same. If it fails, the original goes on as if nothing had happened.", takes: sessionFields, answer: []Orb{},
 			do: func(r *Runtime, _ *http.Request, b body) (any, error) {
-				return r.Transfer(b.source(), b.newOrb(), 1, true)
+				return r.Transfer(b.source(), b.To, b.newOrb(), 1, true)
 			}},
 		{id: "getOrb", call: "GET /v1/orbs/{name}", about: "One orb, with the output of what is being done to it.", query: "log: how many lines of its log to leave out, those you have", answer: Orb{},
 			do: func(r *Runtime, req *http.Request, _ body) (any, error) {

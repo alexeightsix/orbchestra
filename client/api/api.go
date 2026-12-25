@@ -781,6 +781,9 @@ type CloneSessionJSONBody struct {
 
 	// Session The ID of the session. Left out: the newest.
 	Session string `json:"session,omitempty"`
+
+	// To Another host: a name for ssh, whose own orbs makes the new orbs. The call then answers when they are ready, and their log is in the answer.
+	To string `json:"to,omitempty"`
 }
 
 // CloneSessionJSONBodyAgent defines model for CloneSessionJSONBody.Agent.
@@ -814,6 +817,9 @@ type MoveSessionJSONBody struct {
 
 	// Session The ID of the session. Left out: the newest.
 	Session string `json:"session,omitempty"`
+
+	// To Another host: a name for ssh, whose own orbs makes the new orbs. The call then answers when they are ready, and their log is in the answer.
+	To string `json:"to,omitempty"`
 }
 
 // MoveSessionJSONBodyAgent defines model for MoveSessionJSONBody.Agent.
@@ -1213,7 +1219,7 @@ type ClientInterface interface {
 
 	// CloneSessionWithBody Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
 	//
-	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating, unless `to` is given.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1222,7 +1228,7 @@ type ClientInterface interface {
 
 	// CloneSession Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
 	//
-	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating, unless `to` is given.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1919,7 +1925,7 @@ func (c *Client) ListSessions(ctx context.Context, params *ListSessionsParams, r
 
 // CloneSessionWithBody Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
 //
-// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating, unless `to` is given.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1938,7 +1944,7 @@ func (c *Client) CloneSessionWithBody(ctx context.Context, contentType string, b
 
 // CloneSession Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
 //
-// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating, unless `to` is given.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3639,7 +3645,7 @@ type ClientWithResponsesInterface interface {
 
 	// CloneSessionWithBodyWithResponse Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
 	//
-	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating, unless `to` is given.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3648,7 +3654,7 @@ type ClientWithResponsesInterface interface {
 
 	// CloneSessionWithResponse Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
 	//
-	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating, unless `to` is given.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -6233,7 +6239,7 @@ func (c *ClientWithResponses) ListSessionsWithResponse(ctx context.Context, para
 
 // CloneSessionWithBodyWithResponse Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
 //
-// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating, unless `to` is given.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6248,7 +6254,7 @@ func (c *ClientWithResponses) CloneSessionWithBodyWithResponse(ctx context.Conte
 
 // CloneSessionWithResponse Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
 //
-// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating, unless `to` is given.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

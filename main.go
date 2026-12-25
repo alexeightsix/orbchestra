@@ -42,7 +42,8 @@ usage: orbs [COMMAND]
   clone NAME [NEW]   another orb goes on with the newest coding session of NAME, from the same
                      point: its conversation, and its project folder with git history,
                      branch and changes. NAME keeps working. Takes what create takes, and
-                     --session ID, --folder DIR, --agent claude|codex, --count N
+                     --session ID, --folder DIR, --agent claude|codex, --count N,
+                     --to HOST: the orb is made on that host by its orbs, over ssh
   move NAME [NEW]    the same, but the agent in NAME ends and NAME stops
   clone|move --from-host [NEW]
                      the session of Claude Code or Codex in this folder, from this computer
@@ -236,7 +237,7 @@ func run(args []string) error {
 var createOptions = []string{"--pattern", "--priority", "--for"}
 
 // sessionOptions say which session clone and move take.
-var sessionOptions = []string{"--session", "--folder", "--agent"}
+var sessionOptions = []string{"--session", "--folder", "--agent", "--to"}
 
 func newOrbBody(name string, options map[string]string) map[string]any {
 	return map[string]any{"name": name, "pattern": options["--pattern"], "priority": options["--priority"], "for": options["--for"]}
@@ -274,7 +275,7 @@ func transfer(command string, fromHost bool, args []string, options map[string]s
 	}
 	name := strings.Join(args, "")
 	body := newOrbBody(name, options)
-	body["from"], body["session"], body["agent"], body["folder"] = from, options["--session"], options["--agent"], options["--folder"]
+	body["from"], body["session"], body["agent"], body["folder"], body["to"] = from, options["--session"], options["--agent"], options["--folder"], options["--to"]
 	if fromHost {
 		folder, err := filepath.Abs(options["--folder"]) // without one, the folder that this runs in
 		if err != nil {
@@ -294,7 +295,9 @@ func transfer(command string, fromHost bool, args []string, options map[string]s
 		return err
 	}
 	for _, orb := range made {
-		if err := finish(orb, name != ""); err != nil {
+		if options["--to"] != "" { // it is on that host: there is nothing to follow here
+			fmt.Println(strings.Join(append(orb.Log, orb.Name+" on "+options["--to"]+" is ready."), "\n"))
+		} else if err := finish(orb, name != ""); err != nil {
 			return err
 		}
 	}

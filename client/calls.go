@@ -35,6 +35,7 @@ type NewOrb struct {
 	Name, Pattern string
 	Priority      string        // low, normal or high
 	PriorityFor   time.Duration // how long a low or high priority lasts; 0 is for ever
+	Host          string        // for a session: another host, a name for ssh, whose orbs makes it
 }
 
 // SessionSource says which coding session of Claude Code or Codex goes on in a new orb. Left
@@ -61,7 +62,7 @@ func (c *Client) Sessions(ctx context.Context, from SessionSource) ([]api.Sessio
 func (c *Client) CloneSession(ctx context.Context, from SessionSource, to NewOrb, count int) ([]*Orb, error) {
 	answer, err := c.calls.CloneSessionWithResponse(ctx, api.CloneSessionJSONRequestBody{
 		From: from.Orb, Session: from.ID, Folder: from.Folder, Agent: api.CloneSessionJSONBodyAgent(from.Agent),
-		Name: to.Name, Pattern: to.Pattern, Priority: api.CloneSessionJSONBodyPriority(to.Priority), For: durationText(to.PriorityFor), Count: count})
+		Name: to.Name, Pattern: to.Pattern, Priority: api.CloneSessionJSONBodyPriority(to.Priority), For: durationText(to.PriorityFor), Count: count, To: to.Host})
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +74,7 @@ func (c *Client) CloneSession(ctx context.Context, from SessionSource, to NewOrb
 func (c *Client) MoveSession(ctx context.Context, from SessionSource, to NewOrb) (*Orb, error) {
 	answer, err := c.calls.MoveSessionWithResponse(ctx, api.MoveSessionJSONRequestBody{
 		From: from.Orb, Session: from.ID, Folder: from.Folder, Agent: api.MoveSessionJSONBodyAgent(from.Agent),
-		Name: to.Name, Pattern: to.Pattern, Priority: api.MoveSessionJSONBodyPriority(to.Priority), For: durationText(to.PriorityFor)})
+		Name: to.Name, Pattern: to.Pattern, Priority: api.MoveSessionJSONBodyPriority(to.Priority), For: durationText(to.PriorityFor), To: to.Host})
 	if err != nil {
 		return nil, err
 	}

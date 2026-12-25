@@ -24,7 +24,7 @@ import (
 
 // Transfer makes count new orbs, in each of which the session goes on. A move ends the agent
 // where it was, and stops its orb. What can be known before anything is made is checked first.
-func (r *Runtime) Transfer(src Source, o NewOrb, count int, move bool) ([]Orb, error) {
+func (r *Runtime) Transfer(src Source, host string, o NewOrb, count int, move bool) ([]Orb, error) {
 	count = max(count, 1)
 	if move && count > 1 {
 		return nil, fail(400, "A move makes one orb.")
@@ -43,7 +43,7 @@ func (r *Runtime) Transfer(src Source, o NewOrb, count int, move bool) ([]Orb, e
 	var orbs []Orb
 	for range count {
 		h.hold()
-		made, err := r.Make(o, h.receive)
+		made, err := h.makeOrb(host, o)
 		if err != nil {
 			h.release()
 			return orbs, err
@@ -66,6 +66,16 @@ func (r *Runtime) handover(src Source, move bool) (*handover, error) {
 		return nil, fail(400, "The session %s of %s worked in %s, which has no git repository there. Without one nothing says what to leave out.", session.ID, from.name, session.Folder)
 	}
 	return &handover{r: r, from: from, agent: a, session: session, move: move, users: 1}, nil
+}
+
+// makeOrb makes an orb for the session: here, where its job goes on after this returns, or
+// on a host, where this waits for all of it.
+func (h *handover) makeOrb(host string, o NewOrb) (Orb, error) {
+	if host == "" {
+		return h.r.Make(o, h.receive)
+	}
+	defer h.release()
+	return h.makeOn(host, o)
 }
 
 // handover is one session that goes on in new orbs.
@@ -115,25 +125,67 @@ func (h *handover) release() {
 }
 
 // receive is the step that gives a new orb the session.
-func (h *handover) receive(name string, j *job) (err error) {
+func (h *handover) receive(name string, j *job) error {
 	defer h.release()
+	return h.carry(side{r: h.r, orb: name, name: name}, func(line string) { h.r.say(name, j, line) })
+}
+
+// carry packs the session, puts it in the orb, and for a move ends the old agent. If it
+// fails, the old agent goes on.
+func (h *handover) carry(to side, say func(string)) (err error) {
 	defer func() {
 		if err != nil {
 			h.resume()
 		}
 	}()
-	say := func(line string) { h.r.say(name, j, line) }
 	packed, err := h.pack(say)
 	if err != nil {
 		return err
 	}
-	if err := h.put(side{h.r, name, name}, packed, say); err != nil {
+	if err := h.put(to, packed, say); err != nil {
 		return err
 	}
 	if h.move {
 		h.end(say)
 	}
 	return nil
+}
+
+// makeOn makes an orb on another host, with the `orbs` there, and gives it the session. The
+// orb is removed if that fails. What was done is in the orb's log, since it has no job here.
+func (h *handover) makeOn(host string, o NewOrb) (orb Orb, err error) {
+	out, err := driver.RunInput(time.Hour, nil, ssh(host, createCommand(o)...)...)
+	if err != nil {
+		return Orb{}, err
+	}
+	// The name is the first word of the last line: "orb-x is ready.", or only the name.
+	last := out[strings.LastIndex(strings.TrimSpace(out), "\n")+1:]
+	name := strings.Fields(last)
+	if len(name) == 0 {
+		return Orb{}, fmt.Errorf("`orbs create` on %s said nothing", host)
+	}
+	to := side{r: h.r, orb: name[0], name: name[0] + " on " + host, via: host}
+	var log []string
+	err = h.carry(to, func(line string) { log = append(log, line) })
+	if err != nil {
+		_, undo := driver.Run(ssh(host, "orbs", "destroy", to.orb)...)
+		return Orb{}, errors.Join(err, undo)
+	}
+	return Orb{Name: to.orb, State: "running", Log: log}, nil
+}
+
+// createCommand is `orbs create` with what NewOrb says.
+func createCommand(o NewOrb) []string {
+	command := []string{"orbs", "create"}
+	if o.Name != "" {
+		command = append(command, o.Name)
+	}
+	for flag, value := range map[string]string{"--pattern": o.Pattern, "--priority": o.Priority, "--for": o.For} {
+		if value != "" {
+			command = append(command, flag, value)
+		}
+	}
+	return command
 }
 
 // pack does it once, for all new orbs.
@@ -282,16 +334,16 @@ func (h *handover) put(to side, p *packed, say func(string)) error {
 	if _, err := to.Run("sh", "-c", unpackProject, "--", folder); err != nil {
 		return err
 	}
-	h.r.gitIdentity(to.orb)
+	gitIdentity(to)
 	command := h.agent.Resume(h.session, !h.move)
 	if !h.move {
 		branch := "orbs/" + strings.TrimPrefix(to.orb, prefix)
 		if _, err := to.Run("git", "-C", folder, "checkout", "-b", branch); err != nil {
 			return err
 		}
-		command = append(command, h.told(to.orb, folder, branch))
+		command = append(command, h.told(to.name, folder, branch))
 	} else {
-		command = append(command, h.told(to.orb, folder, ""))
+		command = append(command, h.told(to.name, folder, ""))
 	}
 	return h.start(to, folder, command, say)
 }

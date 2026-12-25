@@ -49,7 +49,7 @@ method("create", { name = "string?", pattern = "string?", priority = "string?", 
   function(a) return api("POST", "orbs", { name = a.name, pattern = a.pattern, priority = a.priority, ["for"] = a["for"] }) end)
 -- What create takes, and clone and move too: one list, so that a new option is added once.
 local new_orb = { name = "string?", pattern = "string?", priority = "string?", ["for"] = "string?" }
-local session = { from = "string?", session = "string?", folder = "string?", agent = "string?" }
+local session = { from = "string?", session = "string?", folder = "string?", agent = "string?", to = "string?" }
 
 local function arguments(extra)
   local args = {}

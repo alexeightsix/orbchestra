@@ -296,10 +296,10 @@ while read -r key; do grep -qxF "$key" authorized_keys || echo "$key" >>authoriz
 }
 
 // gitIdentity: commits made in an orb are by whoever they are by here.
-func (r *Runtime) gitIdentity(name string) {
+func gitIdentity(to side) {
 	for _, key := range []string{"user.name", "user.email"} {
 		if value, err := driver.Run("git", "config", "--global", key); err == nil {
-			r.inside(name, driver.As{}, nil, "git", "config", "--global", key, strings.TrimSpace(value))
+			to.Run("git", "config", "--global", key, strings.TrimSpace(value))
 		}
 	}
 }

@@ -490,7 +490,7 @@ func (r *Runtime) Attach(name string) ([]string, error) {
 	if err := r.copyFiles(o.Name, config); err != nil {
 		return nil, err
 	}
-	r.gitIdentity(o.Name)
+	gitIdentity(side{r: r, orb: o.Name})
 	r.applyPrompt(o.Name)
 	if config.Tailscale && o.State != "login" && hasKey() {
 		// Tailscale forgets an ephemeral machine that was off for a while.

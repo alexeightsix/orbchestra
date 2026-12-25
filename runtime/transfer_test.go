@@ -6,8 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
+	"time"
 
 	"github.com/alexeightsix/orbchestra/driver"
 )
@@ -52,16 +52,30 @@ func write(t *testing.T, path, text string) {
 	}
 }
 
-// stopped says whether a process is paused.
-func stopped(pid int) bool {
-	data, _ := os.ReadFile(fmt.Sprint("/proc/", pid, "/stat"))
-	_, after, _ := strings.Cut(string(data), ") ")
-	return strings.HasPrefix(after, "T")
+// running says whether a process works: not paused, and not ended and waiting to be collected.
+// Signals arrive a moment after they are sent, so it gives the answer that holds.
+func running(pid int, want bool) bool {
+	for range 50 {
+		data, _ := os.ReadFile(fmt.Sprint("/proc/", pid, "/stat"))
+		_, after, _ := strings.Cut(string(data), ") ")
+		if works := after != "" && !strings.HasPrefix(after, "T") && !strings.HasPrefix(after, "Z"); works == want {
+			return want
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return !want
 }
 
-// A session of the host goes on in an orb, with its project as it is: not committed changes,
-// and not what git ignores. A clone leaves the old agent going; a move ends it.
-func TestSessionMoves(t *testing.T) {
+// sessionTest is a host with a project, a session and an agent that runs it, and orbs that
+// are folders.
+type sessionTest struct {
+	t       *testing.T
+	dir     string
+	project string
+	r       *Runtime
+}
+
+func newSessionTest(t *testing.T, orbs ...string) *sessionTest {
 	if _, err := exec.LookPath("dtach"); err != nil {
 		t.Skip("dtach is not installed")
 	}
@@ -71,11 +85,12 @@ func TestSessionMoves(t *testing.T) {
 	t.Setenv("PATH", filepath.Join(dir, "bin")+":"+os.Getenv("PATH"))
 	write(t, filepath.Join(dir, "bin", "claude"), "#!/bin/sh\necho \"$@\" >~/claude-ran\n")
 	os.Chmod(filepath.Join(dir, "bin", "claude"), 0o755)
-	for _, name := range []string{"orb-a", "orb-b", "orb-broken"} {
+	f := &homes{dir: dir}
+	for i, name := range orbs {
 		os.MkdirAll(filepath.Join(dir, name), 0o755)
-		t.Cleanup(func() { exec.Command("pkill", "-f", "dtach -n .orbs-shell").Run() })
+		f.machines = append(f.machines, driver.Machine{ID: fmt.Sprint(i), Name: name, Running: true})
 	}
-	write(t, filepath.Join(dir, "orb-broken", ".cache"), "a file, so nothing can be received")
+	t.Cleanup(func() { exec.Command("pkill", "-f", `[d]tach -n \.orbs-shell`).Run() })
 
 	project := filepath.Join(host, "dev", "app")
 	write(t, filepath.Join(project, "kept.txt"), "committed\n")
@@ -91,39 +106,36 @@ func TestSessionMoves(t *testing.T) {
 	write(t, filepath.Join(project, "built", "big.o"), "can be built again\n")
 	write(t, filepath.Join(host, ".claude/projects/-x/abc.jsonl"), `{"type":"user","cwd":"`+project+"\"}\n")
 	write(t, filepath.Join(host, ".claude/projects/-x/abc/results/one.txt"), "a result\n")
+	return &sessionTest{t, dir, project, New(f)}
+}
 
-	f := &homes{fake: fake{machines: []driver.Machine{
-		{ID: "1", Name: "orb-a", Running: true}, {ID: "2", Name: "orb-b", Running: true}, {ID: "3", Name: "orb-broken", Running: true}}}, dir: dir}
-	r := New(f)
-	agent := func() int { // what runs the session, as Claude Code says it
-		cmd := exec.Command("sh", "-c", "exec -a claude sleep 100")
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
-		write(t, filepath.Join(host, ".claude/sessions/1.json"), fmt.Sprintf(`{"pid":%d,"sessionId":"abc"}`, cmd.Process.Pid))
-		return cmd.Process.Pid
+// agent starts a program that Claude Code would say runs the session.
+func (s *sessionTest) agent() int {
+	script := filepath.Join(s.dir, "bin", "claude-working") // ps shows its name
+	write(s.t, script, "#!/bin/sh\nsleep 5\n")
+	os.Chmod(script, 0o755)
+	cmd := exec.Command(script)
+	if err := cmd.Start(); err != nil {
+		s.t.Fatal(err)
 	}
-	receive := func(move bool, orb string) (*handover, error) {
-		h, err := r.handover(Source{}, move)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return h, h.receive(orb, &job{})
-	}
+	s.t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	write(s.t, filepath.Join(s.dir, "host/.claude/sessions/1.json"), fmt.Sprintf(`{"pid":%d,"sessionId":"abc"}`, cmd.Process.Pid))
+	return cmd.Process.Pid
+}
 
-	// One that can't receive: the old agent goes on as it was.
-	pid := agent()
-	if _, err := receive(true, "orb-broken"); err == nil || stopped(pid) || syscall.Kill(pid, 0) != nil {
-		t.Fatalf("a failed move must leave the agent going: %v", err)
+func (s *sessionTest) handover(move bool) *handover {
+	h, err := s.r.handover(Source{}, move)
+	if err != nil {
+		s.t.Fatal(err)
 	}
+	return h
+}
 
-	// A clone.
-	if _, err := receive(false, "orb-a"); err != nil {
-		t.Fatal(err)
-	}
-	copied := filepath.Join(dir, "orb-a", "dev", "app")
-	for name, want := range map[string]string{"kept.txt": "changed\n", "new.txt": "not added\n", ".git/HEAD": "ref: refs/heads/orbs/a\n"} {
+// checkArrived looks at what an orb got.
+func (s *sessionTest) checkArrived(orb, branch string) {
+	t := s.t
+	copied := filepath.Join(s.dir, orb, "dev", "app")
+	for name, want := range map[string]string{"kept.txt": "changed\n", "new.txt": "not added\n", ".git/HEAD": "ref: refs/heads/" + branch + "\n"} {
 		if got, _ := os.ReadFile(filepath.Join(copied, name)); string(got) != want {
 			t.Errorf("%s is %q, want %q", name, got, want)
 		}
@@ -138,31 +150,75 @@ func TestSessionMoves(t *testing.T) {
 	}
 	// Claude Code keeps the session by the folder that it is in.
 	encoded := strings.NewReplacer("/", "-", ".", "-", "_", "-").Replace(copied)
-	if _, err := os.Stat(filepath.Join(dir, "orb-a", ".claude/projects", encoded, "abc/results/one.txt")); err != nil {
+	if _, err := os.Stat(filepath.Join(s.dir, orb, ".claude/projects", encoded, "abc/results/one.txt")); err != nil {
 		t.Error(err)
 	}
-	if ran, _ := os.ReadFile(filepath.Join(dir, "orb-a", "claude-ran")); !strings.Contains(string(ran), "--resume abc --fork-session You now run in the orb orb-a, a copy of the host") {
-		t.Errorf("the agent was started as %q", ran)
+}
+
+func (s *sessionTest) ran(orb string) string {
+	ran, _ := os.ReadFile(filepath.Join(s.dir, orb, "claude-ran"))
+	return string(ran)
+}
+
+// A session of the host goes on in an orb, with its project as it is: not committed changes,
+// and not what git ignores. A clone leaves the old agent going; a move ends it.
+func TestSessionMoves(t *testing.T) {
+	s := newSessionTest(t, "orb-a", "orb-b", "orb-broken")
+	write(t, filepath.Join(s.dir, "orb-broken", ".cache"), "a file, so nothing can be received")
+	pid := s.agent()
+
+	// One that can't receive: the old agent goes on as it was.
+	if err := s.handover(true).receive("orb-broken", &job{}); err == nil || !running(pid, true) {
+		t.Fatalf("a failed move must leave the agent going: %v", err)
 	}
-	if stopped(pid) || syscall.Kill(pid, 0) != nil {
+
+	if err := s.handover(false).receive("orb-a", &job{}); err != nil {
+		t.Fatal(err)
+	}
+	s.checkArrived("orb-a", "orbs/a")
+	if got := s.ran("orb-a"); !strings.Contains(got, "--resume abc --fork-session You now run in the orb orb-a, a copy of the host") {
+		t.Errorf("the agent was started as %q", got)
+	}
+	if !running(pid, true) {
 		t.Error("the original of a clone must go on")
 	}
 
-	// A move.
-	if _, err := receive(true, "orb-b"); err != nil {
+	if err := s.handover(true).receive("orb-b", &job{}); err != nil {
 		t.Fatal(err)
 	}
-	if ran, _ := os.ReadFile(filepath.Join(dir, "orb-b", "claude-ran")); !strings.Contains(string(ran), "--resume abc You now run in the orb orb-b, moved from the host") {
-		t.Errorf("the agent was started as %q", ran)
+	s.checkArrived("orb-b", "work")
+	if got := s.ran("orb-b"); !strings.Contains(got, "--resume abc You now run in the orb orb-b, moved from the host") {
+		t.Errorf("the agent was started as %q", got)
 	}
-	if got := inDir(t, filepath.Join(dir, "orb-b", "dev", "app"), "git", "branch", "--show-current"); got != "work\n" {
-		t.Errorf("a move stays on its branch, not %q", got)
+	if running(pid, false) {
+		t.Error("the original of a move must end")
 	}
-	if syscall.Kill(pid, syscall.Signal(0)) == nil && !stopped(pid) {
-		// ended, and not yet gone: a zombie is not running
-		if data, _ := os.ReadFile(fmt.Sprint("/proc/", pid, "/stat")); !strings.Contains(string(data), ") Z") {
-			t.Error("the original of a move must end")
-		}
+}
+
+// On another host, the orbs there do the receiving, over ssh. Here ssh runs the command at once.
+func TestSessionMovesToAnotherHost(t *testing.T) {
+	s := newSessionTest(t)
+	bin := filepath.Join(s.dir, "bin")
+	write(t, filepath.Join(bin, "ssh"), "#!/bin/sh\nwhile [ \"$1\" != -- ]; do shift; done\nshift 2\nexec sh -c \"$1\"\n")
+	write(t, filepath.Join(bin, "orbs"), `#!/bin/sh
+case $1 in
+create) mkdir -p "`+s.dir+`/orb-far" && echo "orb-far is ready." ;;
+run) shift; home="`+s.dir+`/$1"; shift; cd "$home" && HOME="$home" exec "$@" ;;
+esac
+`)
+	os.Chmod(filepath.Join(bin, "ssh"), 0o755)
+	os.Chmod(filepath.Join(bin, "orbs"), 0o755)
+
+	orbs, err := s.r.Transfer(Source{}, "far", NewOrb{}, 1, false)
+	if err != nil || len(orbs) != 1 || orbs[0].Name != "orb-far" {
+		t.Fatalf("%+v, %v", orbs, err)
+	}
+	s.checkArrived("orb-far", "orbs/far")
+	if got := s.ran("orb-far"); !strings.Contains(got, "a copy of the host") || !strings.Contains(got, "orb-far on far") {
+		t.Errorf("the agent was started as %q", got)
+	}
+	if log := strings.Join(orbs[0].Log, "\n"); !strings.Contains(log, "Left out, because git ignores it: .env") {
+		t.Errorf("the answer doesn't say what was left out:\n%s", log)
 	}
 }
 

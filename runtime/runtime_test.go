@@ -622,3 +622,15 @@ func TestMachineNameOnlyForLoopback(t *testing.T) {
 		t.Errorf("a bad name was taken: %q", got)
 	}
 }
+
+// docs/openapi.json is what the site serves and what people make their clients from.
+func TestSpecIsUpToDate(t *testing.T) {
+	want, err := SchemaText()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile("../docs/openapi.json")
+	if err != nil || !bytes.Equal(got, want) {
+		t.Fatal("docs/openapi.json is behind the routes: run `go generate ./...`")
+	}
+}

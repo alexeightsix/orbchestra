@@ -7,6 +7,12 @@ import (
 	"time"
 )
 
+// SchemaText is Schema as it is written to docs/openapi.json.
+func SchemaText() ([]byte, error) {
+	text, err := json.MarshalIndent(Schema(), "", "  ")
+	return append(text, '\n'), err
+}
+
 // Schema describes the API as an OpenAPI document, made from the routes and the types.
 func Schema() any {
 	types := map[string]any{}

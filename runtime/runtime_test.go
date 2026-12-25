@@ -3,6 +3,7 @@ package runtime
 import (
 	"archive/tar"
 	"bytes"
+	"errors"
 	"io"
 	"maps"
 	"net/http/httptest"
@@ -51,6 +52,7 @@ type fake struct {
 	attached string // yes or no
 	address  string
 	size     []string // cores, KiB in a page, pages
+	cloning  func(name string) error
 }
 
 func (f *fake) Name() string                        { return "fake" }
@@ -61,6 +63,7 @@ func (f *fake) Delete(name string) error {
 	f.machines = slices.DeleteFunc(f.machines, func(m driver.Machine) bool { return m.Name == name })
 	return nil
 }
+func (f *fake) Clone(_, name string) error      { return f.cloning(name) }
 func (f *fake) Rename(_, new string) error      { f.machines[0].Name = new; return nil }
 func (f *fake) WholeCores() bool                { return true }
 func (f *fake) Pool(int, int) (int, int, error) { return 4, 8192, nil }
@@ -113,7 +116,7 @@ func TestPoolOfOthers(t *testing.T) {
 // What is left of an orb that couldn't be made goes. Nothing else does.
 func TestSweep(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	writeUnfinished("orb-half", true)
+	writeUnfinished("orb-half", "1")
 	f := &fake{machines: []driver.Machine{{ID: "1", Name: "orb-half", Running: true}, {ID: "2", Name: "orb-a", Running: true}, {ID: "3", Name: "orb-b"}}}
 	r := New(f)
 	r.jobs["orb-b"] = &job{err: "the update failed"}
@@ -132,6 +135,80 @@ func TestSweep(t *testing.T) {
 	record("orb-a", "up with tskey-auth-abc-DEF, or open https://login.tailscale.com/a/123")
 	if text, _ := r.Log("a"); text != "up with (hidden), or open (hidden)\n" {
 		t.Errorf("logged %q", text)
+	}
+}
+
+// Only a machine with the recorded name and ID is deleted, in each place that deletes.
+func TestDeleteOnlyOurs(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	f := &fake{machines: []driver.Machine{{ID: "9", Name: "orb-half"}, {ID: "", Name: "orb-blank"}, {ID: "2", Name: "orb-a"}}}
+	r := New(f)
+	left := func() string {
+		var names []string
+		for _, m := range f.machines {
+			names = append(names, m.Name)
+		}
+		return strings.Join(names, " ")
+	}
+	// Failed create: the name belongs to another machine now.
+	writeUnfinished("orb-half", "1")
+	if err := r.removeRest("orb-half"); err != nil || left() != "orb-half orb-blank orb-a" || len(readUnfinished()) > 0 {
+		t.Errorf("left %s, unfinished %v, %v", left(), readUnfinished(), err)
+	}
+	// The same ID goes.
+	writeUnfinished("orb-half", "9")
+	if err := r.removeRest("orb-half"); err != nil || left() != "orb-blank orb-a" {
+		t.Errorf("left %s, %v", left(), err)
+	}
+	// Destroy, and so gc: a machine without an ID is not deleted, and the log says so.
+	if err := r.Destroy("blank"); err == nil || left() != "orb-blank orb-a" {
+		t.Errorf("a machine without ID: %v, left %s", err, left())
+	}
+	if err := r.Destroy("a"); err != nil || left() != "orb-blank" {
+		t.Errorf("left %s, %v", left(), err)
+	}
+}
+
+// A clone that fails because the name is taken deletes and records nothing.
+func TestCloneNameTaken(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	f := &fake{}
+	r := New(f)
+	for _, c := range []struct {
+		made      driver.Machine
+		err       error
+		recorded  string
+		wantError bool
+	}{
+		{driver.Machine{ID: "7", Name: "orb-a"}, errors.New("exists"), "", true}, // someone else's
+		{driver.Machine{ID: "", Name: "orb-a"}, nil, "", true},                   // no ID to record
+		{driver.Machine{ID: "5", Name: "orb-a"}, nil, "5", false},
+	} {
+		f.machines = nil
+		f.cloning = func(name string) error { f.machines = []driver.Machine{c.made}; return c.err }
+		err := r.cloneBase("orb-a")
+		if (err != nil) != c.wantError || readUnfinished()["orb-a"] != c.recorded {
+			t.Errorf("%+v: %v, recorded %v", c.made, err, readUnfinished())
+		}
+		r.unfinished("orb-a", "")
+		if r.removeRest("orb-a"); len(f.machines) != 1 && c.recorded == "" {
+			t.Errorf("%+v: deleted", c.made)
+		}
+	}
+	f.cloning = func(string) error { return nil }
+	f.machines = []driver.Machine{{ID: "1", Name: "orb-a"}}
+	if err := r.cloneBase("orb-a"); err == nil || len(readUnfinished()) > 0 {
+		t.Errorf("made over an existing one: %v", err)
+	}
+}
+
+// The lock of an orb is gone with its last user.
+func TestHoldFrees(t *testing.T) {
+	r := New(&fake{})
+	release := r.hold("orb-a", "orb-b")
+	release()
+	if len(r.held) != 0 {
+		t.Errorf("%d locks kept", len(r.held))
 	}
 }
 
@@ -467,8 +544,11 @@ func TestAPILog(t *testing.T) {
 	send("PUT", "/v1/prompt", `{"text": "hush6"}`)
 	send("PATCH", "/v1/config", `{"key": "open", "value": "PASSWORD=hush7 claude"}`)
 	id := r.background("orb-a", "updating", priority{}, func(string, *job) error { return nil })
-	for deadline := time.Now().Add(5 * time.Second); len(r.calls.lines) < 6 && time.Now().Before(deadline); {
-		time.Sleep(time.Millisecond)
+	// Also until the job is over: it still uses notify.
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if state, _ := r.state("orb-a"); len(r.calls.lines) >= 6 && state == "" {
+			break
+		}
 	}
 	lines, err := r.APILog(logFilter{limit: 100})
 	if err != nil {

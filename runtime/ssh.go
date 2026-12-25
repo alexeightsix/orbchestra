@@ -41,7 +41,8 @@ func (r *Runtime) hostKey(name string) string {
 }
 
 // SSHConfig is the block for ~/.ssh/config that makes ssh, scp, rsync and editors reach all
-// orbs by name, with the host key that the daemon read in the orb.
+// orbs by name, with the host key that the daemon read in the orb. ssh wants a full path for
+// that command, and sh finds orbs wherever it is.
 func SSHConfig() (string, error) {
 	config, err := LoadConfig()
 	if err != nil {
@@ -51,7 +52,7 @@ func SSHConfig() (string, error) {
   User ` + config.User + `
   UserKnownHostsFile /dev/null
   GlobalKnownHostsFile /dev/null
-  KnownHostsCommand orbs ssh --known-hosts %H
+  KnownHostsCommand /bin/sh -c "orbs ssh --known-hosts %H"
   ProxyCommand orbs exec --root %n sh -c '` + SSHServer + `'
 `, nil
 }

@@ -323,7 +323,7 @@ func TestSSH(t *testing.T) {
 	if got := mustOrbs(t, "ssh", "--known-hosts", "orb-a"); got != "orb-a ssh-ed25519 AAAATESTKEY\n" {
 		t.Errorf("known hosts: %q", got)
 	}
-	if got := mustOrbs(t, "ssh", "--config"); !strings.Contains(got, "Host orb-*") || !strings.Contains(got, "KnownHostsCommand orbs ssh --known-hosts %H") {
+	if got := mustOrbs(t, "ssh", "--config"); !strings.Contains(got, "Host orb-*") || !strings.Contains(got, `KnownHostsCommand /bin/sh -c "orbs ssh --known-hosts %H"`) {
 		t.Errorf("config: %q", got)
 	}
 	target := runtime.SSHTarget{Name: "orb-a", User: "orb", HostKey: "ssh-ed25519 K"}

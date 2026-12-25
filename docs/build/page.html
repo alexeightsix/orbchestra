@@ -575,7 +575,7 @@ orbs priority fix-login                   # shows it</code></pre>
 <p>JSON over HTTP, on a unix socket that only its user can open. The host in the URL can be anything.</p>
 <pre data-lang="sh"><code>S=~/.local/state/orbs/api.sock
 curl --unix-socket "$S" http://orbs/v1/orbs</code></pre>
-<p>The calls below come from <a href="openapi.json">openapi.json</a>, an OpenAPI 3.1 document. Make a client in another language from it. A running daemon has it too, at <code>/v1/schema</code>.</p>
+<p>The calls below come from <a href="openapi.json">openapi.json</a>, an OpenAPI 3.1 document. To make a client from it, see <a href="#client-code">Make a client</a>. A running daemon has it too, at <code>/v1/schema</code>.</p>
 </div></section>
 <section class="part"><h3 id="errors"><a href="#errors">Errors</a></h3><div>
 <pre data-lang="json"><code>{"error": "There is no orb-fix-login."}</code></pre>
@@ -610,19 +610,115 @@ curl --unix-socket "$S" http://orbs/v1/orbs</code></pre>
 </div></section>
 
 <section class="chapter" id="build"><h2><a href="#build">Build on it</a></h2><div class="body">
-<section class="part"><h3 id="sdk"><a href="#sdk">In Go</a></h3><div>
-<pre data-lang="sh"><code>go get github.com/alexeightsix/orbchestra</code></pre>
-<pre data-lang="go"><code>import "github.com/alexeightsix/orbchestra/client"
+<section class="part"><h3 id="client-code"><a href="#client-code">Make a client</a></h3><div>
+<p>A generator makes a client for your language from the <a href="openapi.json">OpenAPI document</a>. The one thing it can’t know is the socket: tell the HTTP library to connect to it. Each example makes an orb and waits until it is ready.</p>
+<pre data-lang="sh"><code>orbs schema > openapi.json    # or: curl -O https://alexeightsix.github.io/orbchestra/openapi.json</code></pre>
+<div class="tabs" data-set="language" data-label="Your language">
+<section class="tab" id="client-go" data-key="go"><h4>Go</h4>
+<pre data-lang="sh"><code>go mod init demo
+go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 \
+  -package main -generate types,client -o orbs.gen.go openapi.json
+go mod tidy</code></pre>
+<pre data-lang="go" data-name="main.go"><code>package main
 
-{{sdk}}</code></pre>
-<p>Each of the <a href="#calls">calls</a> has its Go version beside it. <code>orbs schema</code> prints the API as an OpenAPI 3.1 document: make a client for any language from it. The Go one is made that way.</p>
+import (
+	"cmp"
+	"context"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"time"
+)
+
+func main() {
+	socket := cmp.Or(os.Getenv("ORBS_SOCKET"), os.Getenv("HOME")+"/.local/state/orbs/api.sock")
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	}
+	viaSocket := &http.Client{Transport: &http.Transport{DialContext: dial}}
+	orbs, err := NewClientWithResponses("http://orbs", WithHTTPClient(viaSocket))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	ctx, name := context.Background(), "demo"
+	if _, err := orbs.CreateOrbWithResponse(ctx, CreateOrbJSONRequestBody{Name: &name}); err != nil {
+		log.Fatal(err)
+	}
+	for {
+		answer, err := orbs.GetOrbWithResponse(ctx, name, nil)
+		if err != nil || answer.JSON200 == nil {
+			log.Fatal("can't read the orb: ", err)
+		}
+		if answer.JSON200.State != Creating {
+			log.Print(answer.JSON200.Name, " is ", answer.JSON200.State)
+			return
+		}
+		time.Sleep(time.Second)
+	}
+}</code></pre>
+<p>Run it with <code>go run .</code>.</p>
+</section>
+<section class="tab" id="client-typescript" data-key="typescript"><h4>TypeScript</h4>
+<pre data-lang="sh"><code>npm install openapi-fetch@0.17.0 undici@8.14.1
+npm install --save-dev openapi-typescript@7.13.0
+npx openapi-typescript openapi.json -o schema.d.mts</code></pre>
+<pre data-lang="typescript" data-name="main.mts"><code>import createClient from "openapi-fetch";
+import { Agent, fetch } from "undici";
+import type { paths } from "./schema.d.mts";
+
+const socket = process.env.ORBS_SOCKET ?? `${process.env.HOME}/.local/state/orbs/api.sock`;
+const dispatcher = new Agent({ connect: { socketPath: socket } });
+const orbs = createClient&lt;paths>({
+  baseUrl: "http://orbs",
+  fetch: (r) => fetch(r.url, { method: r.method, headers: r.headers, body: r.body, duplex: "half", dispatcher }) as Promise&lt;Response>,
+});
+
+const name = "demo";
+await orbs.POST("/v1/orbs", { body: { name } });
+while (true) {
+  const { data: orb } = await orbs.GET("/v1/orbs/{name}", { params: { path: { name } } });
+  if (orb &amp;&amp; orb.state !== "creating") {
+    console.log(orb.name, "is", orb.state);
+    break;
+  }
+  await new Promise((done) => setTimeout(done, 1000));
+}</code></pre>
+<p>Run it with <code>node main.mts</code>, in Node 22.18 or newer. Older Node needs <code>tsx</code> or a build step.</p>
+</section>
+<section class="tab" id="client-python" data-key="python"><h4>Python</h4>
+<pre data-lang="sh"><code>uvx --with ruff openapi-python-client@0.28.4 generate --path openapi.json --meta none --output-path orbs_client</code></pre>
+<pre data-lang="python" data-name="main.py"><code>import os
+import time
+
+import httpx
+from orbs_client import Client
+from orbs_client.api.orbs import create_orb, get_orb
+from orbs_client.models import CreateOrbBody, OrbState
+
+socket = os.environ.get("ORBS_SOCKET") or os.path.expanduser("~/.local/state/orbs/api.sock")
+client = Client(base_url="http://orbs", httpx_args={"transport": httpx.HTTPTransport(uds=socket)})
+
+create_orb.sync(client=client, body=CreateOrbBody(name="demo"))
+orb = get_orb.sync(name="demo", client=client)
+while orb.state == OrbState.CREATING:
+    time.sleep(1)
+    orb = get_orb.sync(name="demo", client=client)
+print(orb.name, "is", orb.state.value)</code></pre>
+<p>Run it with <code>uv run --with httpx --with attrs --with python-dateutil main.py</code>.</p>
+</section>
+</div>
+<p>For a daemon on another computer, forward its socket over SSH, and put the path in <code>ORBS_SOCKET</code>: <code>ssh -N -L /tmp/orbs.sock:/home/you/.local/state/orbs/api.sock host</code>. A command in an orb (<a href="#post-orbs-name-exec">exec</a>) still has to run on the computer that has the orbs.</p>
 </div></section>
 <section class="part"><h3 id="linear"><a href="#linear">Example: Linear</a></h3><div>
 <p>A small program that watches <a href="https://linear.app">Linear</a>. A ticket with the label <code>orb</code> gets an orb with Claude Code working on it. An hour after the ticket is closed, the orb is deleted.</p>
 <pre data-lang="go" data-name="examples/linear/main.go"><code>{{linear}}</code></pre>
 <p>These are the parts that use Orbchestra. <a href="https://github.com/alexeightsix/orbchestra/blob/main/examples/linear/main.go">The whole file</a> also reads the tickets. It is a sketch: its first lines say what it leaves out.</p>
-<p>Make a personal API key in Linear’s settings and a label called <code>orb</code>. Then, in the repository:</p>
-<pre data-lang="sh"><code>LINEAR_API_KEY=lin_api_... go run ./examples/linear</code></pre>
+<p>Make a personal API key in Linear’s settings and a label called <code>orb</code>. Then, in the repository (the client of the API is made by <code>go generate</code>, from <a href="openapi.json">openapi.json</a>):</p>
+<pre data-lang="sh"><code>cd examples/linear
+go generate    # makes its client of the API
+LINEAR_API_KEY=lin_api_... go run .</code></pre>
 <p class="warn">Whoever can add the label or edit such a ticket tells the agent what to do, with every login that your orbs have.</p>
 <p>What the agent doesn’t push is lost with its orb. To keep one, remove the label, then run <code>orbs gc NAME --cancel</code>.</p>
 </div></section>

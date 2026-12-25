@@ -162,21 +162,17 @@ You can make disposable NixOS machines (orbs) for your work. Run `orbs guide` to
 
 ## Build on it
 
-Everything goes through an [HTTP API](https://alexeightsix.github.io/orbchestra/#api), and there is a
-Go package for it:
+Everything goes through an [HTTP API](https://alexeightsix.github.io/orbchestra/#api) on a unix
+socket. There is no client library: make one for your language from the OpenAPI document.
 
 ```sh
-go get github.com/alexeightsix/orbchestra
+orbs schema > openapi.json    # or download it from the site
 ```
 
-<!-- sdk -->
-```go
-orbs := client.New()
-orb, err := orbs.Create(ctx, "eng-123") // returns when it can be used
-output, err := orb.Run(ctx, "uname", "-a")
-err = orb.Delete(ctx)
-```
-<!-- end -->
+Give it to a generator, and tell the client's HTTP library to connect to the socket,
+`~/.local/state/orbs/api.sock` (or `ORBS_SOCKET`). The documentation has a tested example each
+for [Go, TypeScript and Python](https://alexeightsix.github.io/orbchestra/#client-code). For a
+daemon on another computer, forward its socket over SSH.
 
 **Example: Linear.** A ticket with the label `orb` gets an orb with Claude Code working on it. An
 hour after the ticket is closed, the orb is deleted. These are the parts that use Orbchestra, from
@@ -186,7 +182,7 @@ hour after the ticket is closed, the orb is deleted. These are the parts that us
 ```go
 func main() {
 	ctx := context.Background()
-	orbs := client.New()
+	orbs := connectToOrbs()
 	for {
 		tickets, err := ticketsWithLabel(ctx, "orb")
 		if err != nil {
@@ -202,9 +198,9 @@ func main() {
 }
 
 // update makes, marks or keeps the ticket's orb, whichever the ticket needs now.
-func update(ctx context.Context, orbs *client.Client, ticket Ticket) error {
-	orb, err := orbs.Get(ctx, ticket.orbName())
-	if client.IsNotFound(err) {
+func update(ctx context.Context, orbs *Orbs, ticket Ticket) error {
+	orb, err := orbs.get(ctx, ticket.orbName())
+	if isNotFound(err) {
 		if ticket.isClosed() {
 			return nil
 		}
@@ -214,19 +210,20 @@ func update(ctx context.Context, orbs *client.Client, ticket Ticket) error {
 		return err
 	}
 
-	if ticket.isClosed() && !orb.WillBeDeleted() {
-		return orb.DeleteIn(ctx, time.Hour)
+	willBeDeleted := orb.GcAt != nil
+	if ticket.isClosed() && !willBeDeleted {
+		return orbs.deleteIn(ctx, orb.Name, time.Hour)
 	}
-	if !ticket.isClosed() && orb.WillBeDeleted() { // it was opened again
-		return orb.Keep(ctx)
+	if !ticket.isClosed() && willBeDeleted { // it was opened again
+		return orbs.keep(ctx, orb.Name)
 	}
 	return nil
 }
 
 // startAgent makes the orb and returns when the agent has begun.
-func startAgent(ctx context.Context, orbs *client.Client, ticket Ticket) error {
+func startAgent(ctx context.Context, orbs *Orbs, ticket Ticket) error {
 	log.Printf("%s: making %s", ticket.Identifier, ticket.orbName())
-	orb, err := orbs.Create(ctx, ticket.orbName())
+	orb, err := orbs.create(ctx, ticket.orbName())
 	if err != nil {
 		return err
 	}
@@ -237,7 +234,7 @@ this machine is deleted when the ticket is closed.
 %s
 
 %s`, ticket.Identifier, ticket.Title, ticket.URL, ticket.Description)
-	return orb.StartInShell(ctx, "claude", task)
+	return orbs.startInShell(ctx, orb.Name, "claude", task)
 }
 ```
 <!-- end -->
@@ -245,7 +242,9 @@ this machine is deleted when the ticket is closed.
 Run it with a personal API key from Linear's settings:
 
 ```sh
-LINEAR_API_KEY=lin_api_... go run ./examples/linear
+cd examples/linear
+go generate    # makes its client of the API
+LINEAR_API_KEY=lin_api_... go run .
 ```
 
 - It is a sketch. The first lines of the file say what it leaves out.

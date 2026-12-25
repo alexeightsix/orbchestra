@@ -1,36 +1,36 @@
 """The calls and types of the HTTP API as HTML, from the OpenAPI document."""
 import html, json, re
 
-# The same as a command and in Go, by operationId. build.py checks the Go names.
+# The same as a command, by operationId.
 TWINS = {
-    "listOrbs": ("orbs list --json", "all, err := orbs.List(ctx)"),
-    "createOrb": ("orbs create fix-login", 'orb, err := orbs.Create(ctx, "fix-login")         // returns when it can be used\norb, err := orbs.StartCreating(ctx, "fix-login")  // answers at once'),
-    "getOrb": ("orbs api GET /v1/orbs/fix-login", 'orb, err := orbs.Get(ctx, "fix-login")'),
-    "renameOrb": ("orbs rename fix-login fix-logout", 'err := orb.Rename(ctx, "fix-logout")'),
-    "deleteOrb": ("orbs destroy fix-login", "err := orb.Delete(ctx)"),
-    "startOrb": ("orbs start fix-login", "err := orb.Start(ctx)"),
-    "stopOrb": ("orbs stop fix-login", "err := orb.Stop(ctx)"),
-    "updateOrb": ("orbs update fix-login", "err := orb.Update(ctx)"),
-    "attachOrb": ("orbs shell fix-login", "command, err := orb.ShellCommand(ctx)"),
-    "runInOrb": ("orbs run fix-login uname -a", 'output, err := orb.Run(ctx, "uname", "-a")'),
-    "orbLog": ("orbs logs fix-login", 'text, err := orbs.Log(ctx, "fix-login")'),
-    "setPriority": ("orbs priority fix-login high --for 30m", 'err := orb.SetPriority(ctx, "high", 30*time.Minute)'),
-    "deleteOrbLater": ("orbs gc fix-login --in 2h", "err := orb.DeleteIn(ctx, 2*time.Hour)"),
-    "keepOrb": ("orbs gc fix-login --cancel", "err := orb.Keep(ctx)"),
-    "suggestName": ("orbs api GET /v1/name", 'name, err := orbs.SuggestName(ctx, "bug-{noun}")'),
-    "getPool": ("orbs api GET /v1/pool", "pool, err := orbs.Pool(ctx)"),
-    "listSettings": ("orbs config --json", "settings, err := orbs.Settings(ctx)"),
-    "changeSetting": ("orbs config set orbstack.cpu 8", 'setting, err := orbs.ChangeSetting(ctx, "orbstack.cpu", 8)'),
-    "getPrompt": ("orbs prompt show", "prompt, err := orbs.Prompt(ctx)"),
-    "setPrompt": ("orbs prompt set FILE", "err := orbs.SetPrompt(ctx, text)"),
-    "resetPrompt": ("orbs prompt reset", "err := orbs.ResetPrompt(ctx)"),
-    "getAgentPrompt": ("orbs prompt show --for claude", 'prompt, err := orbs.AgentPrompt(ctx, "claude")'),
-    "setAgentPrompt": ("orbs prompt set FILE --for claude", 'err := orbs.SetAgentPrompt(ctx, "claude", text)'),
-    "resetAgentPrompt": ("orbs prompt reset --for claude", 'err := orbs.ResetAgentPrompt(ctx, "claude")'),
-    "apiLog": ("orbs logs --api --orb fix-login --since 2h", 'orb := "fix-login"\nlines, err := orbs.APILog(ctx, api.APILogParams{Orb: &orb})'),
-    "saveTailscaleKey": ("orbs key", "err := orbs.SaveTailscaleKey(ctx, key)"),
-    "endRun": ("orbs run fix-login uname -a  # does it by itself", 'output, err := orb.Run(ctx, "uname", "-a") // does it by itself'),
-    "getSchema": ("orbs schema", "document, err := orbs.Schema(ctx)"),
+    "listOrbs": "orbs list --json",
+    "createOrb": "orbs create fix-login",
+    "getOrb": "orbs api GET /v1/orbs/fix-login",
+    "renameOrb": "orbs rename fix-login fix-logout",
+    "deleteOrb": "orbs destroy fix-login",
+    "startOrb": "orbs start fix-login",
+    "stopOrb": "orbs stop fix-login",
+    "updateOrb": "orbs update fix-login",
+    "attachOrb": "orbs shell fix-login",
+    "runInOrb": "orbs run fix-login uname -a",
+    "orbLog": "orbs logs fix-login",
+    "setPriority": "orbs priority fix-login high --for 30m",
+    "deleteOrbLater": "orbs gc fix-login --in 2h",
+    "keepOrb": "orbs gc fix-login --cancel",
+    "suggestName": "orbs api GET /v1/name",
+    "getPool": "orbs api GET /v1/pool",
+    "listSettings": "orbs config --json",
+    "changeSetting": "orbs config set orbstack.cpu 8",
+    "getPrompt": "orbs prompt show",
+    "setPrompt": "orbs prompt set FILE",
+    "resetPrompt": "orbs prompt reset",
+    "getAgentPrompt": "orbs prompt show --for claude",
+    "setAgentPrompt": "orbs prompt set FILE --for claude",
+    "resetAgentPrompt": "orbs prompt reset --for claude",
+    "apiLog": "orbs logs --api --orb fix-login --since 2h",
+    "saveTailscaleKey": "orbs key",
+    "endRun": "orbs run fix-login uname -a  # does it by itself",
+    "getSchema": "orbs schema",
 }
 
 # What the curl example sends.
@@ -76,13 +76,10 @@ def slug(method, path):
 
 
 class Docs:
-    def __init__(self, spec, sdk):
+    def __init__(self, spec):
         self.spec, self.types = spec, spec["components"]["schemas"]
         known = {op["operationId"] for path in spec["paths"].values() for op in path.values()}
         assert known == set(TWINS), f"TWINS in api.py and the spec differ: {known ^ set(TWINS)}"
-        for _, go in TWINS.values():
-            for kind, name in re.findall(r"= (orbs?)\.(\w+)\(", go):
-                assert re.search(r"^func \(\w+ \*%s\) %s\(" % ({"orb": "Orb", "orbs": "Client"}[kind], name), sdk, re.M), f"no {kind}.{name} in client/"
 
     def type_name(self, schema):
         if "$ref" in schema:
@@ -175,11 +172,10 @@ class Docs:
         request = op.get("requestBody", {}).get("content", {}).get("application/json", {})
         body = BODIES[op["operationId"]] if request else None
         assert not request or set(request["schema"].get("required", [])) <= set(body) <= set(request["schema"]["properties"]), op["operationId"]
-        command, go = TWINS[op["operationId"]]
-        twins = [("curl", "curl", "sh", self.curl(method, path, body)), ("cli", "Command", "sh", command), ("go", "Go", "go", go)]
+        twins = [("curl", "curl", self.curl(method, path, body)), ("cli", "Command", TWINS[op["operationId"]])]
         out += '<div class="tabs" data-set="call" data-label="How to call it">\n'
-        for key, label, lang, code in twins:
-            out += f'<section class="tab" id="{id}-{key}" data-key="{key}"><h4>{label}</h4>\n{self.pre(lang, code)}\n</section>\n'
+        for key, label, code in twins:
+            out += f'<section class="tab" id="{id}-{key}" data-key="{key}"><h4>{label}</h4>\n{self.pre("sh", code)}\n</section>\n'
         out += "</div>\n"
         if op.get("parameters"):
             out += "<h4>Parameters</h4>\n" + self.field_list([(p["name"], {"description": p.get("description", ""), **p["schema"]}) for p in op["parameters"]],

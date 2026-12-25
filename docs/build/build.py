@@ -3,8 +3,8 @@ From the repository:
 
     nix-shell -p python3Packages.pygments --run "python3 docs/build/build.py"
 
-Build again when client/ or examples/linear/ change: the API section is made from
-client/openapi.json, and both show Go code. With --check it writes nothing, and fails if
+Build again when docs/openapi.json or examples/linear/ change: the API section is made from
+the first, and the second shows Go code. With --check it writes nothing, and fails if
 something is not up to date.
 
 check.mjs, beside this, opens the page in a browser and checks it.
@@ -22,7 +22,7 @@ from api import Docs
 build = Path(__file__).resolve().parent
 docs = build.parent
 old = []
-TITLES = {"sh": "Shell", "nix": "Nix", "toml": "TOML", "json": "JSON", "lua": "Lua", "go": "Go", "text": "Text"}
+TITLES = {"sh": "Shell", "nix": "Nix", "toml": "TOML", "json": "JSON", "lua": "Lua", "go": "Go", "typescript": "TypeScript", "python": "Python", "text": "Text"}
 
 
 def kind(lang, token, text, before, after):
@@ -153,7 +153,7 @@ def make(source, target, css, scripts, root):
     go = (docs.parent / "driver/driver.go").read_text()
     interface = go[go.index("type Machine struct") : go.index("// New returns the driver")].strip().replace("\t", "  ")
     page = page.replace("{{interface}}", html.escape(interface, quote=False))
-    page = page.replace("{{sdk}}", html.escape(sdk, quote=False)).replace("{{linear}}", html.escape(linear, quote=False))
+    page = page.replace("{{linear}}", html.escape(linear, quote=False))
     page = page.replace("{{calls}}", api.calls()).replace("{{types}}", api.answers())
     page = re.sub(r"<pre([^>]*)><code>(.*?)</code></pre>", snippet, page, flags=re.S)
     # A short name isn't split at its dashes.
@@ -187,18 +187,14 @@ def readme():
     """Puts the code between the lines <!-- NAME --> and <!-- end --> of the README."""
     file = docs.parent / "README.md"
     text = file.read_text()
-    for name, code in (("sdk", sdk), ("linear", linear)):
-        text, n = re.subn(rf"(<!-- {name} -->\n).*?(<!-- end -->)", lambda m: f"{m[1]}```go\n{code}\n```\n{m[2]}", text, flags=re.S)
-        assert n == 1, f"README.md has no place for {name}"
+    text, n = re.subn(r"(<!-- linear -->\n).*?(<!-- end -->)", lambda m: f"{m[1]}```go\n{linear}\n```\n{m[2]}", text, flags=re.S)
+    assert n == 1, "README.md has no place for linear"
     write(file, text)
 
 
-# The first lines of code in the comment that explains the package.
-sdk = re.search(r"(?:^//\t.*\n)+", (docs.parent / "client/client.go").read_text(), re.M)[0].replace("//\t", "").strip()
 linear = functions(docs.parent / "examples/linear/main.go", "main", "update", "startAgent")
-spec = Path(os.environ.get("ORBS_SPEC", docs.parent / "client/openapi.json")).read_text()
-api = Docs(json.loads(spec), "".join(f.read_text() for f in sorted((docs.parent / "client").glob("*.go"))))
-write(docs / "openapi.json", spec)
+spec = Path(os.environ.get("ORBS_SPEC", docs / "openapi.json")).read_text()
+api = Docs(json.loads(spec))
 check_contrast((build / "code.css").read_text())
 make(build / "page.html", docs / "index.html", [build / "page.css", build / "code.css", build / "tabs.css"], ["page.js", "code.js", "tabs.js", "orb.js"], "")
 readme()

@@ -842,7 +842,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <p>JSON over HTTP, on a unix socket that only its user can open. The host in the URL can be anything.</p>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="a">S</i>=<i class="f">~/.local/state/orbs/api.sock</i></span>
 <span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs</span></code></pre></figure>
-<p>The calls below come from <a href="openapi.json">openapi.json</a>, an OpenAPI 3.1 document. Make a client in another language from it. A running daemon has it too, at <code class="whole">/v1/schema</code>.</p>
+<p>The calls below come from <a href="openapi.json">openapi.json</a>, an OpenAPI 3.1 document. To make a client from it, see <a href="#client-code">Make a client</a>. A running daemon has it too, at <code class="whole">/v1/schema</code>.</p>
 </div></section>
 <section class="part"><h3 id="errors"><a href="#errors">Errors</a></h3><div>
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"error"</i><i class="p">:</i> <i class="s">"There is no orb-fix-login."</i><i class="p">}</i></code></pre></figure>
@@ -879,9 +879,6 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <section class="tab" id="get-orbs-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> list <i class="a">--json</i></span></code></pre></figure>
 </section>
-<section class="tab" id="get-orbs-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>all<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">List</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Answer</h4>
 <p>List of <a href="#type-orb">Orb</a></p>
@@ -899,10 +896,6 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 </section>
 <section class="tab" id="post-orbs-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> create fix-login</span></code></pre></figure>
-</section>
-<section class="tab" id="post-orbs-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Create</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"fix-login"</i><i class="p">)</i>         <i class="c">// returns when it can be used</i>
-orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">StartCreating</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"fix-login"</i><i class="p">)</i>  <i class="c">// answers at once</i></code></pre></figure>
 </section>
 </div>
 <h4>Body</h4>
@@ -930,9 +923,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="get-orbs-name-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> api GET /v1/orbs/fix-login</span></code></pre></figure>
 </section>
-<section class="tab" id="get-orbs-name-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Get</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"fix-login"</i><i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Parameters</h4>
 <dl class="keys">
@@ -957,9 +947,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="patch-orbs-name-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> rename fix-login fix-logout</span></code></pre></figure>
-</section>
-<section class="tab" id="patch-orbs-name-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Rename</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"fix-logout"</i><i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Parameters</h4>
@@ -990,9 +977,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="delete-orbs-name-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> destroy fix-login</span></code></pre></figure>
 </section>
-<section class="tab" id="delete-orbs-name-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Delete</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Parameters</h4>
 <dl class="keys">
@@ -1019,9 +1003,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="post-orbs-name-attach-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> shell fix-login</span></code></pre></figure>
 </section>
-<section class="tab" id="post-orbs-name-attach-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>command<i class="p">,</i> err <i class="p">:=</i> orb<i class="p">.</i><i class="f">ShellCommand</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Parameters</h4>
 <dl class="keys">
@@ -1047,9 +1028,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="post-orbs-name-exec-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> run fix-login uname <i class="a">-a</i></span></code></pre></figure>
-</section>
-<section class="tab" id="post-orbs-name-exec-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>output<i class="p">,</i> err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Run</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"uname"</i><i class="p">,</i> <i class="s">"-a"</i><i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Parameters</h4>
@@ -1082,9 +1060,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="post-orbs-name-gc-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> gc fix-login <i class="a">--in</i> 2h</span></code></pre></figure>
 </section>
-<section class="tab" id="post-orbs-name-gc-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">DeleteIn</i><i class="p">(</i>ctx<i class="p">,</i> <i class="m">2</i><i class="p">*</i>time<i class="p">.</i>Hour<i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Parameters</h4>
 <dl class="keys">
@@ -1114,9 +1089,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="delete-orbs-name-gc-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> gc fix-login <i class="a">--cancel</i></span></code></pre></figure>
 </section>
-<section class="tab" id="delete-orbs-name-gc-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Keep</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Parameters</h4>
 <dl class="keys">
@@ -1143,9 +1115,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="get-orbs-name-logs-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> logs fix-login</span></code></pre></figure>
 </section>
-<section class="tab" id="get-orbs-name-logs-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>text<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Log</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"fix-login"</i><i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Parameters</h4>
 <dl class="keys">
@@ -1169,9 +1138,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="post-orbs-name-priority-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> priority fix-login high <i class="a">--for</i> 30m</span></code></pre></figure>
-</section>
-<section class="tab" id="post-orbs-name-priority-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">SetPriority</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"high"</i><i class="p">,</i> <i class="m">30</i><i class="p">*</i>time<i class="p">.</i>Minute<i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Parameters</h4>
@@ -1203,9 +1169,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="post-orbs-name-start-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> start fix-login</span></code></pre></figure>
 </section>
-<section class="tab" id="post-orbs-name-start-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Start</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Parameters</h4>
 <dl class="keys">
@@ -1230,9 +1193,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="post-orbs-name-stop-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> stop fix-login</span></code></pre></figure>
-</section>
-<section class="tab" id="post-orbs-name-stop-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Stop</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Parameters</h4>
@@ -1260,9 +1220,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="post-orbs-name-update-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> update fix-login</span></code></pre></figure>
 </section>
-<section class="tab" id="post-orbs-name-update-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Update</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Parameters</h4>
 <dl class="keys">
@@ -1288,9 +1245,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="post-orbs-name-exec-id-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> run fix-login uname <i class="a">-a</i>  <i class="c"># does it by itself</i></span></code></pre></figure>
-</section>
-<section class="tab" id="post-orbs-name-exec-id-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>output<i class="p">,</i> err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Run</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"uname"</i><i class="p">,</i> <i class="s">"-a"</i><i class="p">)</i> <i class="c">// does it by itself</i></code></pre></figure>
 </section>
 </div>
 <h4>Parameters</h4>
@@ -1323,9 +1277,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="get-pool-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> api GET /v1/pool</span></code></pre></figure>
 </section>
-<section class="tab" id="get-pool-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>pool<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Pool</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Answer</h4>
 <p>Any</p>
@@ -1342,9 +1293,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="get-config-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> config <i class="a">--json</i></span></code></pre></figure>
-</section>
-<section class="tab" id="get-config-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>settings<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Settings</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Parameters</h4>
@@ -1368,9 +1316,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="patch-config-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> config set orbstack.cpu <i class="m">8</i></span></code></pre></figure>
-</section>
-<section class="tab" id="patch-config-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>setting<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">ChangeSetting</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"orbstack.cpu"</i><i class="p">,</i> <i class="m">8</i><i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Body</h4>
@@ -1396,9 +1341,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="get-prompt-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt show</span></code></pre></figure>
 </section>
-<section class="tab" id="get-prompt-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>prompt<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Prompt</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Answer</h4>
 <p><a href="#type-prompt">Prompt</a></p>
@@ -1415,9 +1357,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="put-prompt-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt set FILE</span></code></pre></figure>
-</section>
-<section class="tab" id="put-prompt-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">SetPrompt</i><i class="p">(</i>ctx<i class="p">,</i> text<i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Body</h4>
@@ -1441,9 +1380,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="delete-prompt-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt reset</span></code></pre></figure>
 </section>
-<section class="tab" id="delete-prompt-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">ResetPrompt</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Answer</h4>
 <p><a href="#type-prompt">Prompt</a></p>
@@ -1460,9 +1396,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="get-prompt-provider-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt show <i class="a">--for</i> claude</span></code></pre></figure>
-</section>
-<section class="tab" id="get-prompt-provider-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>prompt<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">AgentPrompt</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"claude"</i><i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Parameters</h4>
@@ -1485,9 +1418,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="put-prompt-provider-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt set FILE <i class="a">--for</i> claude</span></code></pre></figure>
-</section>
-<section class="tab" id="put-prompt-provider-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">SetAgentPrompt</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"claude"</i><i class="p">,</i> text<i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Parameters</h4>
@@ -1515,9 +1445,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="delete-prompt-provider-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt reset <i class="a">--for</i> claude</span></code></pre></figure>
 </section>
-<section class="tab" id="delete-prompt-provider-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">ResetAgentPrompt</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"claude"</i><i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Parameters</h4>
 <dl class="keys">
@@ -1540,9 +1467,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="put-key-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> key</span></code></pre></figure>
-</section>
-<section class="tab" id="put-key-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">SaveTailscaleKey</i><i class="p">(</i>ctx<i class="p">,</i> key<i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Body</h4>
@@ -1568,9 +1492,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <section class="tab" id="get-name-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> api GET /v1/name</span></code></pre></figure>
 </section>
-<section class="tab" id="get-name-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>name<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">SuggestName</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"bug-{noun}"</i><i class="p">)</i></code></pre></figure>
-</section>
 </div>
 <h4>Parameters</h4>
 <dl class="keys">
@@ -1594,10 +1515,6 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </section>
 <section class="tab" id="get-logs-api-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> logs <i class="a">--api</i> <i class="a">--orb</i> fix-login <i class="a">--since</i> 2h</span></code></pre></figure>
-</section>
-<section class="tab" id="get-logs-api-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>orb <i class="p">:=</i> <i class="s">"fix-login"</i>
-lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">APILog</i><i class="p">(</i>ctx<i class="p">,</i> api<i class="p">.</i><i class="f">APILogParams</i><i class="p">{</i>Orb<i class="p">:</i> <i class="p">&amp;</i>orb<i class="p">}</i><i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Parameters</h4>
@@ -1625,9 +1542,6 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 </section>
 <section class="tab" id="get-schema-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> schema</span></code></pre></figure>
-</section>
-<section class="tab" id="get-schema-go" data-key="go"><h4>Go</h4>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code>document<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Schema</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
 </section>
 </div>
 <h4>Answer</h4>
@@ -1897,21 +1811,112 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 </div></section>
 
 <section class="chapter" id="build"><h2><a href="#build">Build on it</a></h2><div class="body">
-<section class="part"><h3 id="sdk"><a href="#sdk">In Go</a></h3><div>
-<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">go</i> get github.com/alexeightsix/orbchestra</span></code></pre></figure>
-<figure class="snippet"><figcaption>Go</figcaption><pre><code><i class="k">import</i> <i class="s">"github.com/alexeightsix/orbchestra/client"</i>
+<section class="part"><h3 id="client-code"><a href="#client-code">Make a client</a></h3><div>
+<p>A generator makes a client for your language from the <a href="openapi.json">OpenAPI document</a>. The one thing it can’t know is the socket: tell the HTTP library to connect to it. Each example makes an orb and waits until it is ready.</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> schema <i class="p">&gt;</i> openapi.json    <i class="c"># or: curl -O https://alexeightsix.github.io/orbchestra/openapi.json</i></span></code></pre></figure>
+<div class="tabs" data-set="language" data-label="Your language">
+<section class="tab" id="client-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">go</i> mod init demo</span>
+<span class="in"><i class="f">go</i> run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 <i class="p">\</i></span>
+  <i class="f">-package</i> main <i class="a">-generate</i> types,client <i class="a">-o</i> orbs.gen.go openapi.json
+<span class="in"><i class="f">go</i> mod tidy</span></code></pre></figure>
+<figure class="snippet"><figcaption class="file">main.go</figcaption><pre><code><i class="k">package</i> main
 
-orbs <i class="p">:=</i> client<i class="p">.</i><i class="f">New</i><i class="p">(</i><i class="p">)</i>
-orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Create</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"eng-123"</i><i class="p">)</i> <i class="c">// returns when it can be used</i>
-output<i class="p">,</i> err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Run</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"uname"</i><i class="p">,</i> <i class="s">"-a"</i><i class="p">)</i>
-err <i class="p">=</i> orb<i class="p">.</i><i class="f">Delete</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
-<p>Each of the <a href="#calls">calls</a> has its Go version beside it. <code class="whole">orbs schema</code> prints the API as an OpenAPI 3.1 document: make a client for any language from it. The Go one is made that way.</p>
+<i class="k">import</i> <i class="p">(</i>
+	<i class="s">"cmp"</i>
+	<i class="s">"context"</i>
+	<i class="s">"log"</i>
+	<i class="s">"net"</i>
+	<i class="s">"net/http"</i>
+	<i class="s">"os"</i>
+	<i class="s">"time"</i>
+<i class="p">)</i>
+
+<i class="k">func</i> <i class="f">main</i><i class="p">(</i><i class="p">)</i> <i class="p">{</i>
+	socket <i class="p">:=</i> cmp<i class="p">.</i><i class="f">Or</i><i class="p">(</i>os<i class="p">.</i><i class="f">Getenv</i><i class="p">(</i><i class="s">"ORBS_SOCKET"</i><i class="p">)</i><i class="p">,</i> os<i class="p">.</i><i class="f">Getenv</i><i class="p">(</i><i class="s">"HOME"</i><i class="p">)</i><i class="p">+</i><i class="s">"/.local/state/orbs/api.sock"</i><i class="p">)</i>
+	dial <i class="p">:=</i> <i class="k">func</i><i class="p">(</i>ctx context<i class="p">.</i>Context<i class="p">,</i> _<i class="p">,</i> _ <i class="n">string</i><i class="p">)</i> <i class="p">(</i>net<i class="p">.</i>Conn<i class="p">,</i> <i class="n">error</i><i class="p">)</i> <i class="p">{</i>
+		<i class="k">return</i> <i class="p">(</i><i class="p">&amp;</i>net<i class="p">.</i><i class="f">Dialer</i><i class="p">{</i><i class="p">}</i><i class="p">)</i><i class="p">.</i><i class="f">DialContext</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"unix"</i><i class="p">,</i> socket<i class="p">)</i>
+	<i class="p">}</i>
+	viaSocket <i class="p">:=</i> <i class="p">&amp;</i>http<i class="p">.</i><i class="f">Client</i><i class="p">{</i>Transport<i class="p">:</i> <i class="p">&amp;</i>http<i class="p">.</i><i class="f">Transport</i><i class="p">{</i>DialContext<i class="p">:</i> dial<i class="p">}</i><i class="p">}</i>
+	orbs<i class="p">,</i> err <i class="p">:=</i> <i class="f">NewClientWithResponses</i><i class="p">(</i><i class="s">"http://orbs"</i><i class="p">,</i> <i class="f">WithHTTPClient</i><i class="p">(</i>viaSocket<i class="p">)</i><i class="p">)</i>
+	<i class="k">if</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+		log<i class="p">.</i><i class="f">Fatal</i><i class="p">(</i>err<i class="p">)</i>
+	<i class="p">}</i>
+
+	ctx<i class="p">,</i> name <i class="p">:=</i> context<i class="p">.</i><i class="f">Background</i><i class="p">(</i><i class="p">)</i><i class="p">,</i> <i class="s">"demo"</i>
+	<i class="k">if</i> _<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">CreateOrbWithResponse</i><i class="p">(</i>ctx<i class="p">,</i> <i class="f">CreateOrbJSONRequestBody</i><i class="p">{</i>Name<i class="p">:</i> <i class="p">&amp;</i>name<i class="p">}</i><i class="p">)</i><i class="p">;</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+		log<i class="p">.</i><i class="f">Fatal</i><i class="p">(</i>err<i class="p">)</i>
+	<i class="p">}</i>
+	<i class="k">for</i> <i class="p">{</i>
+		answer<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">GetOrbWithResponse</i><i class="p">(</i>ctx<i class="p">,</i> name<i class="p">,</i> <i class="k">nil</i><i class="p">)</i>
+		<i class="k">if</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">||</i> answer<i class="p">.</i>JSON200 <i class="p">==</i> <i class="k">nil</i> <i class="p">{</i>
+			log<i class="p">.</i><i class="f">Fatal</i><i class="p">(</i><i class="s">"can't read the orb: "</i><i class="p">,</i> err<i class="p">)</i>
+		<i class="p">}</i>
+		<i class="k">if</i> answer<i class="p">.</i>JSON200<i class="p">.</i>State <i class="p">!=</i> Creating <i class="p">{</i>
+			log<i class="p">.</i><i class="f">Print</i><i class="p">(</i>answer<i class="p">.</i>JSON200<i class="p">.</i>Name<i class="p">,</i> <i class="s">" is "</i><i class="p">,</i> answer<i class="p">.</i>JSON200<i class="p">.</i>State<i class="p">)</i>
+			<i class="k">return</i>
+		<i class="p">}</i>
+		time<i class="p">.</i><i class="f">Sleep</i><i class="p">(</i>time<i class="p">.</i>Second<i class="p">)</i>
+	<i class="p">}</i>
+<i class="p">}</i></code></pre></figure>
+<p>Run it with <code class="whole">go run .</code>.</p>
+</section>
+<section class="tab" id="client-typescript" data-key="typescript"><h4>TypeScript</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">npm</i> install openapi-fetch@0.17.0 undici@8.14.1</span>
+<span class="in"><i class="f">npm</i> install <i class="a">--save-dev</i> openapi-typescript@7.13.0</span>
+<span class="in"><i class="f">npx</i> openapi-typescript openapi.json <i class="a">-o</i> schema.d.mts</span></code></pre></figure>
+<figure class="snippet"><figcaption class="file">main.mts</figcaption><pre><code><i class="k">import</i> createClient <i class="k">from</i> <i class="s">"openapi-fetch"</i><i class="p">;</i>
+<i class="k">import</i> <i class="p">{</i> Agent<i class="p">,</i> fetch <i class="p">}</i> <i class="k">from</i> <i class="s">"undici"</i><i class="p">;</i>
+<i class="k">import</i> <i class="k">type</i> <i class="p">{</i> paths <i class="p">}</i> <i class="k">from</i> <i class="s">"./schema.d.mts"</i><i class="p">;</i>
+
+<i class="k">const</i> socket <i class="p">=</i> process<i class="p">.</i>env<i class="p">.</i>ORBS_SOCKET <i class="p">??</i> <i class="s">`</i><i class="s">${</i>process<i class="p">.</i>env<i class="p">.</i>HOME<i class="s">}</i><i class="s">/.local/state/orbs/api.sock</i><i class="s">`</i><i class="p">;</i>
+<i class="k">const</i> dispatcher <i class="p">=</i> <i class="k">new</i> Agent<i class="p">(</i><i class="p">{</i> connect<i class="p">:</i> <i class="p">{</i> socketPath<i class="p">:</i> <i class="n">socket</i> <i class="p">}</i> <i class="p">}</i><i class="p">)</i><i class="p">;</i>
+<i class="k">const</i> orbs <i class="p">=</i> createClient<i class="p">&lt;</i>paths<i class="p">&gt;</i><i class="p">(</i><i class="p">{</i>
+  baseUrl<i class="p">:</i> <i class="s">"http://orbs"</i><i class="p">,</i>
+  fetch<i class="p">:</i> <i class="p">(</i>r<i class="p">)</i> <i class="p">=&gt;</i> fetch<i class="p">(</i>r<i class="p">.</i>url<i class="p">,</i> <i class="p">{</i> method<i class="p">:</i> <i class="n">r.method</i><i class="p">,</i> headers<i class="p">:</i> <i class="n">r.headers</i><i class="p">,</i> body<i class="p">:</i> <i class="n">r.body</i><i class="p">,</i> duplex<i class="p">:</i> <i class="s">"half"</i><i class="p">,</i> dispatcher <i class="p">}</i><i class="p">)</i> <i class="k">as</i> <i class="n">Promise</i><i class="p">&lt;</i>Response<i class="p">&gt;</i><i class="p">,</i>
+<i class="p">}</i><i class="p">)</i><i class="p">;</i>
+
+<i class="k">const</i> name <i class="p">=</i> <i class="s">"demo"</i><i class="p">;</i>
+<i class="k">await</i> orbs<i class="p">.</i>POST<i class="p">(</i><i class="s">"/v1/orbs"</i><i class="p">,</i> <i class="p">{</i> body<i class="p">:</i> <i class="p">{</i> name <i class="p">}</i> <i class="p">}</i><i class="p">)</i><i class="p">;</i>
+<i class="k">while</i> <i class="p">(</i><i class="k">true</i><i class="p">)</i> <i class="p">{</i>
+  <i class="k">const</i> <i class="p">{</i> data<i class="p">:</i> <i class="n">orb</i> <i class="p">}</i> <i class="p">=</i> <i class="k">await</i> orbs<i class="p">.</i>GET<i class="p">(</i><i class="s">"/v1/orbs/{name}"</i><i class="p">,</i> <i class="p">{</i> params<i class="p">:</i> <i class="p">{</i> path<i class="p">:</i> <i class="p">{</i> name <i class="p">}</i> <i class="p">}</i> <i class="p">}</i><i class="p">)</i><i class="p">;</i>
+  <i class="k">if</i> <i class="p">(</i>orb <i class="p">&amp;&amp;</i> orb<i class="p">.</i>state <i class="p">!==</i> <i class="s">"creating"</i><i class="p">)</i> <i class="p">{</i>
+    console<i class="p">.</i>log<i class="p">(</i>orb<i class="p">.</i>name<i class="p">,</i> <i class="s">"is"</i><i class="p">,</i> orb<i class="p">.</i>state<i class="p">)</i><i class="p">;</i>
+    <i class="k">break</i><i class="p">;</i>
+  <i class="p">}</i>
+  <i class="k">await</i> <i class="k">new</i> <i class="n">Promise</i><i class="p">(</i><i class="p">(</i>done<i class="p">)</i> <i class="p">=&gt;</i> setTimeout<i class="p">(</i>done<i class="p">,</i> <i class="m">1000</i><i class="p">)</i><i class="p">)</i><i class="p">;</i>
+<i class="p">}</i></code></pre></figure>
+<p>Run it with <code class="whole">node main.mts</code>, in Node 22.18 or newer. Older Node needs <code class="whole">tsx</code> or a build step.</p>
+</section>
+<section class="tab" id="client-python" data-key="python"><h4>Python</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">uvx</i> <i class="a">--with</i> ruff openapi-python-client@0.28.4 generate <i class="a">--path</i> openapi.json <i class="a">--meta</i> none <i class="a">--output-path</i> orbs_client</span></code></pre></figure>
+<figure class="snippet"><figcaption class="file">main.py</figcaption><pre><code><i class="k">import</i> os
+<i class="k">import</i> time
+
+<i class="k">import</i> httpx
+<i class="k">from</i> orbs_client <i class="k">import</i> Client
+<i class="k">from</i> orbs_client.api.orbs <i class="k">import</i> create_orb<i class="p">,</i> get_orb
+<i class="k">from</i> orbs_client.models <i class="k">import</i> CreateOrbBody<i class="p">,</i> OrbState
+
+socket <i class="p">=</i> os<i class="p">.</i>environ<i class="p">.</i>get<i class="p">(</i><i class="s">"</i><i class="s">ORBS_SOCKET</i><i class="s">"</i><i class="p">)</i> <i class="k">or</i> os<i class="p">.</i>path<i class="p">.</i>expanduser<i class="p">(</i><i class="s">"</i><i class="s">~/.local/state/orbs/api.sock</i><i class="s">"</i><i class="p">)</i>
+client <i class="p">=</i> Client<i class="p">(</i>base_url<i class="p">=</i><i class="s">"</i><i class="s">http://orbs</i><i class="s">"</i><i class="p">,</i> httpx_args<i class="p">=</i><i class="p">{</i><i class="s">"</i><i class="s">transport</i><i class="s">"</i><i class="p">:</i> httpx<i class="p">.</i>HTTPTransport<i class="p">(</i>uds<i class="p">=</i>socket<i class="p">)</i><i class="p">}</i><i class="p">)</i>
+
+create_orb<i class="p">.</i>sync<i class="p">(</i>client<i class="p">=</i>client<i class="p">,</i> body<i class="p">=</i>CreateOrbBody<i class="p">(</i>name<i class="p">=</i><i class="s">"</i><i class="s">demo</i><i class="s">"</i><i class="p">)</i><i class="p">)</i>
+orb <i class="p">=</i> get_orb<i class="p">.</i>sync<i class="p">(</i>name<i class="p">=</i><i class="s">"</i><i class="s">demo</i><i class="s">"</i><i class="p">,</i> client<i class="p">=</i>client<i class="p">)</i>
+<i class="k">while</i> orb<i class="p">.</i>state <i class="p">==</i> OrbState<i class="p">.</i>CREATING<i class="p">:</i>
+    time<i class="p">.</i>sleep<i class="p">(</i><i class="m">1</i><i class="p">)</i>
+    orb <i class="p">=</i> get_orb<i class="p">.</i>sync<i class="p">(</i>name<i class="p">=</i><i class="s">"</i><i class="s">demo</i><i class="s">"</i><i class="p">,</i> client<i class="p">=</i>client<i class="p">)</i>
+<i class="n">print</i><i class="p">(</i>orb<i class="p">.</i>name<i class="p">,</i> <i class="s">"</i><i class="s">is</i><i class="s">"</i><i class="p">,</i> orb<i class="p">.</i>state<i class="p">.</i>value<i class="p">)</i></code></pre></figure>
+<p>Run it with <code>uv run --with httpx --with attrs --with python-dateutil main.py</code>.</p>
+</section>
+</div>
+<p>For a daemon on another computer, forward its socket over SSH, and put the path in <code class="whole">ORBS_SOCKET</code>: <code>ssh -N -L /tmp/orbs.sock:/home/you/.local/state/orbs/api.sock host</code>. A command in an orb (<a href="#post-orbs-name-exec">exec</a>) still has to run on the computer that has the orbs.</p>
 </div></section>
 <section class="part"><h3 id="linear"><a href="#linear">Example: Linear</a></h3><div>
 <p>A small program that watches <a href="https://linear.app">Linear</a>. A ticket with the label <code class="whole">orb</code> gets an orb with Claude Code working on it. An hour after the ticket is closed, the orb is deleted.</p>
 <figure class="snippet"><figcaption class="file">examples/linear/main.go</figcaption><pre><code><i class="k">func</i> <i class="f">main</i><i class="p">(</i><i class="p">)</i> <i class="p">{</i>
 	ctx <i class="p">:=</i> context<i class="p">.</i><i class="f">Background</i><i class="p">(</i><i class="p">)</i>
-	orbs <i class="p">:=</i> client<i class="p">.</i><i class="f">New</i><i class="p">(</i><i class="p">)</i>
+	orbs <i class="p">:=</i> <i class="f">connectToOrbs</i><i class="p">(</i><i class="p">)</i>
 	<i class="k">for</i> <i class="p">{</i>
 		tickets<i class="p">,</i> err <i class="p">:=</i> <i class="f">ticketsWithLabel</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"orb"</i><i class="p">)</i>
 		<i class="k">if</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
@@ -1927,9 +1932,9 @@ err <i class="p">=</i> orb<i class="p">.</i><i class="f">Delete</i><i class="p">
 <i class="p">}</i>
 
 <i class="c">// update makes, marks or keeps the ticket's orb, whichever the ticket needs now.</i>
-<i class="k">func</i> <i class="f">update</i><i class="p">(</i>ctx context<i class="p">.</i>Context<i class="p">,</i> orbs <i class="p">*</i>client<i class="p">.</i>Client<i class="p">,</i> ticket Ticket<i class="p">)</i> <i class="n">error</i> <i class="p">{</i>
-	orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Get</i><i class="p">(</i>ctx<i class="p">,</i> ticket<i class="p">.</i><i class="f">orbName</i><i class="p">(</i><i class="p">)</i><i class="p">)</i>
-	<i class="k">if</i> client<i class="p">.</i><i class="f">IsNotFound</i><i class="p">(</i>err<i class="p">)</i> <i class="p">{</i>
+<i class="k">func</i> <i class="f">update</i><i class="p">(</i>ctx context<i class="p">.</i>Context<i class="p">,</i> orbs <i class="p">*</i>Orbs<i class="p">,</i> ticket Ticket<i class="p">)</i> <i class="n">error</i> <i class="p">{</i>
+	orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">get</i><i class="p">(</i>ctx<i class="p">,</i> ticket<i class="p">.</i><i class="f">orbName</i><i class="p">(</i><i class="p">)</i><i class="p">)</i>
+	<i class="k">if</i> <i class="f">isNotFound</i><i class="p">(</i>err<i class="p">)</i> <i class="p">{</i>
 		<i class="k">if</i> ticket<i class="p">.</i><i class="f">isClosed</i><i class="p">(</i><i class="p">)</i> <i class="p">{</i>
 			<i class="k">return</i> <i class="k">nil</i>
 		<i class="p">}</i>
@@ -1939,19 +1944,20 @@ err <i class="p">=</i> orb<i class="p">.</i><i class="f">Delete</i><i class="p">
 		<i class="k">return</i> err
 	<i class="p">}</i>
 
-	<i class="k">if</i> ticket<i class="p">.</i><i class="f">isClosed</i><i class="p">(</i><i class="p">)</i> <i class="p">&amp;&amp;</i> <i class="p">!</i>orb<i class="p">.</i><i class="f">WillBeDeleted</i><i class="p">(</i><i class="p">)</i> <i class="p">{</i>
-		<i class="k">return</i> orb<i class="p">.</i><i class="f">DeleteIn</i><i class="p">(</i>ctx<i class="p">,</i> time<i class="p">.</i>Hour<i class="p">)</i>
+	willBeDeleted <i class="p">:=</i> orb<i class="p">.</i>GcAt <i class="p">!=</i> <i class="k">nil</i>
+	<i class="k">if</i> ticket<i class="p">.</i><i class="f">isClosed</i><i class="p">(</i><i class="p">)</i> <i class="p">&amp;&amp;</i> <i class="p">!</i>willBeDeleted <i class="p">{</i>
+		<i class="k">return</i> orbs<i class="p">.</i><i class="f">deleteIn</i><i class="p">(</i>ctx<i class="p">,</i> orb<i class="p">.</i>Name<i class="p">,</i> time<i class="p">.</i>Hour<i class="p">)</i>
 	<i class="p">}</i>
-	<i class="k">if</i> <i class="p">!</i>ticket<i class="p">.</i><i class="f">isClosed</i><i class="p">(</i><i class="p">)</i> <i class="p">&amp;&amp;</i> orb<i class="p">.</i><i class="f">WillBeDeleted</i><i class="p">(</i><i class="p">)</i> <i class="p">{</i> <i class="c">// it was opened again</i>
-		<i class="k">return</i> orb<i class="p">.</i><i class="f">Keep</i><i class="p">(</i>ctx<i class="p">)</i>
+	<i class="k">if</i> <i class="p">!</i>ticket<i class="p">.</i><i class="f">isClosed</i><i class="p">(</i><i class="p">)</i> <i class="p">&amp;&amp;</i> willBeDeleted <i class="p">{</i> <i class="c">// it was opened again</i>
+		<i class="k">return</i> orbs<i class="p">.</i><i class="f">keep</i><i class="p">(</i>ctx<i class="p">,</i> orb<i class="p">.</i>Name<i class="p">)</i>
 	<i class="p">}</i>
 	<i class="k">return</i> <i class="k">nil</i>
 <i class="p">}</i>
 
 <i class="c">// startAgent makes the orb and returns when the agent has begun.</i>
-<i class="k">func</i> <i class="f">startAgent</i><i class="p">(</i>ctx context<i class="p">.</i>Context<i class="p">,</i> orbs <i class="p">*</i>client<i class="p">.</i>Client<i class="p">,</i> ticket Ticket<i class="p">)</i> <i class="n">error</i> <i class="p">{</i>
+<i class="k">func</i> <i class="f">startAgent</i><i class="p">(</i>ctx context<i class="p">.</i>Context<i class="p">,</i> orbs <i class="p">*</i>Orbs<i class="p">,</i> ticket Ticket<i class="p">)</i> <i class="n">error</i> <i class="p">{</i>
 	log<i class="p">.</i><i class="f">Printf</i><i class="p">(</i><i class="s">"%s: making %s"</i><i class="p">,</i> ticket<i class="p">.</i>Identifier<i class="p">,</i> ticket<i class="p">.</i><i class="f">orbName</i><i class="p">(</i><i class="p">)</i><i class="p">)</i>
-	orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Create</i><i class="p">(</i>ctx<i class="p">,</i> ticket<i class="p">.</i><i class="f">orbName</i><i class="p">(</i><i class="p">)</i><i class="p">)</i>
+	orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">create</i><i class="p">(</i>ctx<i class="p">,</i> ticket<i class="p">.</i><i class="f">orbName</i><i class="p">(</i><i class="p">)</i><i class="p">)</i>
 	<i class="k">if</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
 		<i class="k">return</i> err
 	<i class="p">}</i>
@@ -1962,11 +1968,13 @@ this machine is deleted when the ticket is closed.
 %s
 
 %s`</i><i class="p">,</i> ticket<i class="p">.</i>Identifier<i class="p">,</i> ticket<i class="p">.</i>Title<i class="p">,</i> ticket<i class="p">.</i>URL<i class="p">,</i> ticket<i class="p">.</i>Description<i class="p">)</i>
-	<i class="k">return</i> orb<i class="p">.</i><i class="f">StartInShell</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"claude"</i><i class="p">,</i> task<i class="p">)</i>
+	<i class="k">return</i> orbs<i class="p">.</i><i class="f">startInShell</i><i class="p">(</i>ctx<i class="p">,</i> orb<i class="p">.</i>Name<i class="p">,</i> <i class="s">"claude"</i><i class="p">,</i> task<i class="p">)</i>
 <i class="p">}</i></code></pre></figure>
 <p>These are the parts that use Orbchestra. <a href="https://github.com/alexeightsix/orbchestra/blob/main/examples/linear/main.go">The whole file</a> also reads the tickets. It is a sketch: its first lines say what it leaves out.</p>
-<p>Make a personal API key in Linear’s settings and a label called <code class="whole">orb</code>. Then, in the repository:</p>
-<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="a">LINEAR_API_KEY</i>=<i class="f">lin_api_...</i> go run ./examples/linear</span></code></pre></figure>
+<p>Make a personal API key in Linear’s settings and a label called <code class="whole">orb</code>. Then, in the repository (the client of the API is made by <code class="whole">go generate</code>, from <a href="openapi.json">openapi.json</a>):</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">cd</i> examples/linear</span>
+<span class="in"><i class="f">go</i> generate    <i class="c"># makes its client of the API</i></span>
+<span class="in"><i class="a">LINEAR_API_KEY</i>=<i class="f">lin_api_...</i> go run .</span></code></pre></figure>
 <p class="warn">Whoever can add the label or edit such a ticket tells the agent what to do, with every login that your orbs have.</p>
 <p>What the agent doesn’t push is lost with its orb. To keep one, remove the label, then run <code class="whole">orbs gc NAME --cancel</code>.</p>
 </div></section>

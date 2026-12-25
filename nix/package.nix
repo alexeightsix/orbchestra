@@ -18,6 +18,10 @@ buildGoModule {
   vendorHash = "sha256-7fW/nHJuXliwLK5nayYhfq9SQ2OUhXCTQRR5sIQ4o40=";
   excludedPackages = [ "examples" ]; # to read, not to install
 
+  # Without C, the daemon needs about 15 MB less on Linux: with it, each thread that calls C
+  # gets a memory arena of its own, and they stay.
+  env.CGO_ENABLED = 0;
+
   # The Rex plugin runs orbs by its full path.
   postInstall = ''
     mv $out/bin/orbchestra $out/bin/orbs # Go names it after the project

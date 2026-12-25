@@ -37,7 +37,7 @@ local function method(name, args, description, run)
   methods[name] = { description = description, args = args, run = function(_, a) return run(a) end }
 end
 
-method("list", {}, "All orbs. An orb has id, name, state (running, stopped, creating, updating, login, failed, stopping or destroying), url (to open when the state is login), error, priority (low, normal or high) and gc_left (seconds until it is destroyed, 0 if it isn't marked).",
+method("list", {}, "All orbs. An orb has id, name, state (running, stopped, creating, updating, login, failed, stopping, restarting or destroying), url (to open when the state is login), error, priority (low, normal or high) and gc_left (seconds until it is destroyed, 0 if it isn't marked).",
   function() return rex.json.array(api("GET", "orbs")) end)
 method("get", { name = "string", log = "integer?" }, "One orb, with the progress log of what is being done to it now, from line `log`.",
   function(a)
@@ -91,8 +91,10 @@ method("rename", { name = "string", new = "string" }, "Rename an orb.",
   function(a) return api("PATCH", orb(a.name), { name = a.new }) end)
 method("update", { name = "string" }, "Apply the newest NixOS config. Answers at once with the state updating: call get until it is running.",
   function(a) return api("POST", orb(a.name, "/update")) end)
-method("destroy", { name = "string" }, "Delete an orb and everything in it, for good.",
-  function(a) return api("DELETE", orb(a.name)) end)
+method("restart", { name = "string" }, "Stop an orb and start it again. It keeps its name, priority and mark.",
+  function(a) return api("POST", orb(a.name, "/restart")) end)
+method("destroy", { name = "string", force = "boolean?" }, "Delete an orb and everything in it, for good. One that runs is refused unless force is true.",
+  function(a) return api("DELETE", orb(a.name, a.force and "?force=true" or "")) end)
 method("priority", { name = "string", priority = "string", ["for"] = "string?" },
   "Set how much of the pool an orb gets beside others: low, normal or high. for is how long low or high lasts, such as 30m; without it, until it is changed.",
   function(a) return api("POST", orb(a.name, "/priority"), { priority = a.priority, ["for"] = a["for"] }) end)
@@ -108,8 +110,12 @@ method("exec", { name = "string", command = "array", root = "boolean?", timeout 
     if r.code then pcall(api, "POST", orb(a.name, "/exec/" .. started.id), { code = r.code }) end
     return { stdout = r.stdout, stderr = r.stderr, code = r.code, timed_out = r.timed_out or false }
   end)
-method("logs", { name = "string" }, "The log of how an orb was made or updated, also after it failed.",
-  function(a) return api("GET", orb(a.name, "/logs")) end)
+method("logs", { name = "string" }, "The log of how an orb was made or updated, also after it failed, as text in log.",
+  function(a)
+    local r = exec({ "env", "ORBS_CLIENT=rex-orbs", orbs, "api", "GET", "/v1/" .. orb(a.name, "/logs") }, 60)
+    if not r.ok then error((r.stderr:gsub("^orbs: ", ""):gsub("%s+$", "")), 0) end
+    return { log = r.stdout }
+  end)
 method("pool", {}, "The cores and MiB of memory that the orbs share, and what each one uses and may use.",
   function() return api("GET", "pool") end)
 method("config_get", {}, "All settings: key, type, value, default, set (false is the default), description, and any choices, min and max.",

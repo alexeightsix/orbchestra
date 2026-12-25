@@ -51,7 +51,7 @@ func (r *Runtime) sourcePlace(from string) (side, error) {
 
 func (p side) argv(command ...string) []string {
 	if p.via != "" {
-		return ssh(p.via, append([]string{"orbs", "run", p.orb}, command...)...)
+		return ssh(p.via, append([]string{"orbs", "exec", p.orb}, command...)...)
 	}
 	if p.orb == "" {
 		return append([]string{"sh", "-c", `cd "$HOME" && exec "$@"`, "--"}, command...)

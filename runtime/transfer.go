@@ -158,7 +158,7 @@ func (h *handover) makeOn(host string, o NewOrb) (orb Orb, err error) {
 	if err != nil {
 		return Orb{}, err
 	}
-	// The name is the first word of the last line: "orb-x is ready.", or only the name.
+	// The name is what the command prints, on the last line.
 	last := out[strings.LastIndex(strings.TrimSpace(out), "\n")+1:]
 	name := strings.Fields(last)
 	if len(name) == 0 {
@@ -168,7 +168,7 @@ func (h *handover) makeOn(host string, o NewOrb) (orb Orb, err error) {
 	var log []string
 	err = h.carry(to, func(line string) { log = append(log, line) })
 	if err != nil {
-		_, undo := driver.Run(ssh(host, "orbs", "destroy", to.orb)...)
+		_, undo := driver.Run(ssh(host, "orbs", "rm", "-f", to.orb)...)
 		return Orb{}, errors.Join(err, undo)
 	}
 	return Orb{Name: to.orb, State: "running", Log: log}, nil

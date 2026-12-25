@@ -257,7 +257,7 @@ func (r *Runtime) join(name string, j *job) {
 		if r.joinWithKey(name) == nil {
 			return
 		}
-		r.say(name, j, "The Tailscale key didn't work. They last 90 days at most: `orbs key` saves a new one.")
+		r.say(name, j, "The Tailscale key didn't work. They last 90 days at most: `orbs key set` saves a new one.")
 	}
 	r.quietly(name, "sh", "-c", `systemd-run --collect "$(command -v tailscale)" up --hostname="$1"`, "--", name)
 	sent := false

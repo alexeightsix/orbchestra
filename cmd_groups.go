@@ -864,11 +864,12 @@ func apiCommand() *cobra.Command {
 			if len(args) > 2 {
 				body = json.RawMessage(args[2])
 			}
-			var answer json.RawMessage
-			err := call(args[0], args[1], body, &answer)
-			if err == nil {
-				fmt.Println(string(answer))
+			res, err := open(strings.ToUpper(args[0]), args[1], body)
+			if err != nil {
+				return err
 			}
+			defer res.Body.Close()
+			_, err = io.Copy(os.Stdout, res.Body) // as the API answers: JSON, or the text of a log
 			return err
 		},
 	}

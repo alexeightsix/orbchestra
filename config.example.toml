@@ -20,7 +20,7 @@ uid = 501
 # What a new shell runs first. Leaving it gives you the shell.
 # open = "claude"
 
-# Puts each orb on your tailnet by its name. `orbs key` saves a key for it; without one
+# Puts each orb on your tailnet by its name. `orbs key set` saves a key for it; without one
 # you open a link for each orb.
 tailscale = false
 
@@ -38,7 +38,7 @@ pattern = "{adjective}-{noun}" # also {number}, {date} and text: "fix-{noun}", "
 # adjectives = ["red", "blue"] # your own words instead of the built-in ones
 # nouns = ["fox", "owl"]
 
-# Who did what, in ~/.local/state/orbs/logs/api.log: `orbs logs --api`.
+# Who did what, in ~/.local/state/orbs/logs/api.log: `orbs events`.
 [log]
 size = 20 # MB in a file
 files = 5 # how many stay

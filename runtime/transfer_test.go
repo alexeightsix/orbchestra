@@ -210,8 +210,8 @@ func TestSessionMovesToAnotherHost(t *testing.T) {
 	write(t, filepath.Join(bin, "ssh"), "#!/bin/sh\nwhile [ \"$1\" != -- ]; do shift; done\nshift 2\nexec sh -c \"$1\"\n")
 	write(t, filepath.Join(bin, "orbs"), `#!/bin/sh
 case $1 in
-create) mkdir -p "`+s.dir+`/orb-far" && echo "orb-far is ready." ;;
-run) shift; home="`+s.dir+`/$1"; shift; cd "$home" && HOME="$home" exec "$@" ;;
+create) mkdir -p "`+s.dir+`/orb-far" && echo orb-far ;;
+exec) shift; home="`+s.dir+`/$1"; shift; cd "$home" && HOME="$home" exec "$@" ;;
 esac
 `)
 	os.Chmod(filepath.Join(bin, "ssh"), 0o755)

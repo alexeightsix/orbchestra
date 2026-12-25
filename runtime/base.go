@@ -8,7 +8,7 @@ import (
 // Base is the machine that all orbs are copied from.
 type Base struct {
 	Name      string     `json:"name" about:"The name of its machine in the driver."`
-	State     string     `json:"state" enum:"missing stopped running building" about:"missing: the next orb makes it. It runs only while it is built or changed."`
+	State     string     `json:"state" about:"missing, stopped, running or building. missing: the next orb makes it. It runs only while it is built or changed."`
 	ID        string     `json:"id" about:"Of its machine. Empty while it is missing."`
 	BuiltFrom string     `json:"built_from" about:"The flake, its configuration and the module that it was last built from. Empty if that never finished."`
 	BuiltAt   *time.Time `json:"built_at,omitempty" about:"When that finished."`

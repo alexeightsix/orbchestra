@@ -55,15 +55,22 @@ The first `create` takes a few minutes, later ones seconds.
 | `orbs` | All of it on one screen |
 | `orbs create [NAME]` | Make an orb; without a name it gets one, like `orb-velvet-comet` |
 | `orbs shell NAME` | Open its shell |
-| `orbs run NAME CMD...` | Run a command in it |
+| `orbs exec NAME CMD...` | Run a command in it |
+| `orbs run --rm CMD...` | Make an orb, run a command in it, delete it |
+| `orbs ssh NAME` | Open SSH to it |
+| `orbs cp app NAME:` | Copy a folder into it; `orbs cp NAME:app .` takes one out |
 | `orbs move --from-host [NEW]` | The coding session of this folder goes on in a new orb |
 | `orbs clone NAME [NEW]` | Another orb goes on with an orb's coding session |
-| `orbs list` | The orbs |
-| `orbs top` | What each one uses, live |
+| `orbs ls` | The orbs |
+| `orbs stats -f` | What each one uses, live |
 | `orbs priority NAME high --for 30m` | A bigger part of the pool, for a time |
-| `orbs logs NAME` | How it was made, also when it is gone |
-| `orbs gc NAME --in 2h` | Destroy it later |
-| `orbs destroy NAME` | Delete it and everything in it, now |
+| `orbs logs -f NAME` | How it was made, also when it is gone |
+| `orbs gc NAME --in 2h` | Delete it later |
+| `orbs rm NAME` | Delete it and everything in it, now (`-f` if it runs) |
+
+Groups have the same verbs: `orbs base ls`, `orbs pool inspect`, `orbs config ls`, `orbs prompt
+get`, `orbs session ls`, `orbs system info`. `orbs COMMAND --help` shows each one.
+Completion for zsh, bash and fish comes with the Nix package: `orbs completion zsh` makes it by hand.
 
 [All commands](https://alexeightsix.github.io/orbchestra/#commands)
 
@@ -89,7 +96,7 @@ The first `create` takes a few minutes, later ones seconds.
 
 2. `orbs config set module '~/.config/orbs/orb.nix'`
 
-New orbs have it. For one that exists: `orbs update NAME`.
+New orbs have it. For one that exists: `orbs rebuild NAME`.
 [More, and with a flake](https://alexeightsix.github.io/orbchestra/#machine)
 
 Before you copy a login into an orb, read
@@ -128,7 +135,7 @@ dofile("/run/current-system/sw/share/orbs/rex/orbs.lua")
 dofile(os.getenv("HOME") .. "/.nix-profile/share/orbs/rex/orbs.lua")
 ```
 
-Keep this running, only once, beside `orbs serve`:
+Keep this running, only once, beside `orbs system serve`:
 
 ```sh
 rex do ~/.nix-profile/share/orbs/rex/watch.lua --all
@@ -155,7 +162,7 @@ rex do ~/.nix-profile/share/orbs/rex/watch.lua --all
 
    ```sh
    ssh you@HOST rex list
-   ssh you@HOST orbs list
+   ssh you@HOST orbs ls
    ```
 
 An agent can then do on the host whatever you can.
@@ -177,7 +184,7 @@ Everything goes through an [HTTP API](https://alexeightsix.github.io/orbchestra/
 socket. There is no client library: make one for your language from the OpenAPI document.
 
 ```sh
-orbs schema > openapi.json    # or download it from the site
+orbs system schema > openapi.json    # or download it from the site
 ```
 
 Give it to a generator, and tell the client's HTTP library to connect to the socket,

@@ -52,7 +52,7 @@ open)
   esac
   ;;
 orb) [ "${FAKE_ORB_UP:-}" != 1 ] || echo Running ;;
-orbs) [ "$1" != list ] || [ -z "${FAKE_ORBS:-}" ] || echo "$FAKE_ORBS" ;;
+orbs) [ "$1" != ls ] || [ -z "${FAKE_ORBS:-}" ] || case $2 in -q) echo "${FAKE_ORBS%% *}" ;; *) echo "$FAKE_ORBS" ;; esac ;;
 installer) mkdir /Applications/Tailscale.app ;;
 curl)
   for url; do :; done
@@ -207,7 +207,7 @@ reset
 run --yes
 export FAKE_ORBS='t-one running'
 input='y\nn\nn\nn\nn\nn\n' t "uninstall, with no" run --uninstall
-t "  keeps the orbs" not used '^orbs destroy'
+t "  keeps the orbs" not used '^orbs rm'
 t "  keeps the apps" exists /Applications/OrbStack.app /Applications/Rex.app /Applications/Tailscale.app
 t "  keeps Nix" exists /nix/nix-installer
 t "  removes the agents" gone ~/Library/LaunchAgents/dev.orbs.daemon.plist
@@ -217,7 +217,7 @@ reset
 run --yes
 export FAKE_ORBS='t-one running'
 input=$all_yes t "uninstall, with yes" run --uninstall
-t "  destroys the orbs" used '^orbs destroy t-one'
+t "  destroys the orbs" used '^orbs rm -f t-one'
 t "  moves the apps to the Trash" gone /Applications/OrbStack.app /Applications/Rex.app /Applications/Tailscale.app
 t "  has them in the Trash" test "$(find ~/.Trash -type d -name "*.app" | wc -l)" = 3
 t "  removes Nix" gone /nix/nix-installer

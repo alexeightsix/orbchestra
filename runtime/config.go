@@ -12,7 +12,7 @@ import (
 )
 
 // Config is ~/.config/orbs/config.toml. Its fields are all the settings there are: from
-// these and their tags come the defaults, `orbs config` and the checks (settings.go).
+// these and their tags come the defaults, `orbs config ls` and the checks (settings.go).
 type Config struct {
 	Driver         string            `about:"What runs the machines. The first one installed if not set. Applies when the daemon restarts."`
 	Flake          string            `match:"^[^-\\s]\\S*$" about:"The flake with a NixOS configuration for the machines."`
@@ -82,7 +82,7 @@ func LoadConfig() (Config, error) {
 
 func configPath(name string) string { return expand("~/.config/orbs/" + name) }
 
-// KeyPath is where `orbs key` saves the Tailscale key.
+// KeyPath is where `orbs key set` saves the Tailscale key.
 func KeyPath() string { return configPath("tailscale-key") }
 
 func statePath(name string) string { return expand("~/.local/state/orbs/" + name) }

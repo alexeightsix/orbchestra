@@ -289,7 +289,7 @@ func (r *Runtime) followAPILog(f logFilter) streamed {
 // LogFile says what is in the folder of logs.
 type LogFile struct {
 	Name    string    `json:"name" about:"What the log is called: an orb, nixos-base, daemon or api."`
-	Kind    string    `json:"kind" enum:"orb base daemon api" about:"Whose log it is."`
+	Kind    string    `json:"kind" about:"Whose log it is: orb, base, daemon or api."`
 	Size    int64     `json:"size" about:"In bytes, with the older files of the log."`
 	Updated time.Time `json:"updated" about:"When the last line was added."`
 	Gone    bool      `json:"gone" about:"An orb that doesn't exist any more: only its log is kept, for 30 days after the last line."`

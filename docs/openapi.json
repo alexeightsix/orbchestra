@@ -61,13 +61,7 @@
             "type": "string"
           },
           "state": {
-            "description": "missing: the next orb makes it. It runs only while it is built or changed.",
-            "enum": [
-              "missing",
-              "stopped",
-              "running",
-              "building"
-            ],
+            "description": "missing, stopped, running or building. missing: the next orb makes it. It runs only while it is built or changed.",
             "type": "string"
           }
         },
@@ -170,13 +164,7 @@
             "type": "boolean"
           },
           "kind": {
-            "description": "Whose log it is.",
-            "enum": [
-              "orb",
-              "base",
-              "daemon",
-              "api"
-            ],
+            "description": "Whose log it is: orb, base, daemon or api.",
             "type": "string"
           },
           "name": {

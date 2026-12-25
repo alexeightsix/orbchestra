@@ -147,7 +147,7 @@ func findSetting(all []Setting, key string) (Setting, error) {
 			return entry(s, path[1]), nil
 		}
 	}
-	return Setting{}, fail(400, "There is no setting %q. `orbs config` lists them.", key)
+	return Setting{}, fail(400, "There is no setting %q. `orbs config ls` lists them.", key)
 }
 
 func parseKey(key string) (toml.Key, error) {

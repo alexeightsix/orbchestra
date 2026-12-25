@@ -8,33 +8,50 @@ same as `orb-helper-1`.
 
     orbs create demo                      # shows the progress, returns when it can be used
     orbs create                           # without a name: prints the one it got, orb-velvet-comet
-    orbs run demo uname -a                # one command, as the orb's user, in its home
-    orbs run demo sh -c 'cd app && make'  # sh for anything with cd, &&, | or >
-    orbs list --json
-    orbs destroy demo                     # deletes it and everything in it, without asking
+    orbs exec demo uname -a               # one command, as the orb's user, in its home
+    orbs exec demo sh -c 'cd app && make' # sh for anything with cd, &&, | or >
+    orbs run --rm uname -a                # makes an orb, runs the command in it, deletes the orb
+    orbs ls --format json
+    orbs rm demo                          # deletes it and everything in it, without asking
+    orbs rm $(orbs ls -q)                 # all of them; an orb that runs needs -f
 
 `create` waits until the orb is ready: some seconds, but minutes for the first one ever and
 after a change of the config. If it fails it says why, and leaves no machine. A command that
-changes something prints one line when it is done, such as "Deleted orb-demo." `orbs run`
-starts a stopped orb. `orbs shell` needs a terminal: use `run`.
+changes something prints the name of what it changed, and nothing else. `orbs exec` starts a
+stopped orb. `orbs shell` needs a terminal: use `exec`. Several names at once work for most
+commands: `orbs stop a b c`.
+
+`exec` and `run` end with the command's own exit status. 125 is orbs itself that failed, 126 a
+program that can't be run, 127 one that isn't found.
 
 In a script: `name=$(orbs create)`, or `orbs create --pattern 'fix-{noun}'`. The setting
 `names.pattern` is for all of them.
 
 ## Files
 
-    tar -cf - app | orbs run demo tar -xf -            # a folder into the orb's home
-    orbs run demo cat app/result.txt > result.txt      # a file out
+    orbs cp app demo:                      # a folder into the orb's home
+    orbs cp demo:app/result.txt .          # a file out, into this folder
+    orbs exec demo cat app/result.txt > result.txt     # the same, through a command
 
 Get code out with `git push` from the orb, or a file at a time as above. **What is neither
 pushed nor copied out is lost when the orb is destroyed.**
+
+## SSH
+
+    orbs ssh demo                         # a shell, as the orb's user
+    orbs ssh demo -L 8080:localhost:8080  # ssh's own flags go on: here a port of the orb on this one
+    orbs ssh demo ls -l                   # everything after the name goes to ssh
+    orbs ssh --config >> ~/.ssh/config    # then `ssh orb-demo`, scp, rsync and editors work too
+
+It reaches the orb at the address that the driver gives it, or over Tailscale. The host key
+is the one that the daemon read in the orb itself.
 
 ## Give the agent in it a task
 
 If Claude Code is installed and logged in there, this runs one task without a terminal, and
 returns when it is done:
 
-    orbs run demo claude -p "Run the tests in ~/app and fix what fails"
+    orbs exec demo claude -p "Run the tests in ~/app and fix what fails"
 
 It has none of your context: say everything it needs. Someone who opens `orbs shell demo` gets
 what the setting `open` says (`orbs config get open`).
@@ -44,6 +61,7 @@ what the setting `open` says (`orbs config get open`).
     orbs move --from-host demo           # the session of the folder you are in, from the host into an orb
     orbs clone demo try-again            # another orb goes on with the newest session in demo; demo goes on too
     orbs move demo new-home              # the same, then the agent in demo ends and demo stops
+    orbs session ls demo                 # the sessions that there are
 
 The new orb gets the conversation and the project folder, with git history, branch and changes
 that are not committed, and the agent goes on in its shell. What git ignores is left out: the
@@ -53,20 +71,22 @@ choose more; the options of `create` work too. Only Claude Code and Codex are su
 
 ## States and logs
 
-    orbs list                             # each orb and its state
+    orbs ls                               # each orb and its state
     orbs wait demo                        # until it can be used
     orbs logs demo                        # how it was made and updated, also when it is gone
-    orbs update demo                      # applies the current config to it
+    orbs logs -f --since 10m demo         # goes on with each new line; also -n 50 for the last 50
+    orbs rebuild demo                     # applies the current config to it
+    orbs restart demo                     # stops it and starts it again; it keeps its name and priority
 
 - `running`, `stopped`: ready. `login`: ready, but not on Tailscale until the user opens a
   link; go on without it.
-- `creating`, `updating`, `stopping`, `destroying`: wait.
+- `creating`, `updating`, `stopping`, `restarting`, `destroying`: wait.
 - `failed`: it couldn't be made and is already removed. Read the logs, then create it again.
 
 ## Who did what
 
-    orbs logs --api                       # every call that changed something or failed
-    orbs logs --api --orb demo --since 2h # also --by claude, --failed, --all (reads too), -f
+    orbs events                           # every call that changed something or failed
+    orbs events --filter orb=demo --since 2h   # also --filter by=claude, --filter failed=true, -a (reads too), -f
 
 It has the commands that were run, with what looks like a secret hidden. Still, give secrets on
 stdin or in a file, not in a command. It can't see who uses `orb` or `incus` directly, nor what
@@ -79,7 +99,7 @@ itself, not a proof.
     orbs gc demo --cancel                 # keep it
 
 The user gets a notification of both. It waits until no terminal in the orb was used for 10
-minutes; a tab that is only open doesn't count, and neither does an `orbs run` without a
+minutes; a tab that is only open doesn't count, and neither does an `orbs exec` without a
 terminal. Mark an orb when its work is done.
 
 ## From a program
@@ -88,11 +108,12 @@ The same as JSON. Errors go to stderr, with exit status 1.
 
     orbs api POST /v1/orbs '{"name":"demo"}'      # answers at once: ask until it isn't "creating"
     orbs api GET /v1/orbs/orb-demo                # state, error, log
+    orbs api GET '/v1/orbs/orb-demo/logs?follow=true'   # the log as a stream, until you close it
     orbs api GET /v1/orbs
     orbs api POST /v1/orbs/orb-demo/stop
     orbs api DELETE /v1/orbs/orb-demo
 
-`orbs schema` prints the whole API as an OpenAPI document. `GET /v1/config` describes the
+`orbs system schema` prints the whole API as an OpenAPI document. `GET /v1/config` describes the
 settings: types, defaults, ranges and what is in effect.
 
 ## Tools in every orb
@@ -102,14 +123,14 @@ module, such as `{ pkgs, ... }: { environment.systemPackages = [ pkgs.ripgrep ];
 
     orbs config set module '~/.config/orbs/orb.nix'   # a .nix file, or a folder with default.nix
 
-New orbs have what is in it, others after `orbs update`. It is the user's: ask before you
+New orbs have what is in it, others after `orbs rebuild`. It is the user's: ask before you
 change it.
 
 ## Cores and memory
 
-    orbs api GET /v1/pool                 # what is shared, used and free, and each orb's limits
-    orbs config set orbstack.cpu 8        # cores that all orbs share
-    orbs config set orbstack.memory 16384 # MiB
+    orbs pool inspect                     # what is shared, used and free, and each orb's limits
+    orbs stats                            # what each orb uses and may use
+    orbs pool set --cores 8 --memory 16384   # cores and MiB that all orbs share
 
 With the driver Incus it is `incus.cpu` and `incus.memory`. Less applies within seconds. More
 does too, up to what the driver has: OrbStack itself only grows when it restarts, and `waiting`
@@ -128,7 +149,7 @@ if the user gave you SSH to the host: `ssh HOST orbs priority $(hostname) high -
 
 Change the size of the pool only when your task needs it. Tell the user, leave the host enough to stay usable,
 and put it back when you are done: set the `configured` numbers that the pool showed before.
-On OrbStack `orbs config unset` does not do that, it keeps the size that was set last.
+On OrbStack `orbs config unset orbstack.cpu` does not do that, it keeps the size that was set last.
 
 ## Rules
 

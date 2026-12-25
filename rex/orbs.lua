@@ -131,7 +131,7 @@ action("orb_destroy", "Destroy Orb…", "delete remove", function(ctx)
     title = "Destroy " .. orb.name .. " and everything in it?",
     items = { { id = "no", title = "Keep it" }, { id = "yes", title = "Destroy " .. orb.name } },
   }
-  if sure == "yes" then api(ctx, "DELETE", "/v1/orbs/" .. orb.name) end
+  if sure == "yes" then api(ctx, "DELETE", "/v1/orbs/" .. orb.name .. "?force=true") end
 end)
 
 -- A time that someone picks or types, such as 30m. first are items to put before the times.
@@ -244,7 +244,7 @@ local function panel(ctx, label, bounds, ...)
       end
     end
   end
-  run(ctx, "list") -- says why, if there are no orbs to show here
+  run(ctx, "ls") -- says why, if there are no orbs to show here
   -- Enter in the full UI goes to the orb's tab. The script for it is in the package,
   -- next to the orbs of the machine this runs on.
   local start = [[bin=$(readlink -f "$(command -v "$0")")

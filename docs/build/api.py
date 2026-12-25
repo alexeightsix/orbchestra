@@ -3,42 +3,60 @@ import html, json, re
 
 # The same as a command, by operationId.
 TWINS = {
-    "listOrbs": "orbs list --json",
+    "listOrbs": "orbs ls --format json",
     "createOrb": "orbs create fix-login",
-    "listSessions": "orbs api GET '/v1/sessions?orb=orb-fix-login'",
-    "cloneSession": "orbs clone fix-login try-again",
-    "moveSession": "orbs move --from-host fix-login",
-    "getOrb": "orbs api GET /v1/orbs/fix-login",
+    "pruneOrbs": "orbs prune",
+    "listSessions": "orbs session ls fix-login",
+    "cloneSession": "orbs session clone fix-login try-again",
+    "moveSession": "orbs session move --from-host fix-login",
+    "getOrb": "orbs inspect fix-login",
     "renameOrb": "orbs rename fix-login fix-logout",
-    "deleteOrb": "orbs destroy fix-login",
+    "deleteOrb": "orbs rm fix-login",
     "startOrb": "orbs start fix-login",
     "stopOrb": "orbs stop fix-login",
-    "updateOrb": "orbs update fix-login",
+    "restartOrb": "orbs restart fix-login",
+    "updateOrb": "orbs rebuild fix-login",
     "attachOrb": "orbs shell fix-login",
-    "runInOrb": "orbs run fix-login uname -a",
+    "runInOrb": "orbs exec fix-login uname -a",
+    "copyOrb": "orbs cp app fix-login:",
+    "endRun": "orbs exec fix-login uname -a  # does it by itself",
+    "sshOrb": "orbs ssh fix-login",
+    "getSSHConfig": "orbs ssh --config",
+    "listLogs": "orbs logs --list",
     "orbLog": "orbs logs fix-login",
+    "baseLog": "orbs base logs",
+    "daemonLog": "orbs system logs",
+    "apiLog": "orbs events --filter orb=fix-login --since 2h",
     "setPriority": "orbs priority fix-login high --for 30m",
     "deleteOrbLater": "orbs gc fix-login --in 2h",
     "keepOrb": "orbs gc fix-login --cancel",
     "suggestName": "orbs api GET /v1/name",
-    "getPool": "orbs api GET /v1/pool",
-    "listSettings": "orbs config --json",
+    "getPool": "orbs pool inspect",
+    "changePool": "orbs pool set --cores 8",
+    "getBase": "orbs base inspect",
+    "buildBase": "orbs base build",
+    "deleteBase": "orbs base rm",
+    "getSystem": "orbs system info",
+    "listSettings": "orbs config ls --format json",
     "changeSetting": "orbs config set orbstack.cpu 8",
-    "getPrompt": "orbs prompt show",
+    "getPrompt": "orbs prompt get",
     "setPrompt": "orbs prompt set FILE",
-    "resetPrompt": "orbs prompt reset",
-    "getAgentPrompt": "orbs prompt show --for claude",
-    "setAgentPrompt": "orbs prompt set FILE --for claude",
-    "resetAgentPrompt": "orbs prompt reset --for claude",
-    "apiLog": "orbs logs --api --orb fix-login --since 2h",
-    "saveTailscaleKey": "orbs key",
-    "endRun": "orbs run fix-login uname -a  # does it by itself",
-    "getSchema": "orbs schema",
+    "resetPrompt": "orbs prompt unset",
+    "getAgentPrompt": "orbs prompt get --agent claude",
+    "setAgentPrompt": "orbs prompt set FILE --agent claude",
+    "resetAgentPrompt": "orbs prompt unset --agent claude",
+    "saveTailscaleKey": "orbs key set",
+    "deleteTailscaleKey": "orbs key rm",
+    "getSchema": "orbs system schema",
 }
 
 # What the curl example sends.
 BODIES = {
     "createOrb": {"name": "fix-login"},
+    "pruneOrbs": {"filter": ["name=fix"], "dry_run": True},
+    "copyOrb": {"path": "app"},
+    "changePool": {"cores": 8},
+    "buildBase": {},
     "cloneSession": {"from": "orb-fix-login", "name": "try-again"},
     "moveSession": {"from": "orb-fix-login", "name": "fix-login-2"},
     "renameOrb": {"name": "fix-logout"},
@@ -54,7 +72,8 @@ BODIES = {
 
 # Values that look real, by the name of the field. A field without one gets a value of its type.
 SAMPLES = {
-    "address": "100.101.102.103", "argv": ["ssh", "-t", "orb-fix-login"], "busy": "Xcode", "busy_app": "Xcode", "busy_cpu": 2, "block": "orb-fix-login", "choices": ["low", "normal", "high"],
+    "address": "100.101.102.103", "filter": ["state=stopped"], "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLE", "config": "Host orb-*\n  User orb", "uptime": 300,
+    "built_from": "github:alexeightsix/orbchestra#orbstack", "built_at": "2026-05-04T15:00:00Z", "kind": "orb", "size": 4096, "updated": "2026-05-04T15:30:00Z", "orbs": ["orb-fix-login"], "up": True, "socket": "~/.local/state/orbs/api.sock", "driver": "orbstack", "argv": ["ssh", "-t", "orb-fix-login"], "busy": "Xcode", "busy_app": "Xcode", "busy_cpu": 2, "block": "orb-fix-login", "choices": ["low", "normal", "high"],
     "client": "orbs", "code": 0, "command": ["uname", "-a"], "cores": 4, "default": 0, "description": "Cores for all orbs.",
     "error": "the build failed", "from": "macbook", "gc_at": "2026-05-04T17:30:00Z", "gc_left": 7200,
     "id": "3f9c1e5a-7c1d-4b0e-9a61-0c2d5e8b7a42", "job": "7f3a9c2e", "key": "orbstack.cpu", "log": (["building the machine"], "building the machine\nready"),
@@ -209,8 +228,11 @@ class Docs:
 
     def calls(self):
         out = ""
-        order = [(p, m) for p in sorted(self.spec["paths"], key=lambda p: (["orbs", "pool", "config", "prompt", "schema"].index(p.split("/")[2]) if p.split("/")[2] in ("orbs", "pool", "config", "prompt", "schema") else 3.5, p.count("/"), p))
-                 for m in METHODS if m in self.spec["paths"][p]]
+        groups = ["orbs", "sessions", "base", "logs", "pool", "config", "prompt", "key", "system", "schema"]
+        def place(path):
+            group = path.split("/")[2]
+            return (groups.index(group) if group in groups else len(groups), path.count("/"), path)
+        order = [(p, m) for p in sorted(self.spec["paths"], key=place) for m in METHODS if m in self.spec["paths"][p]]
         for path, method in order:
             out += self.call(method, path, self.spec["paths"][path][method])
         return out

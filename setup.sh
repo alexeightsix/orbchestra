@@ -519,7 +519,7 @@ daemon_plan() {
 }
 install_daemon() {
   if [ $os = mac ]; then
-    agent daemon "orbs serve"
+    agent daemon "orbs system serve"
     return
   fi
   # Through env, which SELinux knows as one of the system's programs.
@@ -530,7 +530,7 @@ Wants=network-online.target
 After=network-online.target incus.service incus-startup.service
 
 [Service]
-ExecStart=/usr/bin/env orbs serve
+ExecStart=/usr/bin/env orbs system serve
 Environment=PATH=$paths
 User=$me
 SupplementaryGroups=incus-admin
@@ -772,16 +772,15 @@ undo() {
 }
 
 undo_orbs() {
-  local all orbs o
+  local orbs o
   have orbs || return 0
-  all=$(orbs list 2>/dev/null) || return 0
-  orbs=$(printf '%s\n' "$all" | awk 'NF { print $1 }')
+  orbs=$(orbs ls -q 2>/dev/null) || return 0
   [ -n "$orbs" ] || return 0
   echo
   echo "These orbs exist, with all that is in them:"
   printf '%s\n' "$orbs" | sed 's/^/  /'
   ask "Delete them for ever?" || return 0
-  for o in $orbs; do orbs destroy "$o"; done
+  for o in $orbs; do orbs rm -f "$o"; done
 }
 
 undo_services() {
@@ -984,7 +983,7 @@ update_rex() {
 # What the daemon makes in the background is lost with its restart.
 orbs_are_busy() {
   local all
-  all=$(orbs list 2>/dev/null) || return 1
+  all=$(orbs ls --format '{{.name}} {{.state}}' 2>/dev/null) || return 1
   printf '%s\n' "$all" | awk '$2 ~ /^(creating|updating|stopping|destroying)$/ { found = 1 } END { exit !found }'
 }
 
@@ -1022,7 +1021,7 @@ do_update() {
   now='checking that everything answers'
   printf '\n== Check\n'
   check "Nix" "Try: nix --version" nix --version
-  check "The daemon" "$daemon_hint" orbs list
+  check "The daemon" "$daemon_hint" orbs ls
   ! have rex || check "Rex's server" "Try: rex server status" rex --autostart=false ls
   [ -z "$bad" ] || stop "something doesn't answer." "look where the line above says."
   echo "Done."
@@ -1122,14 +1121,14 @@ check "Nix" "Try: nix --version" nix --version
 if [ $os = mac ]; then
   if orb_up; then
     echo "  works      OrbStack"
-    check "The daemon" "$daemon_hint" orbs list
+    check "The daemon" "$daemon_hint" orbs ls
   else
     echo "  waits      OrbStack and the daemon, for you to open OrbStack"
     later "Open OrbStack once and accept its terms. The daemon then starts by itself."
   fi
 else
   check "Incus" "Try: incus list" in_group incus query /1.0
-  check "The daemon" "$daemon_hint" orbs list
+  check "The daemon" "$daemon_hint" orbs ls
 fi
 if [ -n "$with_rex" ]; then
   if [ $os = mac ]; then
@@ -1152,10 +1151,10 @@ if [ -n "$with_tailscale" ]; then
   if [ ! -e "$HOME/.config/orbs/tailscale-key" ]; then
     echo
     echo "With a key, each orb joins your tailnet by itself. Without one, orbs work, but aren't on it."
-    if [ -t 0 ] && [ -z "$bad" ] && ask "Make and save a key now?" && orbs key && orbs config set tailscale true; then
+    if [ -t 0 ] && [ -z "$bad" ] && ask "Make and save a key now?" && orbs key set && orbs config set tailscale true; then
       echo "Each new orb joins your tailnet."
     else
-      later "To put orbs on your tailnet: orbs key, then: orbs config set tailscale true"
+      later "To put orbs on your tailnet: orbs key set, then: orbs config set tailscale true"
     fi
   fi
 fi

@@ -27,13 +27,13 @@ local function log(what, err) rex.log("warn", what .. ": " .. tostring(err)) end
 
 local down
 local function list()
-  local r, err = rex.exec({ orbs, "list", "--json" }, { timeout = 25 })
+  local r, err = rex.exec({ orbs, "api", "GET", "/v1/orbs" }, { timeout = 25 })
   if r and r.ok then
     down = nil
     return rex.json.decode(r.stdout)
   end
   err = err or r.stderr
-  if err ~= down then log("orbs list", err) end
+  if err ~= down then log("orbs api GET /v1/orbs", err) end
   down = err
 end
 

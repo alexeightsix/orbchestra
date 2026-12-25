@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/alexeightsix/orbs/driver"
+	"github.com/alexeightsix/orbchestra/driver"
 )
 
 var notifyFailed sync.Once

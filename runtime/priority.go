@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"log"
+	"maps"
 	"os"
 	"time"
 )
@@ -114,12 +115,36 @@ func (r *Runtime) keepPriority(id string, p priority) error {
 	if p.Level != "normal" {
 		r.priorities[id] = p.from(now)
 	}
-	for id, p := range r.priorities {
-		if p.at(now).Level == "normal" {
+	return writeJSON("priorities.json", r.priorities)
+}
+
+// endPriorities forgets those that are over.
+func (r *Runtime) endPriorities(now time.Time) {
+	r.mu.Lock()
+	over := maps.Clone(r.priorities)
+	r.mu.Unlock()
+	maps.DeleteFunc(over, func(_ string, p priority) bool { return p.at(now).Level != "normal" })
+	if len(over) == 0 || !r.driver.Up() {
+		return
+	}
+	machines, err := r.driver.Machines()
+	if err != nil {
+		return
+	}
+	for id, p := range over {
+		r.mu.Lock()
+		same := r.priorities[id] == p
+		if same {
 			delete(r.priorities, id)
+			err = writeJSON("priorities.json", r.priorities)
+		}
+		r.mu.Unlock()
+		for _, m := range machines {
+			if same && m.ID == id {
+				r.did(LogLine{Operation: "priorityEnded", Orb: m.Name, Params: map[string]string{"priority": p.Level}}, err)
+			}
 		}
 	}
-	return writeJSON("priorities.json", r.priorities)
 }
 
 // SetPriority replaces the orb's priority, and its end.

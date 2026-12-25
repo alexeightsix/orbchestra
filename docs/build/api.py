@@ -27,6 +27,9 @@ TWINS = {
     "getAgentPrompt": ("orbs prompt show --for claude", 'prompt, err := orbs.AgentPrompt(ctx, "claude")'),
     "setAgentPrompt": ("orbs prompt set FILE --for claude", 'err := orbs.SetAgentPrompt(ctx, "claude", text)'),
     "resetAgentPrompt": ("orbs prompt reset --for claude", 'err := orbs.ResetAgentPrompt(ctx, "claude")'),
+    "apiLog": ("orbs logs --api --orb fix-login --since 2h", 'orb := "fix-login"\nlines, err := orbs.APILog(ctx, api.APILogParams{Orb: &orb})'),
+    "saveTailscaleKey": ("orbs key", "err := orbs.SaveTailscaleKey(ctx, key)"),
+    "endRun": ("orbs run fix-login uname -a  # does it by itself", 'output, err := orb.Run(ctx, "uname", "-a") // does it by itself'),
     "getSchema": ("orbs schema", "document, err := orbs.Schema(ctx)"),
 }
 
@@ -38,6 +41,8 @@ BODIES = {
     "setPriority": {"priority": "high", "for": "30m"},
     "deleteOrbLater": {"in": "2h"},
     "changeSetting": {"key": "orbstack.cpu", "value": 8},
+    "saveTailscaleKey": {"tailscale_key": "tskey-auth-..."},
+    "endRun": {"code": 0},
     "setPrompt": {"text": "Be brief."},
     "setAgentPrompt": {"text": "Be brief."},
 }

@@ -1,6 +1,6 @@
-# Orbs, for coding agents
+# Orbchestra, for coding agents
 
-An orb is a disposable NixOS machine. You can install and break anything in it, and the host
+Orbchestra makes orbs, and its command is `orbs`. An orb is a disposable NixOS machine. You can install and break anything in it, and the host
 stays as it was. All names start with `orb-`. Every command takes both forms: `helper-1` is the
 same as `orb-helper-1`.
 
@@ -51,13 +51,24 @@ what the setting `open` says (`orbs config get open`).
 - `creating`, `updating`, `stopping`, `destroying`: wait.
 - `failed`: it couldn't be made and is already removed. Read the logs, then create it again.
 
+## Who did what
+
+    orbs logs --api                       # every call that changed something or failed
+    orbs logs --api --orb demo --since 2h # also --by claude, --failed, --all (reads too), -f
+
+It has the commands that were run, with what looks like a secret hidden. Still, give secrets on
+stdin or in a file, not in a command. It can't see who uses `orb` or `incus` directly, nor what
+happens inside an orb. The machine, the pane and the client's name are what the caller says of
+itself, not a proof.
+
 ## Destroy it later
 
     orbs gc demo --in 2h                  # destroyed then; an hour without --in
     orbs gc demo --cancel                 # keep it
 
-The user gets a notification of both. It waits while someone has `orbs shell` open, but not for
-`orbs run` or SSH: mark an orb when its work is done.
+The user gets a notification of both. It waits until no terminal in the orb was used for 10
+minutes; a tab that is only open doesn't count, and neither does an `orbs run` without a
+terminal. Mark an orb when its work is done.
 
 ## From a program
 

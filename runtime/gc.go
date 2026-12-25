@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alexeightsix/orbs/driver"
+	"github.com/alexeightsix/orbchestra/driver"
 )
 
 // An orb that someone marked is destroyed at the time of its mark. Nothing else ever is.
@@ -120,6 +120,7 @@ func (r *Runtime) collect(now, last time.Time) error {
 		case unseen:
 			if err = r.mark(id, &at, now.Add(grace)); err == nil {
 				warn(machines[i].Name, grace)
+				r.did(LogLine{Operation: "orbMarkMoved", Orb: machines[i].Name, Params: map[string]string{"in": grace.String()}}, nil)
 			}
 		default:
 			err = r.collectOne(id, machines[i].Name, at, now)
@@ -143,7 +144,10 @@ func (r *Runtime) collectOne(id, name string, at, now time.Time) error {
 	if err != nil || o.ID != id || o.State != "stopped" && r.attached(name) {
 		return nil // the next look tries again
 	}
-	if err := r.destroy(o); err != nil {
+	begun := time.Now()
+	err = r.destroy(o)
+	r.did(LogLine{Time: begun, Operation: "orbCollected", Orb: name}, err)
+	if err != nil {
 		note(name, "couldn't delete it: "+err.Error())
 		return r.mark(id, &at, now.Add(grace))
 	}
@@ -152,10 +156,12 @@ func (r *Runtime) collectOne(id, name string, at, now time.Time) error {
 	return nil
 }
 
-// dtach makes its socket executable while a terminal is attached.
-const attachedScript = `if [ -x .orbs-shell ]; then echo yes; else echo no; fi`
+// An open shell alone says little: Rex keeps a tab for each orb. So this looks at when something
+// was last typed or shown in any terminal of the orb, SSH too.
+const attachedScript = `found=$(find /dev/pts -name '[0-9]*' '(' -amin -10 -o -mmin -10 ')') || exit 1
+if [ -n "$found" ]; then echo yes; else echo no; fi`
 
-// attached says whether someone may have the orb's shell open: also when it doesn't answer.
+// attached says whether someone may be working in the orb: also when it doesn't answer.
 func (r *Runtime) attached(name string) bool {
 	out, err := driver.RunInput(10*time.Second, nil, r.driver.Argv(name, driver.As{}, "sh", "-c", attachedScript)...)
 	return err != nil || strings.TrimSpace(out) != "no"

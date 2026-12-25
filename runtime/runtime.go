@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/alexeightsix/orbs/driver"
+	"github.com/alexeightsix/orbchestra/driver"
 )
 
 const (
@@ -50,11 +50,14 @@ type Orb struct {
 	GCAt          *time.Time `json:"gc_at,omitempty" about:"When it is destroyed. Missing: it isn't marked."`
 	GCLeft        int        `json:"gc_left" about:"The same in seconds from now: 1 when it is due, 0 when it isn't marked."`
 	Notified      bool       `json:"notified" about:"The desktop showed a notification of how the last job ended, or that it needs a login. False again after 5 minutes, a rename or a new job."`
+	Job           string     `json:"job,omitempty" about:"What was last done to it, as the API log calls it. Gone 5 minutes after it ended."`
 	Log           []string   `json:"log,omitempty" about:"The output of what is being done to it now."`
 }
 
 // job is something slow being done to an orb.
 type job struct {
+	id              string // in the API log
+	begun           time.Time
 	state, url, err string
 	log             []string
 	priority        priority // for when it is made
@@ -74,11 +77,14 @@ type Runtime struct {
 	marks      map[string]time.Time   // when to destroy it, see gc.go
 	ending     map[string]string      // the state of those being stopped or destroyed
 	shown      *Pool
+	runs       map[string]run // commands that may still end, by ID
+	calls      callLog
+	places     places
 	base       sync.Mutex // one at a time builds or copies the base
 }
 
 func New(d driver.Driver) *Runtime {
-	r := &Runtime{driver: d, jobs: map[string]*job{}, held: map[string]*sync.Mutex{}, ending: map[string]string{},
+	r := &Runtime{driver: d, jobs: map[string]*job{}, held: map[string]*sync.Mutex{}, ending: map[string]string{}, runs: map[string]run{}, calls: callLog{lines: make(chan LogLine, 1000)},
 		priorities: readJSON[priority]("priorities.json"), marks: readJSON[time.Time]("gc.json")}
 	// Being made when the daemon last stopped, so never finished: Sweep removes them.
 	for _, name := range readUnfinished() {
@@ -188,7 +194,7 @@ func (r *Runtime) List() ([]Orb, error) {
 		if j.state != "" {
 			orbs[i].State = j.state
 		}
-		orbs[i].URL, orbs[i].Error, orbs[i].Notified, orbs[i].Log = j.url, j.err, j.notified, slices.Clone(j.log)
+		orbs[i].URL, orbs[i].Error, orbs[i].Notified, orbs[i].Job, orbs[i].Log = j.url, j.err, j.notified, j.id, slices.Clone(j.log)
 	}
 	now := time.Now()
 	for i, o := range orbs {
@@ -267,8 +273,8 @@ func (r *Runtime) Create(name, level, length string) (Orb, error) {
 	} else if exists {
 		return Orb{}, fail(409, "%s already exists.", name)
 	}
-	r.background(name, "creating", p, r.create)
-	return Orb{Name: name, State: "creating", Priority: p.Level, PriorityLeft: p.left(time.Now())}, nil
+	id := r.background(name, "creating", p, r.create)
+	return Orb{Name: name, Job: id, State: "creating", Priority: p.Level, PriorityLeft: p.left(time.Now())}, nil
 }
 
 func (r *Runtime) Destroy(name string) error {
@@ -425,7 +431,7 @@ func (r *Runtime) Update(name string) (Orb, error) {
 	if err != nil {
 		return o, err
 	}
-	r.background(name, "updating", priority{}, func(name string, j *job) error {
+	o.Job = r.background(name, "updating", priority{}, func(name string, j *job) error {
 		config, err := LoadConfig()
 		if err != nil {
 			return err
@@ -500,16 +506,22 @@ func (r *Runtime) Exec(name string, root bool, command []string) ([]string, erro
 	return r.driver.Argv(o.Name, driver.As{Root: root}, command...), nil
 }
 
-// background does work on an orb, for who holds it.
-func (r *Runtime) background(name, state string, p priority, work func(string, *job) error) {
-	j := &job{state: state, priority: p}
+// background does work on an orb, for who holds it. It returns the job's ID.
+func (r *Runtime) background(name, state string, p priority, work func(string, *job) error) (id string) {
+	j := &job{id: newID(), begun: time.Now(), state: state, priority: p}
 	r.mu.Lock()
 	r.jobs[name] = j
 	r.mu.Unlock()
 	record(name, fmt.Sprintf("\n== %s %s", time.Now().Format(time.DateTime), state))
 	go func() {
 		err := work(name, j)
-		if !r.current(name, j) { // destroyed
+		current := r.current(name, j)
+		result := err
+		if !current {
+			result = errors.New("destroyed meanwhile")
+		}
+		r.did(LogLine{Time: j.begun, Operation: map[string]string{"creating": "createEnded", "updating": "updateEnded"}[state], Orb: name, Job: j.id}, result)
+		if !current {
 			return
 		}
 		text, failed := "Ready.", "Couldn't be made: "
@@ -537,6 +549,7 @@ func (r *Runtime) background(name, state string, p priority, work func(string, *
 			j.state = "failed"
 		}
 	}()
+	return j.id
 }
 
 // current says that the job is still the orb's: not when that was destroyed.
@@ -566,6 +579,9 @@ func (r *Runtime) Sweep() {
 		for _, name := range names {
 			r.sweep(name)
 		}
+		r.endPriorities(time.Now())
+		r.watchConfig()
+		trimDaemonLog()
 		if time.Since(cleaned) > 24*time.Hour {
 			removeOldLogs()
 			cleaned = time.Now()
@@ -613,6 +629,7 @@ func (r *Runtime) removeRest(name string) error {
 		return err
 	}
 	note(name, "removed what was left of it")
+	r.did(LogLine{Operation: "orbCleaned", Orb: name}, nil)
 	return nil
 }
 

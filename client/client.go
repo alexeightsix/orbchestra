@@ -30,7 +30,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/alexeightsix/orbs/client/api"
+	"github.com/alexeightsix/orbchestra/client/api"
 )
 
 // This file has what the API's description can't say: the socket, errors, waiting for an orb
@@ -91,6 +91,7 @@ type checkedClient struct{ http http.Client }
 
 // Do sends a request.
 func (c *checkedClient) Do(request *http.Request) (*http.Response, error) {
+	request.Header.Set("Orbs-Client", "go-sdk") // for the API log
 	response, err := c.http.Do(request)
 	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED) {
 		return nil, ErrNotRunning
@@ -124,7 +125,7 @@ func (orb *Orb) Wait(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(300 * time.Millisecond):
+		case <-time.After(100 * time.Millisecond):
 		}
 	}
 }
@@ -132,36 +133,50 @@ func (orb *Orb) Wait(ctx context.Context) error {
 // Run runs a program in the orb, as its user in the home folder, and returns what it prints.
 // No shell reads the arguments. A stopped orb is started.
 func (orb *Orb) Run(ctx context.Context, program string, arguments ...string) (string, error) {
-	command, err := orb.Command(ctx, program, arguments...)
+	command, id, err := orb.command(ctx, api.RunInOrbJSONRequestBody{Command: append([]string{program}, arguments...)})
 	if err != nil {
 		return "", err
 	}
 	var problems bytes.Buffer
 	command.Stderr = &problems
 	output, err := command.Output()
+	if command.ProcessState != nil { // it was started
+		orb.reportEnd(ctx, id, command.ProcessState.ExitCode())
+	}
 	if err != nil {
 		return string(output), fmt.Errorf("%s in %s: %w: %s", program, orb.Name, err, bytes.TrimSpace(problems.Bytes()))
 	}
 	return string(output), nil
 }
 
+// reportEnd is for the daemon's API log, which can't see how a command ended. If it fails, only
+// that line is missing.
+func (orb *Orb) reportEnd(ctx context.Context, id string, exitCode int) {
+	ctx = context.WithoutCancel(ctx) // a command that was canceled has ended too
+	orb.client.calls.EndRunWithResponse(ctx, orb.Name, id, api.EndRunJSONRequestBody{Code: exitCode})
+}
+
 // Command is [Orb.Run] for a program whose input or output you want to connect yourself, for
-// example to read it while it runs. Start the command that it returns.
+// example to read it while it runs. Start the command that it returns. The API log shows that
+// it was asked for, not how it ended.
 func (orb *Orb) Command(ctx context.Context, program string, arguments ...string) (*exec.Cmd, error) {
-	return orb.command(ctx, api.RunInOrbJSONRequestBody{Command: append([]string{program}, arguments...)})
+	command, _, err := orb.command(ctx, api.RunInOrbJSONRequestBody{Command: append([]string{program}, arguments...)})
+	return command, err
 }
 
 // RootCommand is [Orb.Command] as root.
 func (orb *Orb) RootCommand(ctx context.Context, program string, arguments ...string) (*exec.Cmd, error) {
-	return orb.command(ctx, api.RunInOrbJSONRequestBody{Command: append([]string{program}, arguments...), Root: true})
+	command, _, err := orb.command(ctx, api.RunInOrbJSONRequestBody{Command: append([]string{program}, arguments...), Root: true})
+	return command, err
 }
 
-func (orb *Orb) command(ctx context.Context, body api.RunInOrbJSONRequestBody) (*exec.Cmd, error) {
+// command also returns the ID that reportEnd needs.
+func (orb *Orb) command(ctx context.Context, body api.RunInOrbJSONRequestBody) (*exec.Cmd, string, error) {
 	answer, err := orb.client.calls.RunInOrbWithResponse(ctx, orb.Name, body)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return localCommand(ctx, answer.JSON200.Argv), nil
+	return localCommand(ctx, answer.JSON200.Argv), answer.JSON200.ID, nil
 }
 
 // StartInShell starts a program, such as a coding agent, in the orb's shell and returns while
@@ -178,7 +193,12 @@ func (orb *Orb) StartInShell(ctx context.Context, program string, arguments ...s
 // startInShell is for sh, with the program and its arguments as "$@". dtach keeps a terminal
 // open without a window; .orbs-shell is the one that `orbs shell` shows. In it the user's own
 // shell runs "$@", and then becomes a normal shell. No shell reads what is in the arguments.
-const startInShell = `shell=$(getent passwd "$(id -un)" | cut -d: -f7)
+const startInShell = `if dtach -p .orbs-shell </dev/null >/dev/null 2>&1; then
+	echo "its shell is already open" >&2
+	exit 1
+fi
+rm -f .orbs-shell # left by an orb that was stopped
+shell=$(getent passwd "$(id -un)" | cut -d: -f7)
 exec dtach -n .orbs-shell -r winch "$shell" -ic '"$@"; exec "$0"' "$shell" "$@"`
 
 // setGitName makes commits in the orb the owner's. The daemon does that when it is asked how to

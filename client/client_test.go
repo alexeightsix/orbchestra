@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alexeightsix/orbs/client"
-	"github.com/alexeightsix/orbs/client/api"
-	"github.com/alexeightsix/orbs/driver"
-	"github.com/alexeightsix/orbs/runtime"
+	"github.com/alexeightsix/orbchestra/client"
+	"github.com/alexeightsix/orbchestra/client/api"
+	"github.com/alexeightsix/orbchestra/driver"
+	"github.com/alexeightsix/orbchestra/runtime"
 )
 
 // openapi.json is what the routes say now, and every call in it has its method here.
@@ -34,6 +34,7 @@ func TestUpToDate(t *testing.T) {
 		t.Error("the API changed: run `go generate ./...`")
 	}
 
+	// Without case: apiLog becomes APILog.
 	calls, _ := os.ReadFile("calls.go")
 	byHand, _ := os.ReadFile("client.go")
 	var spec struct {
@@ -42,10 +43,10 @@ func TestUpToDate(t *testing.T) {
 	if err := json.Unmarshal(saved, &spec); err != nil {
 		t.Fatal(err)
 	}
+	code := strings.ToLower(string(calls) + string(byHand))
 	for path, methods := range spec.Paths {
 		for method, call := range methods {
-			name := strings.ToUpper(call.OperationID[:1]) + call.OperationID[1:]
-			if !strings.Contains(string(calls)+string(byHand), "calls."+name+"WithResponse(") {
+			if !strings.Contains(code, strings.ToLower("calls."+call.OperationID+"WithResponse(")) {
 				t.Errorf("%s %s (%s) has no method in calls.go", method, path, call.OperationID)
 			}
 		}
@@ -148,6 +149,12 @@ func TestOrb(t *testing.T) {
 	expect("the shell is kept by dtach", strings.Contains(strings.Join(command.Args, " "), "dtach"))
 	must(orb.StartInShell(ctx, "claude", "Fix it"))
 
+	log, err := orbs.APILog(ctx, api.APILogParams{Orb: "two", Limit: 1000})
+	must(err)
+	expect("the log says how the command ended, and who ran it", slices.ContainsFunc(log, func(line api.LogLine) bool {
+		return line.Operation == "runEnded" && line.By.Client == "go-sdk" && slices.Contains(line.Command, "say")
+	}))
+
 	must(orb.SetPriority(ctx, "high", time.Hour))
 	expect("high for an hour", orb.Priority == "high" && orb.PriorityLeft > 3590 && time.Until(orb.PriorityUntil) > 59*time.Minute)
 	must(orb.SetPriority(ctx, "low", 0))
@@ -205,6 +212,12 @@ func TestSettings(t *testing.T) {
 	settings, err := orbs.Settings(ctx)
 	if err != nil || !slices.ContainsFunc(settings, func(s api.Setting) bool { return s.Key == "orbstack.cpu" && s.Type == api.Int }) {
 		t.Errorf("settings %+v, %v", settings, err)
+	}
+	if err := orbs.SaveTailscaleKey(ctx, "not a key"); err == nil {
+		t.Error("took a wrong Tailscale key")
+	}
+	if err := orbs.SaveTailscaleKey(ctx, "tskey-auth-test-only"); err != nil {
+		t.Error(err)
 	}
 	if schema, err := orbs.Schema(ctx); err != nil || schema["openapi"] == nil {
 		t.Errorf("schema: %v", err)

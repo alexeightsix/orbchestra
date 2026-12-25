@@ -29,7 +29,7 @@ buildGoModule {
 
   meta = {
     description = "Disposable NixOS machines for coding agents";
-    homepage = "https://github.com/alexeightsix/orbs";
+    homepage = "https://github.com/alexeightsix/orbchestra";
     license = lib.licenses.mit;
     mainProgram = "orbs";
     platforms = lib.platforms.unix;

@@ -17,7 +17,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/alexeightsix/orbs/driver"
+	"github.com/alexeightsix/orbchestra/driver"
 )
 
 // The settings are the fields of Config: their tags say what else there is to know.
@@ -35,6 +35,7 @@ type Setting struct {
 	Max         int      `json:"max,omitempty" about:"The most it can be, if there is a range."`
 	Zero        string   `json:"zero,omitempty" about:"What 0 means, if it can be 0 outside that range."`
 
+	old   any // before a change
 	path  toml.Key
 	field reflect.Value
 	tag   reflect.StructTag
@@ -210,6 +211,36 @@ func (s Setting) parse(value json.RawMessage) (any, error) {
 
 var writing sync.Mutex
 
+// seen is what the settings in config.toml were at the last look, to find what someone
+// changes in an editor. nil before the first one. For who holds writing.
+var seen map[string]string
+
+func (r *Runtime) watchConfig() {
+	writing.Lock()
+	defer writing.Unlock()
+	all, err := Settings("")
+	if err != nil {
+		return // being edited
+	}
+	now := map[string]string{}
+	for _, s := range all {
+		if s.Set && s.Type != "table" {
+			text, _ := json.Marshal(s.Value)
+			now[s.Key] = string(text)
+		}
+	}
+	if seen != nil {
+		keys := maps.Clone(now)
+		maps.Copy(keys, seen)
+		for _, key := range slices.Sorted(maps.Keys(keys)) {
+			if before, ok := seen[key]; before != now[key] || !ok {
+				r.did(LogLine{Operation: "settingEdited", Setting: key}, nil)
+			}
+		}
+	}
+	seen = now
+}
+
 // SetSetting changes one line of config.toml, or removes it if value is null.
 func SetSetting(key string, value json.RawMessage) (Setting, error) {
 	writing.Lock()
@@ -227,6 +258,8 @@ func SetSetting(key string, value json.RawMessage) (Setting, error) {
 	if err != nil {
 		return s, err
 	}
+	before := s.Value
+	s.old = before
 	var line string
 	if string(value) == "null" {
 		if s.Type == "table" {
@@ -271,9 +304,15 @@ func SetSetting(key string, value json.RawMessage) (Setting, error) {
 	if s, err = findSetting(now, key); err != nil || s.Set != (line != "") {
 		return s, unsafe
 	}
-	s.Key = s.path.String()
+	s.Key, s.old = s.path.String(), before
 	if text != string(old) {
 		err = rewrite(path, []byte(text))
+	}
+	if err == nil && seen != nil {
+		if delete(seen, s.Key); s.Set {
+			text, _ := json.Marshal(s.Value)
+			seen[s.Key] = string(text)
+		}
 	}
 	return s, err
 }

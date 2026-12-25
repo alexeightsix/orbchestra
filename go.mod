@@ -1,4 +1,4 @@
-module github.com/alexeightsix/orbs
+module github.com/alexeightsix/orbchestra
 
 go 1.27.4
 

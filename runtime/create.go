@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alexeightsix/orbs/driver"
+	"github.com/alexeightsix/orbchestra/driver"
 )
 
 func (r *Runtime) find(name string) (driver.Machine, bool, error) {
@@ -90,34 +90,14 @@ func (r *Runtime) copyBase(name string, config Config, j *job) error {
 		return err
 	}
 	stamp, _ := os.ReadFile(statePath("base")) // what it was made from, if that was finished
-	if !exists {
-		r.say(name, j, "Building the base machine. This takes a few minutes, once.")
-		if err := writeState("base", nil); err != nil {
+	if !exists || string(stamp) != b.id {
+		begun := time.Now()
+		err := r.buildBase(name, b, exists, machine.Running, j)
+		r.did(LogLine{Time: begun, Operation: "baseBuilt", Orb: name, Job: j.id}, err)
+		if err != nil {
 			return err
 		}
-		if err := r.driver.CreateBase(base); err != nil {
-			return err
-		}
-		machine.Running, stamp = true, nil
-	}
-	if string(stamp) != b.id {
-		r.say(name, j, "Applying the latest config to the base...")
-		if err := writeState("base", nil); err != nil {
-			return err
-		}
-		if !machine.Running {
-			if err := r.driver.Start(base); err != nil {
-				return err
-			}
-			machine.Running = true
-		}
-		if err := r.rebuild(base, name, b, j); err != nil {
-			r.say(name, j, "If this keeps failing, delete the machine "+base+": the next orb makes it anew.")
-			return err
-		}
-		if err := writeState("base", []byte(b.id)); err != nil {
-			return err
-		}
+		machine.Running = true
 	}
 	if machine.Running {
 		if err := r.driver.Stop(base); err != nil {
@@ -135,6 +115,34 @@ func (r *Runtime) copyBase(name string, config Config, j *job) error {
 		return err
 	}
 	return r.driver.Clone(base, name)
+}
+
+// buildBase makes the base if there is none, and applies b to it. It runs then.
+func (r *Runtime) buildBase(name string, b build, exists, running bool, j *job) error {
+	if !exists {
+		r.say(name, j, "Building the base machine. This takes a few minutes, once.")
+		if err := writeState("base", nil); err != nil {
+			return err
+		}
+		if err := r.driver.CreateBase(base); err != nil {
+			return err
+		}
+		running = true
+	}
+	r.say(name, j, "Applying the latest config to the base...")
+	if err := writeState("base", nil); err != nil {
+		return err
+	}
+	if !running {
+		if err := r.driver.Start(base); err != nil {
+			return err
+		}
+	}
+	if err := r.rebuild(base, name, b, j); err != nil {
+		r.say(name, j, "If this keeps failing, delete the machine "+base+": the next orb makes it anew.")
+		return err
+	}
+	return writeState("base", []byte(b.id))
 }
 
 // flakeSource is the flake's source on this machine, so private and local ones work too.

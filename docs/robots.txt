@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://alexeightsix.github.io/orbs/sitemap.xml
+Sitemap: https://alexeightsix.github.io/orbchestra/sitemap.xml

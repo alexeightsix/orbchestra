@@ -73,6 +73,11 @@
           if (!line) for (const f of [.96, .7, .4]) spots.push([b.l + (b.r - b.l) * f, b.t - r - 1, 4]);
         }
         stops.push({ y: b.t, r, spots: spots.filter((p, i) => i < 1 || free(p[0], p[1], r)) });
+        // Down the side of a long one.
+        if (!line) for (let y = b.t + 300; y < b.b - 100; y += 300) {
+          taken.push(y);
+          stops.push({ y, r, spots: [spots[0], ...(small ? [] : [[b.l - r - 6, 0, 2]])].map(p => [p[0], y, p[2]]) });
+        }
       }
     }
     stops.sort((a, b) => a.y - b.y);

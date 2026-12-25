@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -22,11 +23,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/alexeightsix/orbs/driver"
-	"github.com/alexeightsix/orbs/runtime"
+	"github.com/alexeightsix/orbchestra/driver"
+	"github.com/alexeightsix/orbchestra/runtime"
 )
 
-const usage = `usage: orbs [COMMAND]
+const usage = `Orbchestra: disposable NixOS machines for coding agents
+
+usage: orbs [COMMAND]
 
   (no command)       all of this on one screen, in a terminal
   create [NAME]      make an orb (NAME is xyz or orb-xyz). Without a name it gets one, and only
@@ -44,6 +47,8 @@ const usage = `usage: orbs [COMMAND]
                      its part of the pool beside others; --for 30m: then normal again
   wait NAME          until it can be used
   logs NAME          what was done to it, also when it is gone
+  logs --api         who did what: every call of the API, and what the daemon did by itself.
+                     -f goes on; --all has reads too; --failed, --orb NAME, --by WHO, --since 2h
   top                what each one uses and may use, live
   config             all settings; also: config get KEY, set KEY VALUE, unset KEY
   prompt             what agents in orbs are told; also: prompt show | edit | set FILE | reset,
@@ -62,6 +67,10 @@ var defaultPrompt string
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
+		var code exitCode
+		if errors.As(err, &code) {
+			os.Exit(int(code))
+		}
 		fmt.Fprintln(os.Stderr, "orbs:", err)
 		os.Exit(1)
 	}
@@ -69,8 +78,9 @@ func main() {
 
 func run(args []string) error {
 	command, args := append(args, "")[0], args[min(1, len(args)):]
+	clientName = strings.TrimSpace("orbs " + cmp.Or(command, "ui"))
 	options := map[string]string{}
-	for _, name := range map[string][]string{"create": {"--pattern", "--priority", "--for"}, "priority": {"--for"}, "gc": {"--in"}}[command] {
+	for _, name := range map[string][]string{"create": {"--pattern", "--priority", "--for"}, "priority": {"--for"}, "gc": {"--in"}, "logs": {"--orb", "--by", "--since"}}[command] {
 		if i := slices.Index(args, name); i >= 0 {
 			if i+1 == len(args) || args[i+1] == "" {
 				return errors.New(usage)
@@ -78,6 +88,12 @@ func run(args []string) error {
 			options[name] = args[i+1]
 			args = slices.Concat(args[:i], args[i+2:])
 		}
+	}
+	if command == "logs" && slices.Contains(args, "--api") {
+		return apiLog(args, options)
+	}
+	if command == "logs" && len(options) > 0 {
+		return errors.New(usage)
 	}
 	takes := map[string]int{"shell": 1, "start": 1, "stop": 1, "rename": 2, "update": 1, "destroy": 1, "wait": 1, "logs": 1}
 	if n, ok := takes[command]; ok && len(args) != n || command == "run" && len(args) < 2 || command == "api" && len(args) < 2 {
@@ -151,7 +167,7 @@ func run(args []string) error {
 	case "shell":
 		return shell(path)
 	case "run":
-		return become(path+"/exec", map[string]any{"command": args[1:]})
+		return runIn(path+"/exec", args[1:])
 	case "start":
 		return change("POST", path+"/start", nil, func(o runtime.Orb) string { return "Started " + o.Name + "." })
 	case "stop":
@@ -221,6 +237,9 @@ func serve() error {
 	return runtime.New(d).Serve()
 }
 
+// clientName is what the API log calls this command.
+var clientName = "orbs"
+
 var client = http.Client{Transport: &http.Transport{
 	DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", runtime.SocketPath())
@@ -239,6 +258,13 @@ func call(method, path string, body, answer any) error {
 	req, err := http.NewRequest(method, "http://orbs"+path, data)
 	if err != nil {
 		return err
+	}
+	req.Header.Set("Orbs-Client", clientName)
+	from, _, _ := strings.Cut(os.Getenv("SSH_CONNECTION"), " ")
+	for name, value := range map[string]string{"Orbs-From": from, "Orbs-Block": os.Getenv("REX_BLOCK")} {
+		if value != "" && plain(value) == value {
+			req.Header.Set(name, value)
+		}
 	}
 	res, err := client.Do(req)
 	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED) {
@@ -494,6 +520,147 @@ func shell(path string) error {
 	return become(path+"/attach", nil)
 }
 
+// exitCode is that of the command that ran in an orb. It has said itself what was wrong.
+type exitCode int
+
+func (c exitCode) Error() string { return fmt.Sprint("exit status ", int(c)) }
+
+// runIn runs a command in an orb and tells the API log how it ended.
+func runIn(path string, command []string) error {
+	var answer struct {
+		ID   string
+		Argv []string
+	}
+	if err := call("POST", path, map[string]any{"command": command}, &answer); err != nil {
+		return err
+	}
+	run := exec.Command(answer.Argv[0], answer.Argv[1:]...)
+	run.Stdin, run.Stdout, run.Stderr = os.Stdin, os.Stdout, os.Stderr
+	signals := make(chan os.Signal, 10)
+	signal.Notify(signals, os.Interrupt, syscall.SIGQUIT, syscall.SIGTERM, syscall.SIGHUP)
+	err := run.Start()
+	if err != nil {
+		return err
+	}
+	go func() {
+		for s := range signals {
+			// Ctrl+C in a terminal goes to both.
+			if s == syscall.SIGTERM || s == syscall.SIGHUP || !isTerminal(os.Stdin) {
+				run.Process.Signal(s)
+			}
+		}
+	}()
+	err = run.Wait()
+	code := run.ProcessState.ExitCode()
+	if status, ok := run.ProcessState.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+		code = 128 + int(status.Signal())
+	}
+	call("POST", path+"/"+answer.ID, map[string]int{"code": code}, nil) // without the daemon it isn't logged
+	if code != 0 {
+		return exitCode(code)
+	}
+	return err
+}
+
+// apiLog prints the API log for people. A program reads GET /v1/logs/api, or the file.
+func apiLog(args []string, options map[string]string) error {
+	query, follow := url.Values{}, false
+	for _, arg := range args {
+		switch arg {
+		case "--api":
+		case "-f":
+			follow = true
+		case "--all", "--failed":
+			query.Set(arg[2:], "true")
+		default:
+			return errors.New(usage)
+		}
+	}
+	for name, value := range options {
+		query.Set(name[2:], value)
+	}
+	if options["--since"] != "" {
+		query.Set("limit", "10000")
+	}
+	key := func(l runtime.LogLine) string {
+		return fmt.Sprint(l.Time.UnixNano(), l.Operation, l.Path, l.Orb, l.Job, l.By.PID)
+	}
+	seen := map[string]bool{}
+	for {
+		var lines []runtime.LogLine
+		if err := call("GET", "/v1/logs/api?"+query.Encode(), nil, &lines); err != nil {
+			return err
+		}
+		now := map[string]bool{}
+		for _, l := range lines {
+			if now[key(l)] = true; !seen[key(l)] {
+				fmt.Println(logLine(l))
+			}
+		}
+		if !follow {
+			return nil
+		}
+		seen = now
+		query.Set("limit", "1000")
+		query.Set("since", "1m") // what is new since the last look is newer
+		time.Sleep(time.Second)
+	}
+}
+
+func logLine(l runtime.LogLine) string {
+	result := "ok"
+	if l.Code != nil {
+		result = fmt.Sprint("exit ", *l.Code)
+	} else if l.Status >= 400 {
+		result = fmt.Sprint(l.Status)
+	} else if l.Error != "" {
+		result = "failed"
+	}
+	took := (time.Duration(l.MS) * time.Millisecond).String()
+	parts := []string{l.Time.Local().Format(time.DateTime), pad(result, 6), pad(took, 8), cmp.Or(l.Operation, l.Method+" "+l.Path)}
+	add := func(text string) { parts = append(parts, text) }
+	if l.Orb != "" {
+		add(l.Orb)
+	}
+	if l.Setting != "" {
+		add(l.Setting)
+		if l.Status != 0 {
+			before, _ := json.Marshal(l.Old)
+			after, _ := json.Marshal(l.New)
+			add(fmt.Sprintf("%s -> %s", before, after))
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(l.Params)) {
+		add(name + "=" + l.Params[name])
+	}
+	if len(l.Command) > 0 {
+		add(": " + shellWords(l.Command))
+	}
+	if l.Error != "" {
+		add("(" + l.Error + ")")
+	}
+	who := cmp.Or(l.By.Client, l.By.Program, "someone")
+	if l.By.Client != "" && l.By.Program != "" && !strings.HasPrefix(l.By.Client, l.By.Program) && l.By.Client != "daemon" {
+		who = l.By.Program + " (" + who + ")"
+	}
+	add("- " + strings.Join(append([]string{who}, l.By.Parents...), " < "))
+	if l.By.Address != "" {
+		add("from " + cmp.Or(l.By.From, l.By.Address))
+	}
+	return plain(strings.Join(parts, " "))
+}
+
+// shellWords is a command as someone would type it.
+func shellWords(command []string) string {
+	words := make([]string, len(command))
+	for i, word := range command {
+		if words[i] = word; word == "" || strings.ContainsAny(word, " \t\n\"'\\$&|;<>()*?#`") {
+			words[i] = "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
+		}
+	}
+	return strings.Join(words, " ")
+}
+
 // become replaces this process with the command that the API answers.
 func become(path string, body any) error {
 	var answer struct{ Argv []string }
@@ -523,7 +690,7 @@ func key() error {
 			return err
 		}
 		if found := regexp.MustCompile(`tskey-auth-[A-Za-z0-9-]+`).FindString(line); found != "" {
-			if err := runtime.WritePrivate(runtime.KeyPath(), []byte(found)); err != nil {
+			if err := call("PUT", "/v1/key", map[string]string{"tailscale_key": found}, nil); err != nil {
 				return err
 			}
 			fmt.Println("Saved.")

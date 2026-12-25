@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="Documentation of orbs: disposable NixOS machines for coding agents, in OrbStack on a Mac or Incus on Linux. Install, commands, config, HTTP API and security.">
-<title>orbs: disposable NixOS machines for coding agents</title>
-<link rel="canonical" href="https://alexeightsix.github.io/orbs/">
+<meta name="description" content="Orbchestra runs coding agents in orbs: disposable NixOS machines, in OrbStack on a Mac or Incus on Linux. Install, commands, config, HTTP API and security.">
+<title>Orbchestra: disposable NixOS machines for coding agents</title>
+<link rel="canonical" href="https://alexeightsix.github.io/orbchestra/">
 <style>
 {{css}}
 </style>
 </head>
 <body>
 <nav class="pool" aria-label="Chapters">
-<a href="#orbs">Orbs</a>
+<a href="#start">Orbchestra</a>
 <a href="#install">Install</a>
 <a href="#machine">Your machine</a>
 <a href="#commands">Commands</a>
@@ -21,6 +21,7 @@
 <a href="#config">Config</a>
 <a href="#pool">Pool</a>
 <a href="#api">HTTP API</a>
+<a href="#build">Build on it</a>
 <a href="#tailscale">Tailscale</a>
 <a href="#rex">Rex</a>
 <a href="#drivers">Drivers</a>
@@ -28,11 +29,11 @@
 </nav>
 <main>
 
-<section class="chapter" id="orbs"><h2><a href="#orbs">Orbs</a></h2><div class="body">
+<section class="chapter" id="start"><h2><a href="#start">Orbchestra</a></h2><div class="body">
 <section class="part"><h3 id="what"><a href="#what">What it is</a></h3><div>
-<h1 class="lead">An orb is a NixOS machine for a coding agent. Make one, let it work, destroy it.</h1>
-<p>All orbs are copies of one machine that you describe in a Nix flake. They share one pool of CPU and memory.</p>
-<p>If you are a coding agent, or want yours to make orbs, start with <a href="#agents">For agents</a>. The code is on <a href="https://github.com/alexeightsix/orbs">GitHub</a>.</p>
+<h1 class="lead">Orbchestra runs coding agents in orbs: NixOS machines that you make for a task and destroy after it.</h1>
+<p>All orbs are copies of one machine that you describe in Nix. They share one pool of CPU and memory.</p>
+<p>The command is <code>orbs</code>. If you are a coding agent, or want yours to make orbs, start with <a href="#agents">For agents</a>. The code is on <a href="https://github.com/alexeightsix/orbchestra">GitHub</a>.</p>
 </div></section>
 <section class="part"><h3 id="first"><a href="#first">First orb</a></h3><div>
 <p>After you <a href="#install">install</a> it:</p>
@@ -59,15 +60,15 @@ orbs shell fix-login</code></pre>
 <section class="tab" id="mac" data-key="mac"><h4>Mac</h4>
 <div class="tabs" data-set="way" data-label="How to install on a Mac">
 <section class="tab" id="mac-script" data-key="script"><h4>Script</h4>
-<pre data-lang="sh"><code>curl -fsSLO https://raw.githubusercontent.com/alexeightsix/orbs/main/setup.sh
+<pre data-lang="sh"><code>curl -fsSLO https://raw.githubusercontent.com/alexeightsix/orbchestra/main/setup.sh
 bash setup.sh</code></pre>
 <p>For a Mac without a Nix configuration. It needs Apple silicon and macOS 15 or newer.</p>
-<p>It installs Nix, OrbStack, orbs with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Open OrbStack once afterwards.</p>
+<p>It installs Nix, OrbStack, Orbchestra with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Open OrbStack once afterwards.</p>
 </section>
 <section class="tab" id="mac-nix-darwin" data-key="plain"><h4>nix-darwin</h4>
 <pre data-lang="nix" data-name="configuration.nix"><code>{
   imports = [
-    "${builtins.fetchTarball "https://github.com/alexeightsix/orbs/archive/main.tar.gz"}/nix/host-darwin.nix"
+    "${builtins.fetchTarball "https://github.com/alexeightsix/orbchestra/archive/main.tar.gz"}/nix/host-darwin.nix"
   ];
   services.orbs.enable = true;
 }</code></pre>
@@ -76,7 +77,7 @@ bash setup.sh</code></pre>
 </section>
 <section class="tab" id="mac-flake" data-key="flake"><h4>nix-darwin, flake</h4>
 <pre data-lang="nix" data-name="flake.nix"><code>{
-  inputs.orbs.url = "github:alexeightsix/orbs";
+  inputs.orbs.url = "github:alexeightsix/orbchestra";
 
   outputs = { nix-darwin, orbs, ... }: {
     darwinConfigurations.my-mac = nix-darwin.lib.darwinSystem {
@@ -97,16 +98,16 @@ bash setup.sh</code></pre>
 <section class="tab" id="linux" data-key="linux"><h4>Linux</h4>
 <div class="tabs" data-set="way" data-label="How to install on Linux">
 <section class="tab" id="linux-script" data-key="script"><h4>Script</h4>
-<pre data-lang="sh"><code>curl -fsSLO https://raw.githubusercontent.com/alexeightsix/orbs/main/setup.sh
+<pre data-lang="sh"><code>curl -fsSLO https://raw.githubusercontent.com/alexeightsix/orbchestra/main/setup.sh
 bash setup.sh</code></pre>
 <p>For Ubuntu 24.04, Debian 13 or newer, and Fedora, on x86-64 or ARM64.</p>
-<p>It installs Nix, Incus, orbs with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Restart the computer once afterwards.</p>
+<p>It installs Nix, Incus, Orbchestra with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Restart the computer once afterwards.</p>
 </section>
 <section class="tab" id="nixos" data-key="plain"><h4>NixOS</h4>
 <pre data-lang="nix" data-name="/etc/nixos/configuration.nix"><code>{
   imports = [
     ./hardware-configuration.nix
-    "${builtins.fetchTarball "https://github.com/alexeightsix/orbs/archive/main.tar.gz"}/nix/host-nixos.nix"
+    "${builtins.fetchTarball "https://github.com/alexeightsix/orbchestra/archive/main.tar.gz"}/nix/host-nixos.nix"
   ];
   services.orbs.enable = true;
   services.orbs.user = "you";
@@ -117,7 +118,7 @@ bash setup.sh</code></pre>
 <section class="tab" id="nixos-flake" data-key="flake"><h4>NixOS, flake</h4>
 <pre data-lang="nix" data-name="flake.nix"><code>{
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-  inputs.orbs.url = "github:alexeightsix/orbs";
+  inputs.orbs.url = "github:alexeightsix/orbchestra";
 
   outputs = { nixpkgs, orbs, ... }: {
     nixosConfigurations.my-server = nixpkgs.lib.nixosSystem {
@@ -140,7 +141,7 @@ bash setup.sh</code></pre>
 <p>The NixOS module turns on Incus with a network and storage, and nftables. Storage is one btrfs file that grows to 100 GiB at most. For something else, set the whole <code>networks</code>, <code>storage_pools</code> or <code>profiles</code> list in <code>virtualisation.incus.preseed</code>.</p>
 </section>
 </div>
-<p>orbs uses flakes itself. You don’t need to turn them on.</p>
+<p>Orbchestra uses flakes itself. You don’t need to turn them on.</p>
 </div></section>
 <section class="part"><h3 id="script"><a href="#script">The script</a></h3><div>
 <dl class="keys">
@@ -158,7 +159,7 @@ bash setup.sh</code></pre>
 <dl class="keys">
 <dt>enable</dt><dd>Runs the daemon and installs the <code>orbs</code> command.<small>Default: false</small></dd>
 <dt>user</dt><dd>Whose orbs they are.<small>On a Mac: system.primaryUser, and nothing else works. On NixOS: no default</small></dd>
-<dt>package</dt><dd>The orbs package.<small>Default: nix/package.nix</small></dd>
+<dt>package</dt><dd>The Orbchestra package.<small>Default: nix/package.nix</small></dd>
 <dt>rex.enable</dt><dd>Keeps a tab in <a href="#rex">Rex</a> for each running orb.<small>Default: false</small></dd>
 <dt>rex.command</dt><dd>The full path of the <code>rex</code> command, such as <code>/etc/profiles/per-user/you/bin/rex</code>.<small>No default. Needed with rex.enable</small></dd>
 </dl>
@@ -166,11 +167,11 @@ bash setup.sh</code></pre>
 <section class="part"><h3 id="byhand"><a href="#byhand">Only the command</a></h3><div>
 <div class="tabs" data-set="flakes" data-label="Nix with or without flakes">
 <section class="tab" id="nix-env" data-key="no"><h4>nix-env</h4>
-<pre data-lang="sh"><code>nix-env -f https://github.com/alexeightsix/orbs/archive/main.tar.gz -i
+<pre data-lang="sh"><code>nix-env -f https://github.com/alexeightsix/orbchestra/archive/main.tar.gz -i
 orbs serve</code></pre>
 </section>
 <section class="tab" id="nix-profile" data-key="yes"><h4>nix profile (flakes on)</h4>
-<pre data-lang="sh"><code>nix profile install github:alexeightsix/orbs
+<pre data-lang="sh"><code>nix profile install github:alexeightsix/orbchestra
 orbs serve</code></pre>
 </section>
 </div>
@@ -194,13 +195,13 @@ orbs serve</code></pre>
   users.users.orb.extraGroups = [ "docker" ];
 }</code></pre>
 <pre data-lang="toml" data-name="~/.config/orbs/config.toml"><code>module = "~/.config/orbs/orb.nix"</code></pre>
-<p>The file is an ordinary NixOS module. It can also be a folder with a <code>default.nix</code>, which can import the other files in it.</p>
+<p>The file is an ordinary NixOS module. It is sent alone, so it can’t import other files. A folder with a <code>default.nix</code> can. No git and no flake is needed.</p>
 </section>
 <section class="tab" id="own-flake" data-key="flake"><h4>Your own flake</h4>
 <div class="tabs" data-set="os" data-label="What runs the orbs">
 <section class="tab" id="flake-orbstack" data-key="mac"><h4>OrbStack</h4>
 <pre data-lang="nix" data-name="flake.nix"><code>{
-  inputs.orbs.url = "github:alexeightsix/orbs";
+  inputs.orbs.url = "github:alexeightsix/orbchestra";
   inputs.nixpkgs.follows = "orbs/nixpkgs";
 
   outputs = { nixpkgs, orbs, ... }: {
@@ -220,7 +221,7 @@ orbs serve</code></pre>
 </section>
 <section class="tab" id="flake-incus" data-key="linux"><h4>Incus</h4>
 <pre data-lang="nix" data-name="flake.nix"><code>{
-  inputs.orbs.url = "github:alexeightsix/orbs";
+  inputs.orbs.url = "github:alexeightsix/orbchestra";
   inputs.nixpkgs.follows = "orbs/nixpkgs";
 
   outputs = { nixpkgs, orbs, ... }: {
@@ -249,7 +250,7 @@ orbs serve</code></pre>
 <p>The next <code>orbs create</code> sees a change of the module or the flake, and updates the base first. For an orb that exists:</p>
 <pre data-lang="sh"><code>orbs update fix-login</code></pre>
 <p>If your flake is in a git repository, Nix only sees files that git knows. Run <code>git add</code> on new ones.</p>
-<p>The host fetches the flake, so it can be private or local. Its inputs are fetched inside the machine, which has none of your logins.</p>
+<p>The host fetches the flake, so it can be private or local. Its inputs, and what a module fetches, come into the machine by itself, which has none of your logins.</p>
 </div></section>
 <section class="part"><h3 id="user"><a href="#user">The user</a></h3><div>
 <p>Two options of the modules must match <a href="#key-user"><code>user</code></a> and <a href="#key-uid"><code>uid</code></a> in the config file.</p>
@@ -286,9 +287,9 @@ orbs serve</code></pre>
 <dl class="keys">
 <dt id="cmd-orbs"><a href="#cmd-orbs">orbs</a></dt><dd>All of this <a href="#screen">on one screen</a>.</dd>
 <dt id="cmd-create"><a href="#cmd-create">orbs create [NAME]</a></dt><dd>Makes an orb and shows the progress. Without a name it gets <a href="#generated">one of its own</a>. If making it fails, the half-made machine is deleted. Read <code>orbs logs NAME</code>, then create it again. Takes <code>--priority</code> and <code>--for</code> <a href="#priority">too</a>.</dd>
-<dt id="cmd-logs"><a href="#cmd-logs">orbs logs NAME</a></dt><dd>What was done to it, also when it is gone or could not be made. A log is deleted 30 days after its last line. Keys and login links are left out.</dd>
+<dt id="cmd-logs"><a href="#cmd-logs">orbs logs NAME</a></dt><dd>What was done to it, also when it is gone or could not be made. A log is deleted 30 days after its last line. Keys and login links are left out. <code>orbs logs --api</code>: <a href="#who">who did what</a>, in all of them.</dd>
 <dt id="cmd-shell"><a href="#cmd-shell">orbs shell NAME</a></dt><dd>Opens its shell. Waits if the orb is being made, and starts it if it is stopped. The shell outlives the terminal.</dd>
-<dt id="cmd-run"><a href="#cmd-run">orbs run NAME CMD...</a></dt><dd>Runs a command in it, as your user in the home folder, without a terminal. Starts the orb if it is stopped.</dd>
+<dt id="cmd-run"><a href="#cmd-run">orbs run NAME CMD...</a></dt><dd>Runs a command in it, as your user in the home folder, without a terminal. Starts the orb if it is stopped. Exits with the status of the command.</dd>
 <dt id="cmd-list"><a href="#cmd-list">orbs list [--json]</a></dt><dd>The orbs and their <a href="#states">states</a>. <code>--json</code> prints what the API answers.</dd>
 <dt id="cmd-start"><a href="#cmd-start">orbs start NAME</a></dt><dd>Starts it.</dd>
 <dt id="cmd-stop"><a href="#cmd-stop">orbs stop NAME</a></dt><dd>Stops it. The files stay, the programs end.</dd>
@@ -344,16 +345,26 @@ orb-bug-otter</code></pre>
 <section class="part"><h3 id="later"><a href="#later">Destroy it later</a></h3><div>
 <pre data-lang="sh"><code>orbs gc fix-login --in 2h
 orbs gc fix-login --cancel    # keep it</code></pre>
-<p>The desktop shows a notification when it is marked and when it is gone. While someone has <code>orbs shell</code> open in it, it waits. It doesn’t wait for <code>orbs run</code> or SSH. Orbs that nobody marked are never destroyed by themselves.</p>
+<p>The desktop shows a notification when it is marked and when it is gone. It waits until no terminal in the orb was used for 10 minutes. A tab that is only open doesn’t count, and neither does an <code>orbs run</code> without a terminal. Orbs that nobody marked are never destroyed by themselves.</p>
 <p>If the computer was off at that time, the orb stays for another five minutes.</p>
+</div></section>
+<section class="part"><h3 id="who"><a href="#who">Who did what</a></h3><div>
+<pre data-lang="sh"><code>orbs logs --api                             # what changed something, or failed
+orbs logs --api --orb fix-login --since 2h
+orbs logs --api --by claude --failed
+orbs logs --api --all -f                    # reads too, and go on</code></pre>
+<p>Every call of the API is logged: when, who, what and how it ended. So is what the daemon does by itself. The file is <code>~/.local/state/orbs/logs/api.log</code>, one JSON object a line. Reads that went well are in <code>api-reads.log</code> beside it. The setting <a href="#key-log"><code>[log]</code></a> says how much is kept.</p>
+<p>The user, the program and what started it come from the system. The SSH address, the Rex pane and the client’s name are what the caller says of itself, so they prove nothing. Commands run in orbs are in it, with what looks like a secret hidden, which doesn’t catch every one. Give secrets on stdin or in a file, not in a command. Of prompts only the length and a checksum are kept, and of the Tailscale key nothing.</p>
+<p>It doesn’t see what happens inside an orb, or who uses <code>orb</code> or <code>incus</code> directly.</p>
 </div></section>
 <section class="part"><h3 id="examples"><a href="#examples">Examples</a></h3><div>
 <pre data-lang="sh"><code>orbs run fix-login git clone https://github.com/you/app
 orbs run fix-login sh -c 'cd app &amp;&amp; npm test'
 orbs api GET /v1/pool</code></pre>
 <pre data-lang="sh"><code>$ orbs list
-orb-fix-login                  running
-orb-new-parser                 creating</code></pre>
+orb-fix-login                  running    high 30m
+orb-new-parser                 running    normal     gc 2h</code></pre>
+<p>That is the name, the state, the <a href="#priority">priority</a> with the time that is left, and when it is <a href="#later">destroyed</a>.</p>
 <p>A command that fails prints the reason and exits with 1.</p>
 <p>The desktop of the host shows a notification when an orb is ready, has failed or needs its Tailscale link. On Linux that takes <code>notify-send</code>.</p>
 </div></section>
@@ -393,7 +404,7 @@ rex block call -b "$b" get '{"name": "demo"}'     # until it is running
 rex --timeout 60s block call -b "$b" exec '{"name": "demo", "command": ["uname", "-a"]}'
 rex block call -b "$b" destroy '{"name": "demo"}'</code></pre>
 <p>In <a href="https://www.superlogical.com/rex">Rex</a> 1.1 or newer, with <a href="#rexinstall">the plugin</a> on, there is a block called <code>dev.orbs.orbs</code>. It shows what each orb uses, and its methods are the API. Older versions don’t have it.</p>
-<p>The methods are <code>list</code>, <code>get</code>, <code>create</code>, <code>start</code>, <code>stop</code>, <code>rename</code>, <code>update</code>, <code>destroy</code>, <code>exec</code>, <code>logs</code>, <code>pool</code>, <code>config_get</code>, <code>config_set</code>, <code>prompt_get</code>, <code>prompt_set</code>, <code>prompt_reset</code> and <code>schema</code>. Here <code>exec</code> runs the command and answers <code>stdout</code>, <code>stderr</code> and <code>code</code>. It stops after 30 seconds, or after <code>timeout</code>, which can be 120 at most. <code>rex</code> itself waits 10 seconds, so give it a longer <code>--timeout</code>. A block runs one call at a time.</p>
+<p>The methods are <code>list</code>, <code>get</code>, <code>name</code>, <code>create</code>, <code>start</code>, <code>stop</code>, <code>rename</code>, <code>update</code>, <code>priority</code>, <code>gc</code>, <code>keep</code>, <code>destroy</code>, <code>exec</code>, <code>logs</code>, <code>pool</code>, <code>config_get</code>, <code>config_set</code>, <code>prompt_get</code>, <code>prompt_set</code>, <code>prompt_reset</code> and <code>schema</code>. Here <code>exec</code> runs the command and answers <code>stdout</code>, <code>stderr</code> and <code>code</code>. It stops after 30 seconds, or after <code>timeout</code>, which can be 120 at most. <code>rex</code> itself waits 10 seconds, so give it a longer <code>--timeout</code>. A block runs one call at a time.</p>
 <p>The palette action <strong>Tell Agent About Orbs</strong> sends a line about all this to the agent in the focused pane. It sends nothing if no agent reports its status there, or if the agent is waiting for an answer. <code>rex skill setup</code> makes agents report it.</p>
 </section>
 </div>
@@ -407,7 +418,7 @@ rex block call -b "$b" destroy '{"name": "demo"}'</code></pre>
 <li>they must not print, copy or send the logins;</li>
 <li>other machines are not part of the task unless you say so.</li>
 </ul>
-<p>This adds to your own instructions. <a href="https://github.com/alexeightsix/orbs/blob/main/nix/prompt.md">The whole text</a>.</p>
+<p>This adds to your own instructions. <a href="https://github.com/alexeightsix/orbchestra/blob/main/nix/prompt.md">The whole text</a>.</p>
 </div></section>
 <section class="part"><h3 id="setprompt"><a href="#setprompt">Change what they are told</a></h3><div>
 <pre data-lang="sh"><code>orbs prompt                      # what it is now
@@ -450,7 +461,7 @@ authorized_keys = ["~/.ssh/orbs.pub"]
 <p>If that key may also log in to the host, agents in orbs can run <code>orbs</code> there, and everything else that your user can. Then a mistake, or a text that tricks the agent, reaches all orbs and the host. The prompt asks agents to leave other machines alone, but <a href="#nolimits">nothing enforces it</a>.</p>
 </div></section>
 <section class="part"><h3 id="mcp"><a href="#mcp">MCP</a></h3><div>
-<p>Version 1 has no MCP server. It is on the <a href="https://github.com/alexeightsix/orbs/blob/main/V2.md">list for version 2</a>.</p>
+<p>Version 1 has no MCP server. It is on the <a href="https://github.com/alexeightsix/orbchestra/blob/main/V2.md">list for version 2</a>.</p>
 </div></section>
 </div></section>
 
@@ -481,7 +492,7 @@ orbs config unset open</code></pre>
 <section class="part"><h3 id="keys"><a href="#keys">Top-level keys</a></h3><div>
 <dl class="keys">
 <dt id="key-driver"><a href="#key-driver">driver</a></dt><dd>What runs the machines: <code>"orbstack"</code> or <code>"incus"</code>.<small>Default: the first of these that is installed</small></dd>
-<dt id="key-flake"><a href="#key-flake">flake</a></dt><dd>Where the <a href="#machine">machine’s configuration</a> is. Any flake reference.<small>Default: "github:alexeightsix/orbs"</small></dd>
+<dt id="key-flake"><a href="#key-flake">flake</a></dt><dd>Where the <a href="#machine">machine’s configuration</a> is. Any flake reference.<small>Default: "github:alexeightsix/orbchestra"</small></dd>
 <dt id="key-module"><a href="#key-module">module</a></dt><dd>A <a href="#own-module">NixOS module of your own</a> that is added to that: a <code>.nix</code> file, or a folder with a <code>default.nix</code>. The path starts with <code>/</code> or <code>~/</code>.<small>Default: none</small></dd>
 <dt id="key-user"><a href="#key-user">user</a></dt><dd>Your user in an orb. The same as <code>orbs.user</code> in the flake.<small>Default: "orb"</small></dd>
 <dt id="key-uid"><a href="#key-uid">uid</a></dt><dd>That user’s ID. The same as <code>orbs.uid</code> in the flake.<small>Default: 501</small></dd>
@@ -490,6 +501,7 @@ orbs config unset open</code></pre>
 <dt id="key-authorized_keys"><a href="#key-authorized_keys">authorized_keys</a></dt><dd>Public key files on the host. Their keys may log in over SSH.<small>Default: none</small></dd>
 <dt id="key-copy"><a href="#key-copy">[copy]</a></dt><dd>Files and folders to copy into the orb’s home: <code>"source on the host" = "path in the home"</code>. <code>"~"</code> is the home itself. A source that is missing is an error.<small>Default: none</small></dd>
 <dt id="key-names"><a href="#key-names">[names]</a></dt><dd>The name of an orb that is <a href="#generated">made without one</a>. <code>pattern</code> is text with <code>{adjective}</code>, <code>{noun}</code>, <code>{number}</code> (the lowest free one) and <code>{date}</code> (month and day). <code>adjectives</code> and <code>nouns</code> are lists of your own words.<small>Default: "{adjective}-{noun}", with words that are built in</small></dd>
+<dt id="key-log"><a href="#key-log">[log]</a></dt><dd>How much of the <a href="#who">API log</a> is kept: <code>size</code> is the megabytes in a file, <code>files</code> how many stay.<small>Default: 20 and 5</small></dd>
 </dl>
 <p>The files of <code>copy</code> and the SSH keys go in when an orb is made and each time you open its shell. Copied files overwrite what is there. Nothing comes back to the host, and what you remove from the config stays in the orbs that have it. Read <a href="#copied">what copying means</a> before you copy a login.</p>
 <p>Opening a shell also sets the orb’s global git name and email to the host’s.</p>
@@ -596,6 +608,25 @@ curl --unix-socket "$S" http://orbs/v1/orbs</code></pre>
 </div></section>
 </div></section>
 
+<section class="chapter" id="build"><h2><a href="#build">Build on it</a></h2><div class="body">
+<section class="part"><h3 id="sdk"><a href="#sdk">In Go</a></h3><div>
+<pre data-lang="sh"><code>go get github.com/alexeightsix/orbchestra</code></pre>
+<pre data-lang="go"><code>import "github.com/alexeightsix/orbchestra/client"
+
+{{sdk}}</code></pre>
+<p>Each of the <a href="#calls">calls</a> has its Go version beside it. <code>orbs schema</code> prints the API as an OpenAPI 3.1 document: make a client for any language from it. The Go one is made that way.</p>
+</div></section>
+<section class="part"><h3 id="linear"><a href="#linear">Example: Linear</a></h3><div>
+<p>A small program that watches <a href="https://linear.app">Linear</a>. A ticket with the label <code>orb</code> gets an orb with Claude Code working on it. An hour after the ticket is closed, the orb is deleted.</p>
+<pre data-lang="go" data-name="examples/linear/main.go"><code>{{linear}}</code></pre>
+<p>These are the parts that use Orbchestra. <a href="https://github.com/alexeightsix/orbchestra/blob/main/examples/linear/main.go">The whole file</a> also reads the tickets. It is a sketch: its first lines say what it leaves out.</p>
+<p>Make a personal API key in Linear’s settings and a label called <code>orb</code>. Then, in the repository:</p>
+<pre data-lang="sh"><code>LINEAR_API_KEY=lin_api_... go run ./examples/linear</code></pre>
+<p class="warn">Whoever can add the label or edit such a ticket tells the agent what to do, with every login that your orbs have.</p>
+<p>What the agent doesn’t push is lost with its orb. To keep one, remove the label, then run <code>orbs gc NAME --cancel</code>.</p>
+</div></section>
+</div></section>
+
 <section class="chapter" id="tailscale"><h2><a href="#tailscale">Tailscale</a></h2><div class="body">
 <section class="part"><h3 id="tson"><a href="#tson">Turn it on</a></h3><div>
 <p>In <code>~/.config/orbs/config.toml</code>, above the tables:</p>
@@ -625,9 +656,11 @@ authorized_keys = ["~/.ssh/id_ed25519.pub"]</code></pre>
 <dl class="keys">
 <dt>Orbs…</dt><dd><a href="#screen">All of it on one screen</a>, in a floating panel. The same again closes it. Enter goes to the orb’s tab, if Remote Control is on in the Rex app: Settings, General, Client Info.</dd>
 <dt>Orb Usage</dt><dd><code>orbs top</code> in a small panel. The same again closes it.</dd>
-<dt>New Orb…</dt><dd>Asks for a name, makes the orb and goes to its tab.</dd>
+<dt>New Orb…</dt><dd>Asks for a name, or takes the one it shows, makes the orb and goes to its tab.</dd>
 <dt>Go to Orb…</dt><dd>Goes to its tab. Starts the orb if it is stopped.</dd>
 <dt>Destroy Orb…</dt><dd>Asks if you are sure, then destroys it.</dd>
+<dt>Destroy Orb Later…</dt><dd>Destroys it <a href="#later">after a while</a>, or keeps it after all.</dd>
+<dt>Orb Priority…</dt><dd>Its <a href="#priority">priority</a>, for a time or until it is changed.</dd>
 <dt>Orb Settings…</dt><dd>Changes a <a href="#config">setting</a>.</dd>
 <dt>Orb Prompt…</dt><dd>Edits what <a href="#prompt">agents in orbs are told</a>: everyone, or one agent.</dd>
 <dt>Tell Agent About Orbs</dt><dd>Sends a line about orbs to the agent in the focused pane. <a href="#byblock">More</a>.</dd>
@@ -635,18 +668,29 @@ authorized_keys = ["~/.ssh/id_ed25519.pub"]</code></pre>
 <p>Renaming a tab renames its orb, and the other way round. A tab you close comes back with its shell still going. Stopping or destroying the orb is what ends it.</p>
 </div></section>
 <section class="part"><h3 id="rexinstall"><a href="#rexinstall">Turn it on</a></h3><div>
+<p><a href="#setup">The script</a> does this by itself. Otherwise:</p>
+<div class="tabs" data-set="rex" data-label="How Orbchestra is installed">
+<section class="tab" id="rex-module" data-key="module"><h4>nix-darwin or NixOS</h4>
 <p>In the configuration of the host, with the path that <code>which rex</code> prints:</p>
 <pre data-lang="nix"><code>services.orbs.rex.enable = true;
 services.orbs.rex.command = "/etc/profiles/per-user/you/bin/rex";</code></pre>
-<p>In Rex’s <code>~/.config/rex/init.lua</code>:</p>
+<p>Then switch, and add the palette actions to Rex:</p>
 <pre data-lang="lua" data-name="~/.config/rex/init.lua"><code>dofile("/run/current-system/sw/share/orbs/rex/orbs.lua")</code></pre>
+</section>
+<section class="tab" id="rex-profile" data-key="profile"><h4>Nix profile</h4>
+<p>The palette actions:</p>
+<pre data-lang="lua" data-name="~/.config/rex/init.lua"><code>dofile(os.getenv("HOME") .. "/.nix-profile/share/orbs/rex/orbs.lua")</code></pre>
+<p>The tabs. Keep this running, only once, beside <code>orbs serve</code>:</p>
+<pre data-lang="sh"><code>rex do ~/.nix-profile/share/orbs/rex/watch.lua --all</code></pre>
+</section>
+</div>
 <p>Then run <code>rex config reload</code>.</p>
 </div></section>
 <section class="part"><h3 id="rexremote"><a href="#rexremote">From another computer</a></h3><div>
 <p>The palette actions work on the machine that holds the focused session. The steps below follow Rex’s documentation, but have not been tested with a second computer yet.</p>
 <ol>
 <li>On the machine with the orbs: turn on the plugin as above, and SSH. <code>rex</code> and <code>orbs</code> must be in the path of an SSH login.</li>
-<li>On the other computer: install Rex 1.1 or newer and the orbs package, without <code>services.orbs</code>. With Nix: <code>nix profile install github:alexeightsix/orbs</code>.</li>
+<li>On the other computer: install Rex 1.1 or newer and the Orbchestra package, without <code>services.orbs</code>. With Nix: <code>nix profile install github:alexeightsix/orbchestra</code>.</li>
 <li>There, in <code>~/.config/rex/init.lua</code>:
 <pre data-lang="lua" data-name="~/.config/rex/init.lua"><code>rex.host{ label = "desk", endpoint = "ssh://you@desk" }
 dofile(os.getenv("HOME") .. "/.nix-profile/share/orbs/rex/orbs.lua")</code></pre></li>
@@ -744,11 +788,11 @@ dofile(os.getenv("HOME") .. "/.nix-profile/share/orbs/rex/orbs.lua")</code></pre
 <li>With Incus, that user is in the group <code>incus-admin</code>, which is as good as root on the host.</li>
 <li>Whoever can connect to a Rex server with the plugin can call every method of its <a href="#byblock">block</a>. Rex already lets them start any program as that user.</li>
 <li>Agents on the host run as you, so they can change every setting and <a href="#prompt">prompt</a> too.</li>
-<li>Whoever can change the flake decides what runs as root in the orbs.</li>
+<li>Whoever can change the flake or the module decides what runs as root in the orbs.</li>
 </ul>
 </div></section>
 <section class="part"><h3 id="planned"><a href="#planned">Planned</a></h3><div>
-<p>Version 2 is planned to have a dashboard where you set what each orb may reach and do: other orbs, the host, its terminals, logins and the network. The ideas are in <a href="https://github.com/alexeightsix/orbs/blob/main/V2.md">V2.md</a>.</p>
+<p>Version 2 is planned to have a dashboard where you set what each orb may reach and do: other orbs, the host, its terminals, logins and the network. The ideas are in <a href="https://github.com/alexeightsix/orbchestra/blob/main/V2.md">V2.md</a>.</p>
 </div></section>
 </div></section>
 </main>

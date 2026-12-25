@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Sets up a computer for orbs: Nix, what runs the machines (OrbStack on a Mac, Incus on
+# Sets up a computer for Orbchestra: Nix, what runs the machines (OrbStack on a Mac, Incus on
 # Linux), orbs and its daemon, Rex with the tabs for the orbs, and Tailscale. It shows its
 # plan and asks before it changes anything. What is there already is left alone, so it can
 # be run again at any time. Everything that it downloads itself is pinned here, by checksum.
 # shellcheck disable=SC2034 # the titles are used by name
 set -eEuo pipefail
 
-flake=github:alexeightsix/orbs
+flake=github:alexeightsix/orbchestra
 
 # To take a new version, change its lines and the checksum.
 nix_version=2.35.4
@@ -33,7 +33,7 @@ usage="usage: setup.sh [OPTIONS]
   --yes                don't ask whether to go on
   --without-rex        leave Rex out
   --without-tailscale  leave Tailscale out
-  --flake REF          take orbs from here ($flake)
+  --flake REF          take Orbchestra from here ($flake)
   --uninstall          remove what this script added, and ask before anything with data"
 
 dry='' yes='' with_rex=1 with_tailscale=1 uninstall=''
@@ -169,18 +169,18 @@ Darwin)
   name="macOS $(sw_vers -productVersion)"
   # An Intel shell on Apple silicon says x86_64.
   [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" != 1 ] || arch=aarch64
-  [ "$arch" = aarch64 ] || stop "orbs needs a Mac with Apple silicon."
+  [ "$arch" = aarch64 ] || stop "Orbchestra needs a Mac with Apple silicon."
   [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 15 ] || stop "OrbStack and Rex need macOS 15 or newer." "update macOS first."
   ;;
 Linux)
   os=linux
-  ! grep -qi microsoft /proc/version || stop "orbs doesn't work in WSL." "use a Mac, or a computer that runs Linux itself."
+  ! grep -qi microsoft /proc/version || stop "Orbchestra doesn't work in WSL." "use a Mac, or a computer that runs Linux itself."
   # shellcheck source=/dev/null
   . /etc/os-release
   name=${PRETTY_NAME:-Linux} distro=${ID:-}
   release=${VERSION_ID:-0}
   release=${release%%.*}
-  case $arch in aarch64 | x86_64) ;; *) stop "orbs needs an ARM64 or x86-64 processor, not $arch." ;; esac
+  case $arch in aarch64 | x86_64) ;; *) stop "Orbchestra needs an ARM64 or x86-64 processor, not $arch." ;; esac
   [ -d /run/systemd/system ] || stop "this needs systemd, which doesn't run here."
   case $distro in
   nixos) os=nixos ;;
@@ -210,7 +210,7 @@ init=${XDG_CONFIG_HOME:-$HOME/.config}/rex/init.lua
 agents=$HOME/Library/LaunchAgents
 units=$HOME/.config/systemd/user
 rexcli="/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
-mark='-- added by setup.sh of orbs'
+mark='-- added by setup.sh of Orbchestra'
 
 # On Linux: install_packages NAME...
 install_packages() {
@@ -437,7 +437,7 @@ ufw_rules() {
   echo 'route allow in on incusbr0'
 }
 
-orbs_title="orbs"
+orbs_title="Orbchestra, with the command orbs"
 orbs_done() { have orbs; }
 orbs_plan() { line "With Nix, from $flake, in your own profile."; }
 install_orbs() {
@@ -490,7 +490,7 @@ agent_loaded() {
   launchctl print "gui/$(id -u)/dev.orbs.$1" >/dev/null 2>&1 || launchctl print "gui/$(id -u)/org.nixos.$2" >/dev/null 2>&1
 }
 
-daemon_title="The daemon of orbs, always on"
+daemon_title="Its daemon, always on"
 daemon_done() {
   if [ $os = mac ]; then agent_loaded daemon orbs; else systemctl is-enabled -q orbs.service 2>/dev/null; fi
 }
@@ -561,7 +561,9 @@ install_rex() {
 rexserver_title="Rex's server, always on"
 rexunit_on() { systemctl --user is-enabled -q rex.socket 2>/dev/null || systemctl --user is-enabled -q rex.service 2>/dev/null; }
 lingers() { [ -e "/var/lib/systemd/linger/$me" ]; }
-rexserver_done() { lingers && rexunit_on; }
+# The service has the full path of the Rex that wrote it, which an update of Rex leaves behind.
+rexunit_old() { recorded rexserver rex && ! grep -qF "$(readlink -f "$(command -v rex)")" "$units/rex.service"; }
+rexserver_done() { lingers && rexunit_on && ! rexunit_old; }
 rexserver_plan() {
   line "Rex's own \`rex server install\`: services in $units." \
     "They run from boot on, also while you are logged out (lingering)."
@@ -573,7 +575,7 @@ install_rexserver() {
     remember linger "$me"
     until_works 20 systemctl --user show-environment || true
   fi
-  if ! rexunit_on; then
+  if ! rexunit_on || rexunit_old; then
     # Where its own terminals, and the plugin, find orbs. Before the server starts.
     [ $os = nixos ] || write "$units/rex.service.d/orbs.conf" <<END
 [Service]
@@ -655,7 +657,7 @@ END
 }
 
 tailscale_title="Tailscale"
-tailscale_done() { [ -d /Applications/Tailscale.app ] || have tailscale; }
+tailscale_done() { have tailscale || { [ $os = mac ] && [ -d /Applications/Tailscale.app ]; }; }
 tailscale_plan() {
   if [ $os = mac ]; then
     line "The app, $tailscale_version, from pkgs.tailscale.com."
@@ -987,7 +989,7 @@ if [ $os = nixos ] && { ! have orbs || { [ -n "$with_rex" ] && ! have rex; } || 
 fi
 
 todo=''
-echo "orbs on $name, $arch. Nothing has been changed yet."
+echo "Orbchestra on $name, $arch. Nothing has been changed yet."
 echo
 for step in $steps; do
   title=${step}_title
@@ -1036,14 +1038,14 @@ check "Nix" "Try: nix --version" nix --version
 if [ $os = mac ]; then
   if orb_up; then
     echo "  works      OrbStack"
-    check "The daemon of orbs" "See $state/logs/daemon.log" orbs list
+    check "The daemon" "See $state/logs/daemon.log" orbs list
   else
     echo "  waits      OrbStack and the daemon, for you to open OrbStack"
     later "Open OrbStack once and accept its terms. The daemon then starts by itself."
   fi
 else
   check "Incus" "Try: incus list" in_group incus query /1.0
-  check "The daemon of orbs" "See: journalctl -u orbs" orbs list
+  check "The daemon" "See: journalctl -u orbs" orbs list
 fi
 if [ -n "$with_rex" ]; then
   if [ $os = mac ]; then
@@ -1051,7 +1053,7 @@ if [ -n "$with_rex" ]; then
       echo "  waits      Rex, for you to open it"
       later "Open Rex once."
     fi
-    later "In Rex, Settings, General, Client Info: turn on Remote Control, so that the panel of orbs can show an orb's tab."
+    later "In Rex, Settings, General, Client Info: turn on Remote Control, so that the Orbs panel can show an orb's tab."
   else
     check "Rex's server" "Try: rex server status" rex ls
     [ $os = nixos ] || check "The tabs in Rex" "See: journalctl --user -u orbs-rex" systemctl --user is-active orbs-rex.service

@@ -238,6 +238,87 @@ type Amount struct {
 type Argv struct {
 	// Argv Run this yourself, with your own terminal or pipes.
 	Argv []string `json:"argv"`
+
+	// ID Of a command, to say later how it ended: POST /v1/orbs/{name}/exec/{id}.
+	ID string `json:"id,omitempty"`
+}
+
+// Caller defines model for Caller.
+type Caller struct {
+	// Address Where its SSH session comes from. It says so itself, in the header Orbs-From.
+	Address string `json:"address,omitempty"`
+
+	// Block The Rex pane that it runs in. It says so itself, in the header Orbs-Block.
+	Block string `json:"block,omitempty"`
+
+	// Client What it calls itself, in the header Orbs-Client. daemon: orbs did it by itself.
+	Client string `json:"client,omitempty"`
+
+	// From The machine that has that address, if it is one of the driver's.
+	From string `json:"from,omitempty"`
+
+	// Parents What started that program, and what started that, and so on.
+	Parents []string `json:"parents,omitempty"`
+
+	// Pid Its process ID.
+	Pid int `json:"pid,omitempty"`
+
+	// Program The program at the other end of the socket.
+	Program string `json:"program,omitempty"`
+
+	// User Whose program it is.
+	User string `json:"user,omitempty"`
+}
+
+// LogLine defines model for LogLine.
+type LogLine struct {
+	// By Who did it.
+	By Caller `json:"by"`
+
+	// Code The exit status of that, as its client said.
+	Code int `json:"code,omitempty"`
+
+	// Command What was run in the orb. What looks like a secret is hidden.
+	Command []string `json:"command,omitempty"`
+
+	// Error Why it failed.
+	Error string `json:"error,omitempty"`
+
+	// Job The same in the line of a call and in the one that says how it ended.
+	Job string `json:"job,omitempty"`
+
+	// Method Of the call.
+	Method string `json:"method,omitempty"`
+
+	// Ms How long it took, in milliseconds.
+	Ms int `json:"ms"`
+
+	// New Its value after, or what was refused.
+	New any `json:"new,omitempty"`
+
+	// Old Its value before.
+	Old any `json:"old,omitempty"`
+
+	// Operation The operationId of the call. Others: createEnded, updateEnded and runEnded for how a job ended, and what the daemon did by itself: baseBuilt, orbCleaned, orbCollected, orbMarkMoved, priorityEnded, settingEdited.
+	Operation string `json:"operation,omitempty"`
+
+	// Orb The orb that it was about.
+	Orb string `json:"orb,omitempty"`
+
+	// Params What was asked for. Of a prompt only its length and SHA-256.
+	Params map[string]string `json:"params,omitempty"`
+
+	// Path Of the call.
+	Path string `json:"path,omitempty"`
+
+	// Setting The setting that was changed.
+	Setting string `json:"setting,omitempty"`
+
+	// Status The HTTP status of the answer.
+	Status int `json:"status,omitempty"`
+
+	// Time When it began.
+	Time time.Time `json:"time"`
 }
 
 // LogText defines model for LogText.
@@ -265,6 +346,9 @@ type Orb struct {
 
 	// ID Stays the same when it is renamed. Empty until it exists.
 	ID string `json:"id"`
+
+	// Job What was last done to it, as the API log calls it. Gone 5 minutes after it ended.
+	Job string `json:"job,omitempty"`
 
 	// Log The output of what is being done to it now.
 	Log []string `json:"log,omitempty"`
@@ -447,6 +531,33 @@ type ChangeSettingJSONBody struct {
 	Value any `json:"value"`
 }
 
+// SaveTailscaleKeyJSONBody defines body for SaveTailscaleKey for application/json ContentType.
+type SaveTailscaleKeyJSONBody struct {
+	// TailscaleKey It starts with tskey-auth-.
+	TailscaleKey string `json:"tailscale_key"`
+}
+
+// APILogParams defines parameters for APILog.
+type APILogParams struct {
+	// Limit At most so many lines, 100 if left out and 10000 at most.
+	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Orb Only about this orb.
+	Orb string `form:"orb,omitempty" json:"orb,omitempty"`
+
+	// By Only of callers whose user, program, parents, client, machine, address or pane has this in its name.
+	By string `form:"by,omitempty" json:"by,omitempty"`
+
+	// Since Only what ended after this: a time as in RFC 3339, or how long ago, like 2h.
+	Since string `form:"since,omitempty" json:"since,omitempty"`
+
+	// Failed Only what failed.
+	Failed bool `form:"failed,omitempty" json:"failed,omitempty"`
+
+	// All Also reads that went well.
+	All bool `form:"all,omitempty" json:"all,omitempty"`
+}
+
 // SuggestNameParams defines parameters for SuggestName.
 type SuggestNameParams struct {
 	// Pattern Instead of names.pattern.
@@ -492,6 +603,12 @@ type RunInOrbJSONBody struct {
 	Root bool `json:"root,omitempty"`
 }
 
+// EndRunJSONBody defines body for EndRun for application/json ContentType.
+type EndRunJSONBody struct {
+	// Code Its exit status.
+	Code int `json:"code"`
+}
+
 // DeleteOrbLaterJSONBody defines body for DeleteOrbLater for application/json ContentType.
 type DeleteOrbLaterJSONBody struct {
 	// In After how long, like 30m or 2h. Left out: 1h.
@@ -534,6 +651,9 @@ type SetAgentPromptParamsProvider string
 // ChangeSettingJSONRequestBody defines body for ChangeSetting for application/json ContentType.
 type ChangeSettingJSONRequestBody ChangeSettingJSONBody
 
+// SaveTailscaleKeyJSONRequestBody defines body for SaveTailscaleKey for application/json ContentType.
+type SaveTailscaleKeyJSONRequestBody SaveTailscaleKeyJSONBody
+
 // CreateOrbJSONRequestBody defines body for CreateOrb for application/json ContentType.
 type CreateOrbJSONRequestBody CreateOrbJSONBody
 
@@ -542,6 +662,9 @@ type RenameOrbJSONRequestBody RenameOrbJSONBody
 
 // RunInOrbJSONRequestBody defines body for RunInOrb for application/json ContentType.
 type RunInOrbJSONRequestBody RunInOrbJSONBody
+
+// EndRunJSONRequestBody defines body for EndRun for application/json ContentType.
+type EndRunJSONRequestBody EndRunJSONBody
 
 // DeleteOrbLaterJSONRequestBody defines body for DeleteOrbLater for application/json ContentType.
 type DeleteOrbLaterJSONRequestBody DeleteOrbLaterJSONBody
@@ -652,6 +775,31 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/config (the `ChangeSetting` operationId).
 	ChangeSetting(ctx context.Context, body ChangeSettingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SaveTailscaleKeyWithBody Save a Tailscale auth key, so orbs join the tailnet by themselves.
+	//
+	// It can't be read back.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/key (the `SaveTailscaleKey` operationId).
+	SaveTailscaleKeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SaveTailscaleKey Save a Tailscale auth key, so orbs join the tailnet by themselves.
+	//
+	// It can't be read back.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/key (the `SaveTailscaleKey` operationId).
+	SaveTailscaleKey(ctx context.Context, body SaveTailscaleKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APILog Who did what, when, and how it ended.
+	//
+	// The newest lines, the newest last. Secrets, prompts and the Tailscale key are never in it.
+	//
+	// Corresponds with GET /v1/logs/api (the `APILog` operationId).
+	APILog(ctx context.Context, params *APILogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SuggestName A free name, as an orb made without one gets.
 	//
 	// It isn't kept for you.
@@ -733,12 +881,30 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orbs/{name}/exec (the `RunInOrb` operationId).
 	RunInOrb(ctx context.Context, name string, body RunInOrbJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// EndRunWithBody Say how a command ended, for the API log.
+	//
+	// Only its client knows. Nothing else depends on it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orbs/{name}/exec/{id} (the `EndRun` operationId).
+	EndRunWithBody(ctx context.Context, name string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndRun Say how a command ended, for the API log.
+	//
+	// Only its client knows. Nothing else depends on it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orbs/{name}/exec/{id} (the `EndRun` operationId).
+	EndRun(ctx context.Context, name string, id string, body EndRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// KeepOrb Take the mark away.
 	//
 	// Corresponds with DELETE /v1/orbs/{name}/gc (the `KeepOrb` operationId).
 	KeepOrb(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteOrbLaterWithBody Mark it: it is destroyed after a while, but not while its shell is open.
+	// DeleteOrbLaterWithBody Mark it: it is destroyed after a while, but not within 10 minutes after someone used a terminal in it.
 	//
 	// Marking it again replaces the time.
 	//
@@ -747,7 +913,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orbs/{name}/gc (the `DeleteOrbLater` operationId).
 	DeleteOrbLaterWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteOrbLater Mark it: it is destroyed after a while, but not while its shell is open.
+	// DeleteOrbLater Mark it: it is destroyed after a while, but not within 10 minutes after someone used a terminal in it.
 	//
 	// Marking it again replaces the time.
 	//
@@ -902,6 +1068,61 @@ func (c *Client) ChangeSettingWithBody(ctx context.Context, contentType string, 
 // Corresponds with PATCH /v1/config (the `ChangeSetting` operationId).
 func (c *Client) ChangeSetting(ctx context.Context, body ChangeSettingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeSettingRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SaveTailscaleKeyWithBody Save a Tailscale auth key, so orbs join the tailnet by themselves.
+//
+// It can't be read back.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/key (the `SaveTailscaleKey` operationId).
+func (c *Client) SaveTailscaleKeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveTailscaleKeyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SaveTailscaleKey Save a Tailscale auth key, so orbs join the tailnet by themselves.
+//
+// It can't be read back.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/key (the `SaveTailscaleKey` operationId).
+func (c *Client) SaveTailscaleKey(ctx context.Context, body SaveTailscaleKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveTailscaleKeyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// APILog Who did what, when, and how it ended.
+//
+// The newest lines, the newest last. Secrets, prompts and the Tailscale key are never in it.
+//
+// Corresponds with GET /v1/logs/api (the `APILog` operationId).
+func (c *Client) APILog(ctx context.Context, params *APILogParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPILogRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1103,6 +1324,44 @@ func (c *Client) RunInOrb(ctx context.Context, name string, body RunInOrbJSONReq
 	return c.Client.Do(req)
 }
 
+// EndRunWithBody Say how a command ended, for the API log.
+//
+// Only its client knows. Nothing else depends on it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orbs/{name}/exec/{id} (the `EndRun` operationId).
+func (c *Client) EndRunWithBody(ctx context.Context, name string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndRunRequestWithBody(c.Server, name, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndRun Say how a command ended, for the API log.
+//
+// Only its client knows. Nothing else depends on it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orbs/{name}/exec/{id} (the `EndRun` operationId).
+func (c *Client) EndRun(ctx context.Context, name string, id string, body EndRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndRunRequest(c.Server, name, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // KeepOrb Take the mark away.
 //
 // Corresponds with DELETE /v1/orbs/{name}/gc (the `KeepOrb` operationId).
@@ -1118,7 +1377,7 @@ func (c *Client) KeepOrb(ctx context.Context, name string, reqEditors ...Request
 	return c.Client.Do(req)
 }
 
-// DeleteOrbLaterWithBody Mark it: it is destroyed after a while, but not while its shell is open.
+// DeleteOrbLaterWithBody Mark it: it is destroyed after a while, but not within 10 minutes after someone used a terminal in it.
 //
 // Marking it again replaces the time.
 //
@@ -1137,7 +1396,7 @@ func (c *Client) DeleteOrbLaterWithBody(ctx context.Context, name string, conten
 	return c.Client.Do(req)
 }
 
-// DeleteOrbLater Mark it: it is destroyed after a while, but not while its shell is open.
+// DeleteOrbLater Mark it: it is destroyed after a while, but not within 10 minutes after someone used a terminal in it.
 //
 // Marking it again replaces the time.
 //
@@ -1508,6 +1767,136 @@ func NewChangeSettingRequestWithBody(server string, contentType string, body io.
 	return req, nil
 }
 
+// NewSaveTailscaleKeyRequest calls the generic SaveTailscaleKey builder with application/json body
+func NewSaveTailscaleKeyRequest(server string, body SaveTailscaleKeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSaveTailscaleKeyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSaveTailscaleKeyRequestWithBody constructs an http.Request for the SaveTailscaleKey method, with any body, and a specified content type
+func NewSaveTailscaleKeyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/key"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAPILogRequest constructs an http.Request for the APILog method
+func NewAPILogRequest(server string, params *APILogParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/logs/api"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "orb", params.Orb, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "by", params.By, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "failed", params.Failed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "all", params.All, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSuggestNameRequest constructs an http.Request for the SuggestName method
 func NewSuggestNameRequest(server string, params *SuggestNameParams) (*http.Request, error) {
 	var err error
@@ -1825,6 +2214,60 @@ func NewRunInOrbRequestWithBody(server string, name string, contentType string, 
 	}
 
 	operationPath := "/v1/orbs/" + pathParam0 + "/exec"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEndRunRequest calls the generic EndRun builder with application/json body
+func NewEndRunRequest(server string, name string, id string, body EndRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewEndRunRequestWithBody(server, name, id, "application/json", bodyReader)
+}
+
+// NewEndRunRequestWithBody constructs an http.Request for the EndRun method, with any body, and a specified content type
+func NewEndRunRequestWithBody(server string, name string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orbs/" + pathParam0 + "/exec/" + pathParam1
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2440,6 +2883,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/config (the `ChangeSetting` operationId).
 	ChangeSettingWithResponse(ctx context.Context, body ChangeSettingJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeSettingResponse, error)
 
+	// SaveTailscaleKeyWithBodyWithResponse Save a Tailscale auth key, so orbs join the tailnet by themselves.
+	//
+	// It can't be read back.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/key (the `SaveTailscaleKey` operationId).
+	SaveTailscaleKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveTailscaleKeyResponse, error)
+
+	// SaveTailscaleKeyWithResponse Save a Tailscale auth key, so orbs join the tailnet by themselves.
+	//
+	// It can't be read back.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/key (the `SaveTailscaleKey` operationId).
+	SaveTailscaleKeyWithResponse(ctx context.Context, body SaveTailscaleKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveTailscaleKeyResponse, error)
+
+	// APILogWithResponse Who did what, when, and how it ended.
+	//
+	// The newest lines, the newest last. Secrets, prompts and the Tailscale key are never in it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/logs/api (the `APILog` operationId).
+	APILogWithResponse(ctx context.Context, params *APILogParams, reqEditors ...RequestEditorFn) (*APILogResponse, error)
+
 	// SuggestNameWithResponse A free name, as an orb made without one gets.
 	//
 	// It isn't kept for you.
@@ -2531,6 +3001,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orbs/{name}/exec (the `RunInOrb` operationId).
 	RunInOrbWithResponse(ctx context.Context, name string, body RunInOrbJSONRequestBody, reqEditors ...RequestEditorFn) (*RunInOrbResponse, error)
 
+	// EndRunWithBodyWithResponse Say how a command ended, for the API log.
+	//
+	// Only its client knows. Nothing else depends on it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orbs/{name}/exec/{id} (the `EndRun` operationId).
+	EndRunWithBodyWithResponse(ctx context.Context, name string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EndRunResponse, error)
+
+	// EndRunWithResponse Say how a command ended, for the API log.
+	//
+	// Only its client knows. Nothing else depends on it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orbs/{name}/exec/{id} (the `EndRun` operationId).
+	EndRunWithResponse(ctx context.Context, name string, id string, body EndRunJSONRequestBody, reqEditors ...RequestEditorFn) (*EndRunResponse, error)
+
 	// KeepOrbWithResponse Take the mark away.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -2538,7 +3026,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/orbs/{name}/gc (the `KeepOrb` operationId).
 	KeepOrbWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*KeepOrbResponse, error)
 
-	// DeleteOrbLaterWithBodyWithResponse Mark it: it is destroyed after a while, but not while its shell is open.
+	// DeleteOrbLaterWithBodyWithResponse Mark it: it is destroyed after a while, but not within 10 minutes after someone used a terminal in it.
 	//
 	// Marking it again replaces the time.
 	//
@@ -2547,7 +3035,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orbs/{name}/gc (the `DeleteOrbLater` operationId).
 	DeleteOrbLaterWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteOrbLaterResponse, error)
 
-	// DeleteOrbLaterWithResponse Mark it: it is destroyed after a while, but not while its shell is open.
+	// DeleteOrbLaterWithResponse Mark it: it is destroyed after a while, but not within 10 minutes after someone used a terminal in it.
 	//
 	// Marking it again replaces the time.
 	//
@@ -2790,6 +3278,123 @@ func (r ChangeSettingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangeSettingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SaveTailscaleKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *any
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Problem
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Problem
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SaveTailscaleKeyResponse) GetJSON200() *any {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SaveTailscaleKeyResponse) GetJSON400() *Problem {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SaveTailscaleKeyResponse) GetJSON409() *Problem {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SaveTailscaleKeyResponse) GetJSON500() *Problem {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SaveTailscaleKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SaveTailscaleKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SaveTailscaleKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SaveTailscaleKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type APILogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]LogLine
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Problem
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r APILogResponse) GetJSON200() *[]LogLine {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r APILogResponse) GetJSON400() *Problem {
+	return r.JSON400
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r APILogResponse) GetJSON500() *Problem {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r APILogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r APILogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APILogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r APILogResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3335,6 +3940,82 @@ func (r RunInOrbResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RunInOrbResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *any
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Problem
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Problem
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Problem
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Problem
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EndRunResponse) GetJSON200() *any {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r EndRunResponse) GetJSON400() *Problem {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r EndRunResponse) GetJSON404() *Problem {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r EndRunResponse) GetJSON409() *Problem {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r EndRunResponse) GetJSON500() *Problem {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r EndRunResponse) GetJSON503() *Problem {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r EndRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndRunResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -4314,6 +4995,51 @@ func (c *ClientWithResponses) ChangeSettingWithResponse(ctx context.Context, bod
 	return ParseChangeSettingResponse(rsp)
 }
 
+// SaveTailscaleKeyWithBodyWithResponse Save a Tailscale auth key, so orbs join the tailnet by themselves.
+//
+// It can't be read back.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/key (the `SaveTailscaleKey` operationId).
+func (c *ClientWithResponses) SaveTailscaleKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveTailscaleKeyResponse, error) {
+	rsp, err := c.SaveTailscaleKeyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSaveTailscaleKeyResponse(rsp)
+}
+
+// SaveTailscaleKeyWithResponse Save a Tailscale auth key, so orbs join the tailnet by themselves.
+//
+// It can't be read back.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/key (the `SaveTailscaleKey` operationId).
+func (c *ClientWithResponses) SaveTailscaleKeyWithResponse(ctx context.Context, body SaveTailscaleKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveTailscaleKeyResponse, error) {
+	rsp, err := c.SaveTailscaleKey(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSaveTailscaleKeyResponse(rsp)
+}
+
+// APILogWithResponse Who did what, when, and how it ended.
+//
+// The newest lines, the newest last. Secrets, prompts and the Tailscale key are never in it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/logs/api (the `APILog` operationId).
+func (c *ClientWithResponses) APILogWithResponse(ctx context.Context, params *APILogParams, reqEditors ...RequestEditorFn) (*APILogResponse, error) {
+	rsp, err := c.APILog(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPILogResponse(rsp)
+}
+
 // SuggestNameWithResponse A free name, as an orb made without one gets.
 //
 // It isn't kept for you.
@@ -4471,6 +5197,36 @@ func (c *ClientWithResponses) RunInOrbWithResponse(ctx context.Context, name str
 	return ParseRunInOrbResponse(rsp)
 }
 
+// EndRunWithBodyWithResponse Say how a command ended, for the API log.
+//
+// Only its client knows. Nothing else depends on it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orbs/{name}/exec/{id} (the `EndRun` operationId).
+func (c *ClientWithResponses) EndRunWithBodyWithResponse(ctx context.Context, name string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EndRunResponse, error) {
+	rsp, err := c.EndRunWithBody(ctx, name, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndRunResponse(rsp)
+}
+
+// EndRunWithResponse Say how a command ended, for the API log.
+//
+// Only its client knows. Nothing else depends on it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orbs/{name}/exec/{id} (the `EndRun` operationId).
+func (c *ClientWithResponses) EndRunWithResponse(ctx context.Context, name string, id string, body EndRunJSONRequestBody, reqEditors ...RequestEditorFn) (*EndRunResponse, error) {
+	rsp, err := c.EndRun(ctx, name, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndRunResponse(rsp)
+}
+
 // KeepOrbWithResponse Take the mark away.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -4484,7 +5240,7 @@ func (c *ClientWithResponses) KeepOrbWithResponse(ctx context.Context, name stri
 	return ParseKeepOrbResponse(rsp)
 }
 
-// DeleteOrbLaterWithBodyWithResponse Mark it: it is destroyed after a while, but not while its shell is open.
+// DeleteOrbLaterWithBodyWithResponse Mark it: it is destroyed after a while, but not within 10 minutes after someone used a terminal in it.
 //
 // Marking it again replaces the time.
 //
@@ -4499,7 +5255,7 @@ func (c *ClientWithResponses) DeleteOrbLaterWithBodyWithResponse(ctx context.Con
 	return ParseDeleteOrbLaterResponse(rsp)
 }
 
-// DeleteOrbLaterWithResponse Mark it: it is destroyed after a while, but not while its shell is open.
+// DeleteOrbLaterWithResponse Mark it: it is destroyed after a while, but not within 10 minutes after someone used a terminal in it.
 //
 // Marking it again replaces the time.
 //
@@ -4806,6 +5562,93 @@ func ParseChangeSettingResponse(rsp *http.Response) (*ChangeSettingResponse, err
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSaveTailscaleKeyResponse parses an HTTP response from a SaveTailscaleKeyWithResponse call
+func ParseSaveTailscaleKeyResponse(rsp *http.Response) (*SaveTailscaleKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SaveTailscaleKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPILogResponse parses an HTTP response from a APILogWithResponse call
+func ParseAPILogResponse(rsp *http.Response) (*APILogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APILogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []LogLine
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Problem
@@ -5199,6 +6042,67 @@ func ParseRunInOrbResponse(rsp *http.Response) (*RunInOrbResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Argv
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndRunResponse parses an HTTP response from a EndRunWithResponse call
+func ParseEndRunResponse(rsp *http.Response) (*EndRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest any
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

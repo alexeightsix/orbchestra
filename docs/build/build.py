@@ -1,9 +1,13 @@
-"""Makes docs/index.html, and docs/blog/index.html if its source is there. From the repository:
+"""Makes docs/index.html, the Go code in README.md, and docs/blog/index.html if its source is there.
+From the repository:
 
     nix-shell -p python3Packages.pygments --run "python3 docs/build/build.py"
 
-Build again when client/openapi.json changes: the API section is made from it. With --check it
-writes nothing, and fails if the pages are not up to date.
+Build again when client/ or examples/linear/ change: the API section is made from
+client/openapi.json, and both show Go code. With --check it writes nothing, and fails if
+something is not up to date.
+
+check.mjs, beside this, opens the page in a browser and checks it.
 
 Snippets are <pre data-lang="sh" data-name="a file, if it is one">. In sh, lines after a line
 that starts with "$ " are what the command prints, until the next "$ ".
@@ -43,7 +47,7 @@ def kind(lang, token, text, before, after):
         return "k"
     if lang == "toml" and token in Name.Tag or lang == "toml" and token in Keyword:
         return "k"
-    if lang in ("lua", "go") and token in Name and re.match(r"\s*[({\"]", after) and re.match(r"\w+$", text):
+    if lang in ("lua", "go") and token in Name and re.match(r"[({\"]", after) and re.match(r"\w+$", text):
         return "f"
     if token in Name.Function:
         return "f"
@@ -149,6 +153,7 @@ def make(source, target, css, scripts, root):
     go = (docs.parent / "driver/driver.go").read_text()
     interface = go[go.index("type Machine struct") : go.index("// New returns the driver")].strip().replace("\t", "  ")
     page = page.replace("{{interface}}", html.escape(interface, quote=False))
+    page = page.replace("{{sdk}}", html.escape(sdk, quote=False)).replace("{{linear}}", html.escape(linear, quote=False))
     page = page.replace("{{calls}}", api.calls()).replace("{{types}}", api.answers())
     page = re.sub(r"<pre([^>]*)><code>(.*?)</code></pre>", snippet, page, flags=re.S)
     # A short name isn't split at its dashes.
@@ -168,11 +173,35 @@ def make(source, target, css, scripts, root):
     write(target, page)
 
 
+def functions(file, *names):
+    """These functions of a Go file, whole, with the comments above them."""
+    code, found = file.read_text(), []
+    for name in names:
+        part = re.search(r"(?:^//[^\n]*\n)*^func %s\(.*?^}$" % name, code, re.M | re.S)
+        assert part, f"no func {name} in {file}"
+        found.append(part[0])
+    return "\n\n".join(found)
+
+
+def readme():
+    """Puts the code between the lines <!-- NAME --> and <!-- end --> of the README."""
+    file = docs.parent / "README.md"
+    text = file.read_text()
+    for name, code in (("sdk", sdk), ("linear", linear)):
+        text, n = re.subn(rf"(<!-- {name} -->\n).*?(<!-- end -->)", lambda m: f"{m[1]}```go\n{code}\n```\n{m[2]}", text, flags=re.S)
+        assert n == 1, f"README.md has no place for {name}"
+    write(file, text)
+
+
+# The first lines of code in the comment that explains the package.
+sdk = re.search(r"(?:^//\t.*\n)+", (docs.parent / "client/client.go").read_text(), re.M)[0].replace("//\t", "").strip()
+linear = functions(docs.parent / "examples/linear/main.go", "main", "update", "startAgent")
 spec = Path(os.environ.get("ORBS_SPEC", docs.parent / "client/openapi.json")).read_text()
 api = Docs(json.loads(spec), "".join(f.read_text() for f in sorted((docs.parent / "client").glob("*.go"))))
 write(docs / "openapi.json", spec)
 check_contrast((build / "code.css").read_text())
 make(build / "page.html", docs / "index.html", [build / "page.css", build / "code.css", build / "tabs.css"], ["page.js", "code.js", "tabs.js", "orb.js"], "")
+readme()
 article = docs / "blog/source/article.html"
 if article.exists():
     make(article, docs / "blog/index.html", [article.parent / "article.css", build / "code.css"], ["code.js"], "../")

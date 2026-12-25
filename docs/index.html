@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="Documentation of orbs: disposable NixOS machines for coding agents, in OrbStack on a Mac or Incus on Linux. Install, commands, config, HTTP API and security.">
-<title>orbs: disposable NixOS machines for coding agents</title>
-<link rel="canonical" href="https://alexeightsix.github.io/orbs/">
+<meta name="description" content="Orbchestra runs coding agents in orbs: disposable NixOS machines, in OrbStack on a Mac or Incus on Linux. Install, commands, config, HTTP API and security.">
+<title>Orbchestra: disposable NixOS machines for coding agents</title>
+<link rel="canonical" href="https://alexeightsix.github.io/orbchestra/">
 <style>
 /*
   One page that scrolls. The stack beside it is a pool of fixed height that all chapters
@@ -46,7 +46,7 @@ a:hover { text-decoration-thickness: 2px; }
 .chapter { scroll-margin-top: 0; }
 
 /* The stack, as a list at the top */
-.pool { display: grid; grid-template: repeat(6, 44px) / 1fr 1fr; grid-auto-flow: column; background: var(--water); }
+.pool { display: grid; grid-template: repeat(7, 44px) / 1fr 1fr; grid-auto-flow: column; background: var(--water); }
 .pool a { display: flex; align-items: center; padding: 0 20px; color: var(--foam); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .pool a:not(:nth-child(6n + 1)) { border-top: 1px dashed color-mix(in srgb, var(--foam) 38%, transparent); }
 .pool a:hover { background: var(--deep); }
@@ -260,6 +260,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 .live > .tab > .snippet:nth-child(2), .live > .tab > .tabs:nth-child(2) > .row { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
 .live > .tab > .tabs:nth-child(2) > .row { background: var(--paper); }
 .live > .tab > .tabs:nth-child(2) > .row button[aria-selected=true] { background: var(--head); }
+.live > .tab > p:nth-child(2) { margin-top: 18px; }
 /* In tabs, the language needs no line of its own: Copy goes up into the row. */
 .live > .tab > .snippet:nth-child(2):not(:has(> .file)) { overflow: visible; }
 .live > .tab > .snippet:nth-child(2):not(:has(> .file)) > figcaption { display: none; }
@@ -277,7 +278,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 </head>
 <body>
 <nav class="pool" aria-label="Chapters">
-<a href="#orbs">Orbs</a>
+<a href="#start">Orbchestra</a>
 <a href="#install">Install</a>
 <a href="#machine">Your machine</a>
 <a href="#commands">Commands</a>
@@ -285,6 +286,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <a href="#config">Config</a>
 <a href="#pool">Pool</a>
 <a href="#api">HTTP API</a>
+<a href="#build">Build on it</a>
 <a href="#tailscale">Tailscale</a>
 <a href="#rex">Rex</a>
 <a href="#drivers">Drivers</a>
@@ -292,11 +294,11 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 </nav>
 <main>
 
-<section class="chapter" id="orbs"><h2><a href="#orbs">Orbs</a></h2><div class="body">
+<section class="chapter" id="start"><h2><a href="#start">Orbchestra</a></h2><div class="body">
 <section class="part"><h3 id="what"><a href="#what">What it is</a></h3><div>
-<h1 class="lead">An orb is a NixOS machine for a coding agent. Make one, let it work, destroy it.</h1>
-<p>All orbs are copies of one machine that you describe in a Nix flake. They share one pool of CPU and memory.</p>
-<p>If you are a coding agent, or want yours to make orbs, start with <a href="#agents">For agents</a>. The code is on <a href="https://github.com/alexeightsix/orbs">GitHub</a>.</p>
+<h1 class="lead">Orbchestra runs coding agents in orbs: NixOS machines that you make for a task and destroy after it.</h1>
+<p>All orbs are copies of one machine that you describe in Nix. They share one pool of CPU and memory.</p>
+<p>The command is <code class="whole">orbs</code>. If you are a coding agent, or want yours to make orbs, start with <a href="#agents">For agents</a>. The code is on <a href="https://github.com/alexeightsix/orbchestra">GitHub</a>.</p>
 </div></section>
 <section class="part"><h3 id="first"><a href="#first">First orb</a></h3><div>
 <p>After you <a href="#install">install</a> it:</p>
@@ -323,15 +325,15 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <section class="tab" id="mac" data-key="mac"><h4>Mac</h4>
 <div class="tabs" data-set="way" data-label="How to install on a Mac">
 <section class="tab" id="mac-script" data-key="script"><h4>Script</h4>
-<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">-fsSLO</i> https://raw.githubusercontent.com/alexeightsix/orbs/main/setup.sh</span>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">-fsSLO</i> https://raw.githubusercontent.com/alexeightsix/orbchestra/main/setup.sh</span>
 <span class="in"><i class="f">bash</i> setup.sh</span></code></pre></figure>
 <p>For a Mac without a Nix configuration. It needs Apple silicon and macOS 15 or newer.</p>
-<p>It installs Nix, OrbStack, orbs with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Open OrbStack once afterwards.</p>
+<p>It installs Nix, OrbStack, Orbchestra with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Open OrbStack once afterwards.</p>
 </section>
 <section class="tab" id="mac-nix-darwin" data-key="plain"><h4>nix-darwin</h4>
 <figure class="snippet"><figcaption class="file">configuration.nix</figcaption><pre><code><i class="p">{</i>
   <i class="a">imports</i> <i class="p">=</i> <i class="p">[</i>
-    <i class="s">"</i><i class="s">${</i><i class="n">builtins</i><i class="p">.</i>fetchTarball <i class="s">"</i><i class="s">https://github.com/alexeightsix/orbs/archive/main.tar.gz</i><i class="s">"</i><i class="s">}</i><i class="s">/nix/host-darwin.nix</i><i class="s">"</i>
+    <i class="s">"</i><i class="s">${</i><i class="n">builtins</i><i class="p">.</i>fetchTarball <i class="s">"</i><i class="s">https://github.com/alexeightsix/orbchestra/archive/main.tar.gz</i><i class="s">"</i><i class="s">}</i><i class="s">/nix/host-darwin.nix</i><i class="s">"</i>
   <i class="p">]</i><i class="p">;</i>
   <i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">enable</i> <i class="p">=</i> true<i class="p">;</i>
 <i class="p">}</i></code></pre></figure>
@@ -340,7 +342,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 </section>
 <section class="tab" id="mac-flake" data-key="flake"><h4>nix-darwin, flake</h4>
 <figure class="snippet"><figcaption class="file">flake.nix</figcaption><pre><code><i class="p">{</i>
-  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbs</i><i class="s">"</i><i class="p">;</i>
+  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbchestra</i><i class="s">"</i><i class="p">;</i>
 
   <i class="a">outputs</i> <i class="p">=</i> <i class="p">{</i> nix-darwin<i class="p">,</i> orbs<i class="p">,</i> <i class="p">.</i><i class="p">.</i><i class="p">.</i> <i class="p">}</i><i class="p">:</i> <i class="p">{</i>
     <i class="a">darwinConfigurations</i><i class="a">.</i><i class="a">my-mac</i> <i class="p">=</i> nix-darwin<i class="p">.</i>lib<i class="p">.</i>darwinSystem <i class="p">{</i>
@@ -361,16 +363,16 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <section class="tab" id="linux" data-key="linux"><h4>Linux</h4>
 <div class="tabs" data-set="way" data-label="How to install on Linux">
 <section class="tab" id="linux-script" data-key="script"><h4>Script</h4>
-<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">-fsSLO</i> https://raw.githubusercontent.com/alexeightsix/orbs/main/setup.sh</span>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">-fsSLO</i> https://raw.githubusercontent.com/alexeightsix/orbchestra/main/setup.sh</span>
 <span class="in"><i class="f">bash</i> setup.sh</span></code></pre></figure>
 <p>For Ubuntu 24.04, Debian 13 or newer, and Fedora, on x86-64 or ARM64.</p>
-<p>It installs Nix, Incus, orbs with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Restart the computer once afterwards.</p>
+<p>It installs Nix, Incus, Orbchestra with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Restart the computer once afterwards.</p>
 </section>
 <section class="tab" id="nixos" data-key="plain"><h4>NixOS</h4>
 <figure class="snippet"><figcaption class="file">/etc/nixos/configuration.nix</figcaption><pre><code><i class="p">{</i>
   <i class="a">imports</i> <i class="p">=</i> <i class="p">[</i>
     ./hardware-configuration.nix
-    <i class="s">"</i><i class="s">${</i><i class="n">builtins</i><i class="p">.</i>fetchTarball <i class="s">"</i><i class="s">https://github.com/alexeightsix/orbs/archive/main.tar.gz</i><i class="s">"</i><i class="s">}</i><i class="s">/nix/host-nixos.nix</i><i class="s">"</i>
+    <i class="s">"</i><i class="s">${</i><i class="n">builtins</i><i class="p">.</i>fetchTarball <i class="s">"</i><i class="s">https://github.com/alexeightsix/orbchestra/archive/main.tar.gz</i><i class="s">"</i><i class="s">}</i><i class="s">/nix/host-nixos.nix</i><i class="s">"</i>
   <i class="p">]</i><i class="p">;</i>
   <i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">enable</i> <i class="p">=</i> true<i class="p">;</i>
   <i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">user</i> <i class="p">=</i> <i class="s">"</i><i class="s">you</i><i class="s">"</i><i class="p">;</i>
@@ -381,7 +383,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <section class="tab" id="nixos-flake" data-key="flake"><h4>NixOS, flake</h4>
 <figure class="snippet"><figcaption class="file">flake.nix</figcaption><pre><code><i class="p">{</i>
   <i class="a">inputs</i><i class="a">.</i><i class="a">nixpkgs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:NixOS/nixpkgs/nixos-26.11</i><i class="s">"</i><i class="p">;</i>
-  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbs</i><i class="s">"</i><i class="p">;</i>
+  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbchestra</i><i class="s">"</i><i class="p">;</i>
 
   <i class="a">outputs</i> <i class="p">=</i> <i class="p">{</i> nixpkgs<i class="p">,</i> orbs<i class="p">,</i> <i class="p">.</i><i class="p">.</i><i class="p">.</i> <i class="p">}</i><i class="p">:</i> <i class="p">{</i>
     <i class="a">nixosConfigurations</i><i class="a">.</i><i class="a">my-server</i> <i class="p">=</i> nixpkgs<i class="p">.</i>lib<i class="p">.</i>nixosSystem <i class="p">{</i>
@@ -404,7 +406,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <p>The NixOS module turns on Incus with a network and storage, and nftables. Storage is one btrfs file that grows to 100 GiB at most. For something else, set the whole <code class="whole">networks</code>, <code class="whole">storage_pools</code> or <code class="whole">profiles</code> list in <code class="whole">virtualisation.incus.preseed</code>.</p>
 </section>
 </div>
-<p>orbs uses flakes itself. You don’t need to turn them on.</p>
+<p>Orbchestra uses flakes itself. You don’t need to turn them on.</p>
 </div></section>
 <section class="part"><h3 id="script"><a href="#script">The script</a></h3><div>
 <dl class="keys">
@@ -422,7 +424,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dl class="keys">
 <dt>enable</dt><dd>Runs the daemon and installs the <code class="whole">orbs</code> command.<small>Default: false</small></dd>
 <dt>user</dt><dd>Whose orbs they are.<small>On a Mac: system.primaryUser, and nothing else works. On NixOS: no default</small></dd>
-<dt>package</dt><dd>The orbs package.<small>Default: nix/package.nix</small></dd>
+<dt>package</dt><dd>The Orbchestra package.<small>Default: nix/package.nix</small></dd>
 <dt>rex.enable</dt><dd>Keeps a tab in <a href="#rex">Rex</a> for each running orb.<small>Default: false</small></dd>
 <dt>rex.command</dt><dd>The full path of the <code class="whole">rex</code> command, such as <code>/etc/profiles/per-user/you/bin/rex</code>.<small>No default. Needed with rex.enable</small></dd>
 </dl>
@@ -430,11 +432,11 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <section class="part"><h3 id="byhand"><a href="#byhand">Only the command</a></h3><div>
 <div class="tabs" data-set="flakes" data-label="Nix with or without flakes">
 <section class="tab" id="nix-env" data-key="no"><h4>nix-env</h4>
-<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">nix-env</i> <i class="a">-f</i> https://github.com/alexeightsix/orbs/archive/main.tar.gz <i class="a">-i</i></span>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">nix-env</i> <i class="a">-f</i> https://github.com/alexeightsix/orbchestra/archive/main.tar.gz <i class="a">-i</i></span>
 <span class="in"><i class="f">orbs</i> serve</span></code></pre></figure>
 </section>
 <section class="tab" id="nix-profile" data-key="yes"><h4>nix profile (flakes on)</h4>
-<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">nix</i> profile install github:alexeightsix/orbs</span>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">nix</i> profile install github:alexeightsix/orbchestra</span>
 <span class="in"><i class="f">orbs</i> serve</span></code></pre></figure>
 </section>
 </div>
@@ -458,13 +460,13 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
   <i class="a">users</i><i class="a">.</i><i class="a">users</i><i class="a">.</i><i class="a">orb</i><i class="a">.</i><i class="a">extraGroups</i> <i class="p">=</i> <i class="p">[</i> <i class="s">"</i><i class="s">docker</i><i class="s">"</i> <i class="p">]</i><i class="p">;</i>
 <i class="p">}</i></code></pre></figure>
 <figure class="snippet"><figcaption class="file">~/.config/orbs/config.toml</figcaption><pre><code><i class="a">module</i> <i class="p">=</i> <i class="s">"</i><i class="s">~/.config/orbs/orb.nix</i><i class="s">"</i></code></pre></figure>
-<p>The file is an ordinary NixOS module. It can also be a folder with a <code class="whole">default.nix</code>, which can import the other files in it.</p>
+<p>The file is an ordinary NixOS module. It is sent alone, so it can’t import other files. A folder with a <code class="whole">default.nix</code> can. No git and no flake is needed.</p>
 </section>
 <section class="tab" id="own-flake" data-key="flake"><h4>Your own flake</h4>
 <div class="tabs" data-set="os" data-label="What runs the orbs">
 <section class="tab" id="flake-orbstack" data-key="mac"><h4>OrbStack</h4>
 <figure class="snippet"><figcaption class="file">flake.nix</figcaption><pre><code><i class="p">{</i>
-  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbs</i><i class="s">"</i><i class="p">;</i>
+  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbchestra</i><i class="s">"</i><i class="p">;</i>
   <i class="a">inputs</i><i class="a">.</i><i class="a">nixpkgs</i><i class="a">.</i><i class="a">follows</i> <i class="p">=</i> <i class="s">"</i><i class="s">orbs/nixpkgs</i><i class="s">"</i><i class="p">;</i>
 
   <i class="a">outputs</i> <i class="p">=</i> <i class="p">{</i> nixpkgs<i class="p">,</i> orbs<i class="p">,</i> <i class="p">.</i><i class="p">.</i><i class="p">.</i> <i class="p">}</i><i class="p">:</i> <i class="p">{</i>
@@ -484,7 +486,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 </section>
 <section class="tab" id="flake-incus" data-key="linux"><h4>Incus</h4>
 <figure class="snippet"><figcaption class="file">flake.nix</figcaption><pre><code><i class="p">{</i>
-  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbs</i><i class="s">"</i><i class="p">;</i>
+  <i class="a">inputs</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">url</i> <i class="p">=</i> <i class="s">"</i><i class="s">github:alexeightsix/orbchestra</i><i class="s">"</i><i class="p">;</i>
   <i class="a">inputs</i><i class="a">.</i><i class="a">nixpkgs</i><i class="a">.</i><i class="a">follows</i> <i class="p">=</i> <i class="s">"</i><i class="s">orbs/nixpkgs</i><i class="s">"</i><i class="p">;</i>
 
   <i class="a">outputs</i> <i class="p">=</i> <i class="p">{</i> nixpkgs<i class="p">,</i> orbs<i class="p">,</i> <i class="p">.</i><i class="p">.</i><i class="p">.</i> <i class="p">}</i><i class="p">:</i> <i class="p">{</i>
@@ -513,7 +515,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <p>The next <code class="whole">orbs create</code> sees a change of the module or the flake, and updates the base first. For an orb that exists:</p>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> update fix-login</span></code></pre></figure>
 <p>If your flake is in a git repository, Nix only sees files that git knows. Run <code class="whole">git add</code> on new ones.</p>
-<p>The host fetches the flake, so it can be private or local. Its inputs are fetched inside the machine, which has none of your logins.</p>
+<p>The host fetches the flake, so it can be private or local. Its inputs, and what a module fetches, come into the machine by itself, which has none of your logins.</p>
 </div></section>
 <section class="part"><h3 id="user"><a href="#user">The user</a></h3><div>
 <p>Two options of the modules must match <a href="#key-user"><code class="whole">user</code></a> and <a href="#key-uid"><code class="whole">uid</code></a> in the config file.</p>
@@ -550,9 +552,9 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dl class="keys">
 <dt id="cmd-orbs"><a href="#cmd-orbs">orbs</a></dt><dd>All of this <a href="#screen">on one screen</a>.</dd>
 <dt id="cmd-create"><a href="#cmd-create">orbs create [NAME]</a></dt><dd>Makes an orb and shows the progress. Without a name it gets <a href="#generated">one of its own</a>. If making it fails, the half-made machine is deleted. Read <code class="whole">orbs logs NAME</code>, then create it again. Takes <code class="whole">--priority</code> and <code class="whole">--for</code> <a href="#priority">too</a>.</dd>
-<dt id="cmd-logs"><a href="#cmd-logs">orbs logs NAME</a></dt><dd>What was done to it, also when it is gone or could not be made. A log is deleted 30 days after its last line. Keys and login links are left out.</dd>
+<dt id="cmd-logs"><a href="#cmd-logs">orbs logs NAME</a></dt><dd>What was done to it, also when it is gone or could not be made. A log is deleted 30 days after its last line. Keys and login links are left out. <code class="whole">orbs logs --api</code>: <a href="#who">who did what</a>, in all of them.</dd>
 <dt id="cmd-shell"><a href="#cmd-shell">orbs shell NAME</a></dt><dd>Opens its shell. Waits if the orb is being made, and starts it if it is stopped. The shell outlives the terminal.</dd>
-<dt id="cmd-run"><a href="#cmd-run">orbs run NAME CMD...</a></dt><dd>Runs a command in it, as your user in the home folder, without a terminal. Starts the orb if it is stopped.</dd>
+<dt id="cmd-run"><a href="#cmd-run">orbs run NAME CMD...</a></dt><dd>Runs a command in it, as your user in the home folder, without a terminal. Starts the orb if it is stopped. Exits with the status of the command.</dd>
 <dt id="cmd-list"><a href="#cmd-list">orbs list [--json]</a></dt><dd>The orbs and their <a href="#states">states</a>. <code class="whole">--json</code> prints what the API answers.</dd>
 <dt id="cmd-start"><a href="#cmd-start">orbs start NAME</a></dt><dd>Starts it.</dd>
 <dt id="cmd-stop"><a href="#cmd-stop">orbs stop NAME</a></dt><dd>Stops it. The files stay, the programs end.</dd>
@@ -609,17 +611,27 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <section class="part"><h3 id="later"><a href="#later">Destroy it later</a></h3><div>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> gc fix-login <i class="a">--in</i> 2h</span>
 <span class="in"><i class="f">orbs</i> gc fix-login <i class="a">--cancel</i>    <i class="c"># keep it</i></span></code></pre></figure>
-<p>The desktop shows a notification when it is marked and when it is gone. While someone has <code class="whole">orbs shell</code> open in it, it waits. It doesn’t wait for <code class="whole">orbs run</code> or SSH. Orbs that nobody marked are never destroyed by themselves.</p>
+<p>The desktop shows a notification when it is marked and when it is gone. It waits until no terminal in the orb was used for 10 minutes. A tab that is only open doesn’t count, and neither does an <code class="whole">orbs run</code> without a terminal. Orbs that nobody marked are never destroyed by themselves.</p>
 <p>If the computer was off at that time, the orb stays for another five minutes.</p>
+</div></section>
+<section class="part"><h3 id="who"><a href="#who">Who did what</a></h3><div>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> logs <i class="a">--api</i>                             <i class="c"># what changed something, or failed</i></span>
+<span class="in"><i class="f">orbs</i> logs <i class="a">--api</i> <i class="a">--orb</i> fix-login <i class="a">--since</i> 2h</span>
+<span class="in"><i class="f">orbs</i> logs <i class="a">--api</i> <i class="a">--by</i> claude <i class="a">--failed</i></span>
+<span class="in"><i class="f">orbs</i> logs <i class="a">--api</i> <i class="a">--all</i> <i class="a">-f</i>                    <i class="c"># reads too, and go on</i></span></code></pre></figure>
+<p>Every call of the API is logged: when, who, what and how it ended. So is what the daemon does by itself. The file is <code>~/.local/state/orbs/logs/api.log</code>, one JSON object a line. Reads that went well are in <code class="whole">api-reads.log</code> beside it. The setting <a href="#key-log"><code class="whole">[log]</code></a> says how much is kept.</p>
+<p>The user, the program and what started it come from the system. The SSH address, the Rex pane and the client’s name are what the caller says of itself, so they prove nothing. Commands run in orbs are in it, with what looks like a secret hidden, which doesn’t catch every one. Give secrets on stdin or in a file, not in a command. Of prompts only the length and a checksum are kept, and of the Tailscale key nothing.</p>
+<p>It doesn’t see what happens inside an orb, or who uses <code class="whole">orb</code> or <code class="whole">incus</code> directly.</p>
 </div></section>
 <section class="part"><h3 id="examples"><a href="#examples">Examples</a></h3><div>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> run fix-login git clone https://github.com/you/app</span>
 <span class="in"><i class="f">orbs</i> run fix-login sh <i class="a">-c</i> <i class="s">'cd app &amp;&amp; npm test'</i></span>
 <span class="in"><i class="f">orbs</i> api GET /v1/pool</span></code></pre></figure>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> list</span>
-<span class="out">orb-fix-login                  running
-</span><span class="out">orb-new-parser                 creating
+<span class="out">orb-fix-login                  running    high 30m
+</span><span class="out">orb-new-parser                 running    normal     gc 2h
 </span></code></pre></figure>
+<p>That is the name, the state, the <a href="#priority">priority</a> with the time that is left, and when it is <a href="#later">destroyed</a>.</p>
 <p>A command that fails prints the reason and exits with 1.</p>
 <p>The desktop of the host shows a notification when an orb is ready, has failed or needs its Tailscale link. On Linux that takes <code class="whole">notify-send</code>.</p>
 </div></section>
@@ -659,7 +671,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <span class="in"><i class="f">rex</i> <i class="a">--timeout</i> 60s block call <i class="a">-b</i> <i class="s">"</i><i class="a">$b</i><i class="s">"</i> exec <i class="s">'{"name": "demo", "command": ["uname", "-a"]}'</i></span>
 <span class="in"><i class="f">rex</i> block call <i class="a">-b</i> <i class="s">"</i><i class="a">$b</i><i class="s">"</i> destroy <i class="s">'{"name": "demo"}'</i></span></code></pre></figure>
 <p>In <a href="https://www.superlogical.com/rex">Rex</a> 1.1 or newer, with <a href="#rexinstall">the plugin</a> on, there is a block called <code class="whole">dev.orbs.orbs</code>. It shows what each orb uses, and its methods are the API. Older versions don’t have it.</p>
-<p>The methods are <code class="whole">list</code>, <code class="whole">get</code>, <code class="whole">create</code>, <code class="whole">start</code>, <code class="whole">stop</code>, <code class="whole">rename</code>, <code class="whole">update</code>, <code class="whole">destroy</code>, <code class="whole">exec</code>, <code class="whole">logs</code>, <code class="whole">pool</code>, <code class="whole">config_get</code>, <code class="whole">config_set</code>, <code class="whole">prompt_get</code>, <code class="whole">prompt_set</code>, <code class="whole">prompt_reset</code> and <code class="whole">schema</code>. Here <code class="whole">exec</code> runs the command and answers <code class="whole">stdout</code>, <code class="whole">stderr</code> and <code class="whole">code</code>. It stops after 30 seconds, or after <code class="whole">timeout</code>, which can be 120 at most. <code class="whole">rex</code> itself waits 10 seconds, so give it a longer <code class="whole">--timeout</code>. A block runs one call at a time.</p>
+<p>The methods are <code class="whole">list</code>, <code class="whole">get</code>, <code class="whole">name</code>, <code class="whole">create</code>, <code class="whole">start</code>, <code class="whole">stop</code>, <code class="whole">rename</code>, <code class="whole">update</code>, <code class="whole">priority</code>, <code class="whole">gc</code>, <code class="whole">keep</code>, <code class="whole">destroy</code>, <code class="whole">exec</code>, <code class="whole">logs</code>, <code class="whole">pool</code>, <code class="whole">config_get</code>, <code class="whole">config_set</code>, <code class="whole">prompt_get</code>, <code class="whole">prompt_set</code>, <code class="whole">prompt_reset</code> and <code class="whole">schema</code>. Here <code class="whole">exec</code> runs the command and answers <code class="whole">stdout</code>, <code class="whole">stderr</code> and <code class="whole">code</code>. It stops after 30 seconds, or after <code class="whole">timeout</code>, which can be 120 at most. <code class="whole">rex</code> itself waits 10 seconds, so give it a longer <code class="whole">--timeout</code>. A block runs one call at a time.</p>
 <p>The palette action <strong>Tell Agent About Orbs</strong> sends a line about all this to the agent in the focused pane. It sends nothing if no agent reports its status there, or if the agent is waiting for an answer. <code class="whole">rex skill setup</code> makes agents report it.</p>
 </section>
 </div>
@@ -673,7 +685,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <li>they must not print, copy or send the logins;</li>
 <li>other machines are not part of the task unless you say so.</li>
 </ul>
-<p>This adds to your own instructions. <a href="https://github.com/alexeightsix/orbs/blob/main/nix/prompt.md">The whole text</a>.</p>
+<p>This adds to your own instructions. <a href="https://github.com/alexeightsix/orbchestra/blob/main/nix/prompt.md">The whole text</a>.</p>
 </div></section>
 <section class="part"><h3 id="setprompt"><a href="#setprompt">Change what they are told</a></h3><div>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> prompt                      <i class="c"># what it is now</i></span>
@@ -716,7 +728,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <p>If that key may also log in to the host, agents in orbs can run <code class="whole">orbs</code> there, and everything else that your user can. Then a mistake, or a text that tricks the agent, reaches all orbs and the host. The prompt asks agents to leave other machines alone, but <a href="#nolimits">nothing enforces it</a>.</p>
 </div></section>
 <section class="part"><h3 id="mcp"><a href="#mcp">MCP</a></h3><div>
-<p>Version 1 has no MCP server. It is on the <a href="https://github.com/alexeightsix/orbs/blob/main/V2.md">list for version 2</a>.</p>
+<p>Version 1 has no MCP server. It is on the <a href="https://github.com/alexeightsix/orbchestra/blob/main/V2.md">list for version 2</a>.</p>
 </div></section>
 </div></section>
 
@@ -747,7 +759,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <section class="part"><h3 id="keys"><a href="#keys">Top-level keys</a></h3><div>
 <dl class="keys">
 <dt id="key-driver"><a href="#key-driver">driver</a></dt><dd>What runs the machines: <code class="whole">"orbstack"</code> or <code class="whole">"incus"</code>.<small>Default: the first of these that is installed</small></dd>
-<dt id="key-flake"><a href="#key-flake">flake</a></dt><dd>Where the <a href="#machine">machine’s configuration</a> is. Any flake reference.<small>Default: "github:alexeightsix/orbs"</small></dd>
+<dt id="key-flake"><a href="#key-flake">flake</a></dt><dd>Where the <a href="#machine">machine’s configuration</a> is. Any flake reference.<small>Default: "github:alexeightsix/orbchestra"</small></dd>
 <dt id="key-module"><a href="#key-module">module</a></dt><dd>A <a href="#own-module">NixOS module of your own</a> that is added to that: a <code class="whole">.nix</code> file, or a folder with a <code class="whole">default.nix</code>. The path starts with <code class="whole">/</code> or <code class="whole">~/</code>.<small>Default: none</small></dd>
 <dt id="key-user"><a href="#key-user">user</a></dt><dd>Your user in an orb. The same as <code class="whole">orbs.user</code> in the flake.<small>Default: "orb"</small></dd>
 <dt id="key-uid"><a href="#key-uid">uid</a></dt><dd>That user’s ID. The same as <code class="whole">orbs.uid</code> in the flake.<small>Default: 501</small></dd>
@@ -756,6 +768,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt id="key-authorized_keys"><a href="#key-authorized_keys">authorized_keys</a></dt><dd>Public key files on the host. Their keys may log in over SSH.<small>Default: none</small></dd>
 <dt id="key-copy"><a href="#key-copy">[copy]</a></dt><dd>Files and folders to copy into the orb’s home: <code>"source on the host" = "path in the home"</code>. <code class="whole">"~"</code> is the home itself. A source that is missing is an error.<small>Default: none</small></dd>
 <dt id="key-names"><a href="#key-names">[names]</a></dt><dd>The name of an orb that is <a href="#generated">made without one</a>. <code class="whole">pattern</code> is text with <code class="whole">{adjective}</code>, <code class="whole">{noun}</code>, <code class="whole">{number}</code> (the lowest free one) and <code class="whole">{date}</code> (month and day). <code class="whole">adjectives</code> and <code class="whole">nouns</code> are lists of your own words.<small>Default: "{adjective}-{noun}", with words that are built in</small></dd>
+<dt id="key-log"><a href="#key-log">[log]</a></dt><dd>How much of the <a href="#who">API log</a> is kept: <code class="whole">size</code> is the megabytes in a file, <code class="whole">files</code> how many stay.<small>Default: 20 and 5</small></dd>
 </dl>
 <p>The files of <code class="whole">copy</code> and the SSH keys go in when an orb is made and each time you open its shell. Copied files overwrite what is there. Nothing comes back to the host, and what you remove from the config stays in the orbs that have it. Read <a href="#copied">what copying means</a> before you copy a login.</p>
 <p>Opening a shell also sets the orb’s global git name and email to the host’s.</p>
@@ -930,7 +943,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
 </dl>
@@ -961,7 +974,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
@@ -989,7 +1002,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
@@ -1018,7 +1031,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
@@ -1052,13 +1065,13 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
 </dl>
 </div></details>
-<details class="call" id="post-orbs-name-gc" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/gc</span> <span class="about">Mark it: it is destroyed after a while, but not while its shell is open.</span></summary>
+<details class="call" id="post-orbs-name-gc" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/gc</span> <span class="about">Mark it: it is destroyed after a while, but not within 10 minutes after someone used a terminal in it.</span></summary>
 <div class="more">
 <p>Marking it again replaces the time.</p>
 <div class="tabs" data-set="call" data-label="How to call it">
@@ -1085,7 +1098,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
@@ -1113,7 +1126,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
@@ -1142,7 +1155,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 </dl>
 </div></details>
@@ -1174,7 +1187,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
@@ -1202,7 +1215,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
@@ -1230,7 +1243,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
@@ -1259,7 +1272,41 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <h4>Errors</h4>
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
-<dt>404</dt><dd>There is no such orb, or no log of it.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
+<details class="call" id="post-orbs-name-exec-id" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/exec/{id}</span> <span class="about">Say how a command ended, for the API log.</span></summary>
+<div class="more">
+<p>Only its client knows. Nothing else depends on it.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="post-orbs-name-exec-id-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/fix-login/exec/{id} <i class="a">-d</i> <i class="s">'{"code": 0}'</i></span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-exec-id-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> run fix-login uname <i class="a">-a</i>  <i class="c"># does it by itself</i></span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-exec-id-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>output<i class="p">,</i> err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Run</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"uname"</i><i class="p">,</i> <i class="s">"-a"</i><i class="p">)</i> <i class="c">// does it by itself</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+<dt>id</dt><dd>The id that the call which began it answered.<small>string</small></dd>
+</dl>
+<h4>Body</h4>
+<dl class="keys">
+<dt>code</dt><dd>Its exit status.<small>integer</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><code class="whole">null</code></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
@@ -1483,6 +1530,33 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 </dl>
 </div></details>
+<details class="call" id="put-key" open><summary><span class="name"><b>PUT</b> /v1/key</span> <span class="about">Save a Tailscale auth key, so orbs join the tailnet by themselves.</span></summary>
+<div class="more">
+<p>It can't be read back.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="put-key-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> PUT http://orbs/v1/key <i class="a">-d</i> <i class="s">'{"tailscale_key": "tskey-auth-..."}'</i></span></code></pre></figure>
+</section>
+<section class="tab" id="put-key-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> key</span></code></pre></figure>
+</section>
+<section class="tab" id="put-key-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">SaveTailscaleKey</i><i class="p">(</i>ctx<i class="p">,</i> key<i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Body</h4>
+<dl class="keys">
+<dt>tailscale_key</dt><dd>It starts with tskey-auth-.<small>string</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><code class="whole">null</code></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
 <details class="call" id="get-name" open><summary><span class="name"><b>GET</b> /v1/name</span> <span class="about">A free name, as an orb made without one gets.</span></summary>
 <div class="more">
 <p>It isn't kept for you.</p>
@@ -1507,6 +1581,38 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <dl class="keys">
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+</dl>
+</div></details>
+<details class="call" id="get-logs-api" open><summary><span class="name"><b>GET</b> /v1/logs/api</span> <span class="about">Who did what, when, and how it ended.</span></summary>
+<div class="more">
+<p>The newest lines, the newest last. Secrets, prompts and the Tailscale key are never in it.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="get-logs-api-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/logs/api</span></code></pre></figure>
+</section>
+<section class="tab" id="get-logs-api-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> logs <i class="a">--api</i> <i class="a">--orb</i> fix-login <i class="a">--since</i> 2h</span></code></pre></figure>
+</section>
+<section class="tab" id="get-logs-api-go" data-key="go"><h4>Go</h4>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code>orb <i class="p">:=</i> <i class="s">"fix-login"</i>
+lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">APILog</i><i class="p">(</i>ctx<i class="p">,</i> api<i class="p">.</i><i class="f">APILogParams</i><i class="p">{</i>Orb<i class="p">:</i> <i class="p">&amp;</i>orb<i class="p">}</i><i class="p">)</i></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>limit</dt><dd>At most so many lines, 100 if left out and 10000 at most.<small>integer, can be left out</small></dd>
+<dt>orb</dt><dd>Only about this orb.<small>string, can be left out</small></dd>
+<dt>by</dt><dd>Only of callers whose user, program, parents, client, machine, address or pane has this in its name.<small>string, can be left out</small></dd>
+<dt>since</dt><dd>Only what ended after this: a time as in RFC 3339, or how long ago, like 2h.<small>string, can be left out</small></dd>
+<dt>failed</dt><dd>Only what failed.<small>boolean, can be left out</small></dd>
+<dt>all</dt><dd>Also reads that went well.<small>boolean, can be left out</small></dd>
+</dl>
+<h4>Answer</h4>
+<p>List of <a href="#type-logline">LogLine</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 </dl>
 </div></details>
@@ -1543,9 +1649,81 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </div></details>
 <details class="call" id="type-argv" open><summary><span class="name">Argv</span> <span class="about"></span></summary>
 <div class="more">
-<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"argv"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">]}</i></code></pre></figure>
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"argv"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i> <i class="a">"id"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>argv</dt><dd>Run this yourself, with your own terminal or pipes.<small>list of string</small></dd>
+<dt>id</dt><dd>Of a command, to say later how it ended: <code>POST /v1/orbs/{name}/exec/{id}</code>.<small>string, can be left out</small></dd>
+</dl>
+</div></details>
+<details class="call" id="type-caller" open><summary><span class="name">Caller</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
+  <i class="a">"address"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"block"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"client"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"from"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"parents"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i>
+  <i class="a">"pid"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"program"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"user"</i><i class="p">:</i> <i class="s">"..."</i>
+<i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>address</dt><dd>Where its SSH session comes from. It says so itself, in the header Orbs-From.<small>string, can be left out</small></dd>
+<dt>block</dt><dd>The Rex pane that it runs in. It says so itself, in the header Orbs-Block.<small>string, can be left out</small></dd>
+<dt>client</dt><dd>What it calls itself, in the header Orbs-Client. daemon: orbs did it by itself.<small>string, can be left out</small></dd>
+<dt>from</dt><dd>The machine that has that address, if it is one of the driver's.<small>string, can be left out</small></dd>
+<dt>parents</dt><dd>What started that program, and what started that, and so on.<small>list of string, can be left out</small></dd>
+<dt>pid</dt><dd>Its process ID.<small>integer, can be left out</small></dd>
+<dt>program</dt><dd>The program at the other end of the socket.<small>string, can be left out</small></dd>
+<dt>user</dt><dd>Whose program it is.<small>string, can be left out</small></dd>
+</dl>
+</div></details>
+<details class="call" id="type-logline" open><summary><span class="name">LogLine</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
+  <i class="a">"time"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"ms"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"by"</i><i class="p">:</i> <i class="p">{</i>
+    <i class="a">"address"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+    <i class="a">"block"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+    <i class="a">"client"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+    <i class="a">"from"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+    <i class="a">"parents"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i>
+    <i class="a">"pid"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+    <i class="a">"program"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+    <i class="a">"user"</i><i class="p">:</i> <i class="s">"..."</i>
+  <i class="p">},</i>
+  <i class="a">"code"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"command"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i>
+  <i class="a">"error"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"job"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"method"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"new"</i><i class="p">:</i> <i class="k">null</i><i class="p">,</i>
+  <i class="a">"old"</i><i class="p">:</i> <i class="k">null</i><i class="p">,</i>
+  <i class="a">"operation"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"orb"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"params"</i><i class="p">:</i> <i class="p">{</i><i class="a">"orb-fix-login"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">},</i>
+  <i class="a">"path"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"setting"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"status"</i><i class="p">:</i> <i class="m">0</i>
+<i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>time</dt><dd>When it began.<small>string</small></dd>
+<dt>ms</dt><dd>How long it took, in milliseconds.<small>integer</small></dd>
+<dt>by</dt><dd>Who did it.<small><a href="#type-caller">Caller</a></small></dd>
+<dt>code</dt><dd>The exit status of that, as its client said.<small>integer, can be left out</small></dd>
+<dt>command</dt><dd>What was run in the orb. What looks like a secret is hidden.<small>list of string, can be left out</small></dd>
+<dt>error</dt><dd>Why it failed.<small>string, can be left out</small></dd>
+<dt>job</dt><dd>The same in the line of a call and in the one that says how it ended.<small>string, can be left out</small></dd>
+<dt>method</dt><dd>Of the call.<small>string, can be left out</small></dd>
+<dt>new</dt><dd>Its value after, or what was refused.<small>any, can be left out</small></dd>
+<dt>old</dt><dd>Its value before.<small>any, can be left out</small></dd>
+<dt>operation</dt><dd>The operationId of the call. Others: createEnded, updateEnded and runEnded for how a job ended, and what the daemon did by itself: baseBuilt, orbCleaned, orbCollected, orbMarkMoved, priorityEnded, settingEdited.<small>string, can be left out</small></dd>
+<dt>orb</dt><dd>The orb that it was about.<small>string, can be left out</small></dd>
+<dt>params</dt><dd>What was asked for. Of a prompt only its length and SHA-256.<small>a string for each name, can be left out</small></dd>
+<dt>path</dt><dd>Of the call.<small>string, can be left out</small></dd>
+<dt>setting</dt><dd>The setting that was changed.<small>string, can be left out</small></dd>
+<dt>status</dt><dd>The HTTP status of the answer.<small>integer, can be left out</small></dd>
 </dl>
 </div></details>
 <details class="call" id="type-logtext" open><summary><span class="name">LogText</span> <span class="about"></span></summary>
@@ -1575,6 +1753,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
   <i class="a">"gc_left"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
   <i class="a">"notified"</i><i class="p">:</i> <i class="k">false</i><i class="p">,</i>
   <i class="a">"gc_at"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"job"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
   <i class="a">"log"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i>
   <i class="a">"priority_until"</i><i class="p">:</i> <i class="s">"..."</i>
 <i class="p">}</i></code></pre></figure>
@@ -1589,6 +1768,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <dt>gc_left</dt><dd>The same in seconds from now: 1 when it is due, 0 when it isn't marked.<small>integer</small></dd>
 <dt>notified</dt><dd>The desktop showed a notification of how the last job ended, or that it needs a login. False again after 5 minutes, a rename or a new job.<small>boolean</small></dd>
 <dt>gc_at</dt><dd>When it is destroyed. Missing: it isn't marked.<small>string, can be left out</small></dd>
+<dt>job</dt><dd>What was last done to it, as the API log calls it. Gone 5 minutes after it ended.<small>string, can be left out</small></dd>
 <dt>log</dt><dd>The output of what is being done to it now.<small>list of string, can be left out</small></dd>
 <dt>priority_until</dt><dd>When it is normal again. Missing: when someone changes it.<small>string, can be left out</small></dd>
 </dl>
@@ -1712,6 +1892,82 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 </div></section>
 </div></section>
 
+<section class="chapter" id="build"><h2><a href="#build">Build on it</a></h2><div class="body">
+<section class="part"><h3 id="sdk"><a href="#sdk">In Go</a></h3><div>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">go</i> get github.com/alexeightsix/orbchestra</span></code></pre></figure>
+<figure class="snippet"><figcaption>Go</figcaption><pre><code><i class="k">import</i> <i class="s">"github.com/alexeightsix/orbchestra/client"</i>
+
+orbs <i class="p">:=</i> client<i class="p">.</i><i class="f">New</i><i class="p">(</i><i class="p">)</i>
+orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Create</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"eng-123"</i><i class="p">)</i> <i class="c">// returns when it can be used</i>
+output<i class="p">,</i> err <i class="p">:=</i> orb<i class="p">.</i><i class="f">Run</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"uname"</i><i class="p">,</i> <i class="s">"-a"</i><i class="p">)</i>
+err <i class="p">=</i> orb<i class="p">.</i><i class="f">Delete</i><i class="p">(</i>ctx<i class="p">)</i></code></pre></figure>
+<p>Each of the <a href="#calls">calls</a> has its Go version beside it. <code class="whole">orbs schema</code> prints the API as an OpenAPI 3.1 document: make a client for any language from it. The Go one is made that way.</p>
+</div></section>
+<section class="part"><h3 id="linear"><a href="#linear">Example: Linear</a></h3><div>
+<p>A small program that watches <a href="https://linear.app">Linear</a>. A ticket with the label <code class="whole">orb</code> gets an orb with Claude Code working on it. An hour after the ticket is closed, the orb is deleted.</p>
+<figure class="snippet"><figcaption class="file">examples/linear/main.go</figcaption><pre><code><i class="k">func</i> <i class="f">main</i><i class="p">(</i><i class="p">)</i> <i class="p">{</i>
+	ctx <i class="p">:=</i> context<i class="p">.</i><i class="f">Background</i><i class="p">(</i><i class="p">)</i>
+	orbs <i class="p">:=</i> client<i class="p">.</i><i class="f">New</i><i class="p">(</i><i class="p">)</i>
+	<i class="k">for</i> <i class="p">{</i>
+		tickets<i class="p">,</i> err <i class="p">:=</i> <i class="f">ticketsWithLabel</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"orb"</i><i class="p">)</i>
+		<i class="k">if</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+			log<i class="p">.</i><i class="f">Print</i><i class="p">(</i><i class="s">"can't read the tickets: "</i><i class="p">,</i> err<i class="p">)</i>
+		<i class="p">}</i>
+		<i class="k">for</i> _<i class="p">,</i> ticket <i class="p">:=</i> <i class="k">range</i> tickets <i class="p">{</i>
+			<i class="k">if</i> err <i class="p">:=</i> <i class="f">update</i><i class="p">(</i>ctx<i class="p">,</i> orbs<i class="p">,</i> ticket<i class="p">)</i><i class="p">;</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+				log<i class="p">.</i><i class="f">Printf</i><i class="p">(</i><i class="s">"%s: %v"</i><i class="p">,</i> ticket<i class="p">.</i>Identifier<i class="p">,</i> err<i class="p">)</i>
+			<i class="p">}</i>
+		<i class="p">}</i>
+		time<i class="p">.</i><i class="f">Sleep</i><i class="p">(</i>time<i class="p">.</i>Minute<i class="p">)</i>
+	<i class="p">}</i>
+<i class="p">}</i>
+
+<i class="c">// update makes, marks or keeps the ticket's orb, whichever the ticket needs now.</i>
+<i class="k">func</i> <i class="f">update</i><i class="p">(</i>ctx context<i class="p">.</i>Context<i class="p">,</i> orbs <i class="p">*</i>client<i class="p">.</i>Client<i class="p">,</i> ticket Ticket<i class="p">)</i> <i class="n">error</i> <i class="p">{</i>
+	orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Get</i><i class="p">(</i>ctx<i class="p">,</i> ticket<i class="p">.</i><i class="f">orbName</i><i class="p">(</i><i class="p">)</i><i class="p">)</i>
+	<i class="k">if</i> client<i class="p">.</i><i class="f">IsNotFound</i><i class="p">(</i>err<i class="p">)</i> <i class="p">{</i>
+		<i class="k">if</i> ticket<i class="p">.</i><i class="f">isClosed</i><i class="p">(</i><i class="p">)</i> <i class="p">{</i>
+			<i class="k">return</i> <i class="k">nil</i>
+		<i class="p">}</i>
+		<i class="k">return</i> <i class="f">startAgent</i><i class="p">(</i>ctx<i class="p">,</i> orbs<i class="p">,</i> ticket<i class="p">)</i>
+	<i class="p">}</i>
+	<i class="k">if</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+		<i class="k">return</i> err
+	<i class="p">}</i>
+
+	<i class="k">if</i> ticket<i class="p">.</i><i class="f">isClosed</i><i class="p">(</i><i class="p">)</i> <i class="p">&amp;&amp;</i> <i class="p">!</i>orb<i class="p">.</i><i class="f">WillBeDeleted</i><i class="p">(</i><i class="p">)</i> <i class="p">{</i>
+		<i class="k">return</i> orb<i class="p">.</i><i class="f">DeleteIn</i><i class="p">(</i>ctx<i class="p">,</i> time<i class="p">.</i>Hour<i class="p">)</i>
+	<i class="p">}</i>
+	<i class="k">if</i> <i class="p">!</i>ticket<i class="p">.</i><i class="f">isClosed</i><i class="p">(</i><i class="p">)</i> <i class="p">&amp;&amp;</i> orb<i class="p">.</i><i class="f">WillBeDeleted</i><i class="p">(</i><i class="p">)</i> <i class="p">{</i> <i class="c">// it was opened again</i>
+		<i class="k">return</i> orb<i class="p">.</i><i class="f">Keep</i><i class="p">(</i>ctx<i class="p">)</i>
+	<i class="p">}</i>
+	<i class="k">return</i> <i class="k">nil</i>
+<i class="p">}</i>
+
+<i class="c">// startAgent makes the orb and returns when the agent has begun.</i>
+<i class="k">func</i> <i class="f">startAgent</i><i class="p">(</i>ctx context<i class="p">.</i>Context<i class="p">,</i> orbs <i class="p">*</i>client<i class="p">.</i>Client<i class="p">,</i> ticket Ticket<i class="p">)</i> <i class="n">error</i> <i class="p">{</i>
+	log<i class="p">.</i><i class="f">Printf</i><i class="p">(</i><i class="s">"%s: making %s"</i><i class="p">,</i> ticket<i class="p">.</i>Identifier<i class="p">,</i> ticket<i class="p">.</i><i class="f">orbName</i><i class="p">(</i><i class="p">)</i><i class="p">)</i>
+	orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f">Create</i><i class="p">(</i>ctx<i class="p">,</i> ticket<i class="p">.</i><i class="f">orbName</i><i class="p">(</i><i class="p">)</i><i class="p">)</i>
+	<i class="k">if</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+		<i class="k">return</i> err
+	<i class="p">}</i>
+	task <i class="p">:=</i> fmt<i class="p">.</i><i class="f">Sprintf</i><i class="p">(</i><i class="s">`Work on the ticket below. Commit your work and push it to a new branch:
+this machine is deleted when the ticket is closed.
+
+%s: %s
+%s
+
+%s`</i><i class="p">,</i> ticket<i class="p">.</i>Identifier<i class="p">,</i> ticket<i class="p">.</i>Title<i class="p">,</i> ticket<i class="p">.</i>URL<i class="p">,</i> ticket<i class="p">.</i>Description<i class="p">)</i>
+	<i class="k">return</i> orb<i class="p">.</i><i class="f">StartInShell</i><i class="p">(</i>ctx<i class="p">,</i> <i class="s">"claude"</i><i class="p">,</i> task<i class="p">)</i>
+<i class="p">}</i></code></pre></figure>
+<p>These are the parts that use Orbchestra. <a href="https://github.com/alexeightsix/orbchestra/blob/main/examples/linear/main.go">The whole file</a> also reads the tickets. It is a sketch: its first lines say what it leaves out.</p>
+<p>Make a personal API key in Linear’s settings and a label called <code class="whole">orb</code>. Then, in the repository:</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="a">LINEAR_API_KEY</i>=<i class="f">lin_api_...</i> go run ./examples/linear</span></code></pre></figure>
+<p class="warn">Whoever can add the label or edit such a ticket tells the agent what to do, with every login that your orbs have.</p>
+<p>What the agent doesn’t push is lost with its orb. To keep one, remove the label, then run <code class="whole">orbs gc NAME --cancel</code>.</p>
+</div></section>
+</div></section>
+
 <section class="chapter" id="tailscale"><h2><a href="#tailscale">Tailscale</a></h2><div class="body">
 <section class="part"><h3 id="tson"><a href="#tson">Turn it on</a></h3><div>
 <p>In <code class="whole">~/.config/orbs/config.toml</code>, above the tables:</p>
@@ -1741,9 +1997,11 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <dl class="keys">
 <dt>Orbs…</dt><dd><a href="#screen">All of it on one screen</a>, in a floating panel. The same again closes it. Enter goes to the orb’s tab, if Remote Control is on in the Rex app: Settings, General, Client Info.</dd>
 <dt>Orb Usage</dt><dd><code class="whole">orbs top</code> in a small panel. The same again closes it.</dd>
-<dt>New Orb…</dt><dd>Asks for a name, makes the orb and goes to its tab.</dd>
+<dt>New Orb…</dt><dd>Asks for a name, or takes the one it shows, makes the orb and goes to its tab.</dd>
 <dt>Go to Orb…</dt><dd>Goes to its tab. Starts the orb if it is stopped.</dd>
 <dt>Destroy Orb…</dt><dd>Asks if you are sure, then destroys it.</dd>
+<dt>Destroy Orb Later…</dt><dd>Destroys it <a href="#later">after a while</a>, or keeps it after all.</dd>
+<dt>Orb Priority…</dt><dd>Its <a href="#priority">priority</a>, for a time or until it is changed.</dd>
 <dt>Orb Settings…</dt><dd>Changes a <a href="#config">setting</a>.</dd>
 <dt>Orb Prompt…</dt><dd>Edits what <a href="#prompt">agents in orbs are told</a>: everyone, or one agent.</dd>
 <dt>Tell Agent About Orbs</dt><dd>Sends a line about orbs to the agent in the focused pane. <a href="#byblock">More</a>.</dd>
@@ -1751,18 +2009,29 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <p>Renaming a tab renames its orb, and the other way round. A tab you close comes back with its shell still going. Stopping or destroying the orb is what ends it.</p>
 </div></section>
 <section class="part"><h3 id="rexinstall"><a href="#rexinstall">Turn it on</a></h3><div>
+<p><a href="#setup">The script</a> does this by itself. Otherwise:</p>
+<div class="tabs" data-set="rex" data-label="How Orbchestra is installed">
+<section class="tab" id="rex-module" data-key="module"><h4>nix-darwin or NixOS</h4>
 <p>In the configuration of the host, with the path that <code class="whole">which rex</code> prints:</p>
 <figure class="snippet"><figcaption>Nix</figcaption><pre><code><i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">rex</i><i class="a">.</i><i class="a">enable</i> <i class="p">=</i> true<i class="p">;</i>
 <i class="a">services</i><i class="a">.</i><i class="a">orbs</i><i class="a">.</i><i class="a">rex</i><i class="a">.</i><i class="a">command</i> <i class="p">=</i> <i class="s">"</i><i class="s">/etc/profiles/per-user/you/bin/rex</i><i class="s">"</i><i class="p">;</i></code></pre></figure>
-<p>In Rex’s <code class="whole">~/.config/rex/init.lua</code>:</p>
+<p>Then switch, and add the palette actions to Rex:</p>
 <figure class="snippet"><figcaption class="file">~/.config/rex/init.lua</figcaption><pre><code><i class="n">dofile</i><i class="p">(</i><i class="s">"</i><i class="s">/run/current-system/sw/share/orbs/rex/orbs.lua</i><i class="s">"</i><i class="p">)</i></code></pre></figure>
+</section>
+<section class="tab" id="rex-profile" data-key="profile"><h4>Nix profile</h4>
+<p>The palette actions:</p>
+<figure class="snippet"><figcaption class="file">~/.config/rex/init.lua</figcaption><pre><code><i class="n">dofile</i><i class="p">(</i><i class="n">os.getenv</i><i class="p">(</i><i class="s">"</i><i class="s">HOME</i><i class="s">"</i><i class="p">)</i> <i class="p">..</i> <i class="s">"</i><i class="s">/.nix-profile/share/orbs/rex/orbs.lua</i><i class="s">"</i><i class="p">)</i></code></pre></figure>
+<p>The tabs. Keep this running, only once, beside <code class="whole">orbs serve</code>:</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">rex</i> do ~/.nix-profile/share/orbs/rex/watch.lua <i class="a">--all</i></span></code></pre></figure>
+</section>
+</div>
 <p>Then run <code class="whole">rex config reload</code>.</p>
 </div></section>
 <section class="part"><h3 id="rexremote"><a href="#rexremote">From another computer</a></h3><div>
 <p>The palette actions work on the machine that holds the focused session. The steps below follow Rex’s documentation, but have not been tested with a second computer yet.</p>
 <ol>
 <li>On the machine with the orbs: turn on the plugin as above, and SSH. <code class="whole">rex</code> and <code class="whole">orbs</code> must be in the path of an SSH login.</li>
-<li>On the other computer: install Rex 1.1 or newer and the orbs package, without <code class="whole">services.orbs</code>. With Nix: <code>nix profile install github:alexeightsix/orbs</code>.</li>
+<li>On the other computer: install Rex 1.1 or newer and the Orbchestra package, without <code class="whole">services.orbs</code>. With Nix: <code>nix profile install github:alexeightsix/orbchestra</code>.</li>
 <li>There, in <code class="whole">~/.config/rex/init.lua</code>:
 <figure class="snippet"><figcaption class="file">~/.config/rex/init.lua</figcaption><pre><code>rex<i class="p">.</i><i class="f">host</i><i class="p">{</i> <i class="a">label</i> <i class="p">=</i> <i class="s">"</i><i class="s">desk</i><i class="s">"</i><i class="p">,</i> <i class="a">endpoint</i> <i class="p">=</i> <i class="s">"</i><i class="s">ssh://you@desk</i><i class="s">"</i> <i class="p">}</i>
 <i class="n">dofile</i><i class="p">(</i><i class="n">os.getenv</i><i class="p">(</i><i class="s">"</i><i class="s">HOME</i><i class="s">"</i><i class="p">)</i> <i class="p">..</i> <i class="s">"</i><i class="s">/.nix-profile/share/orbs/rex/orbs.lua</i><i class="s">"</i><i class="p">)</i></code></pre></figure></li>
@@ -1897,11 +2166,11 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <li>With Incus, that user is in the group <code class="whole">incus-admin</code>, which is as good as root on the host.</li>
 <li>Whoever can connect to a Rex server with the plugin can call every method of its <a href="#byblock">block</a>. Rex already lets them start any program as that user.</li>
 <li>Agents on the host run as you, so they can change every setting and <a href="#prompt">prompt</a> too.</li>
-<li>Whoever can change the flake decides what runs as root in the orbs.</li>
+<li>Whoever can change the flake or the module decides what runs as root in the orbs.</li>
 </ul>
 </div></section>
 <section class="part"><h3 id="planned"><a href="#planned">Planned</a></h3><div>
-<p>Version 2 is planned to have a dashboard where you set what each orb may reach and do: other orbs, the host, its terminals, logins and the network. The ideas are in <a href="https://github.com/alexeightsix/orbs/blob/main/V2.md">V2.md</a>.</p>
+<p>Version 2 is planned to have a dashboard where you set what each orb may reach and do: other orbs, the host, its terminals, logins and the network. The ideas are in <a href="https://github.com/alexeightsix/orbchestra/blob/main/V2.md">V2.md</a>.</p>
 </div></section>
 </div></section>
 </main>
@@ -2120,7 +2389,7 @@ if (navigator.clipboard) for (const box of document.querySelectorAll(".snippet")
   const ball = make("div", { className: "ball", hidden: true });
   ball.setAttribute("aria-hidden", "true");
   main.append(ball);
-  let places = [], curves = [], top = 0, at = 0, speed = 0, squash = 0, squashing = 0, last = 0, frame = 0;
+  let places = [], curves = [], top = 0, at = 0, speed = 0, squash = 0, squashing = 0, last = 0, frame = 0, small = false;
 
   const point = (c, t) => {
     const u = 1 - t, a = u * u * u, b = 3 * u * u * t, d = 3 * u * t * t, e = t * t * t;
@@ -2152,7 +2421,9 @@ if (navigator.clipboard) for (const box of document.querySelectorAll(".snippet")
     const boxes = ".row, .snippet, .wide, .warn, .demo";
     for (const e of shown(boxes)) block(box(e.getBoundingClientRect(), 1));
 
-    const margin = parseFloat(getComputedStyle(main.querySelector(".body")).paddingLeft), small = margin < 40, most = small ? 6.5 : 12;
+    const margin = parseFloat(getComputedStyle(main.querySelector(".body")).paddingLeft);
+    small = margin < 40;
+    const most = small ? 6.5 : 12;
     const free = (x, y, r) => {
       if (x < r || x > from.width - r || y < r) return false;
       for (let i = Math.floor((y - r) / step); i <= Math.floor((y + r) / step); i++) {
@@ -2166,7 +2437,7 @@ if (navigator.clipboard) for (const box of document.querySelectorAll(".snippet")
 
     // Where it can stop: at headings and boxes, and at other text where those are far apart.
     const stops = [], taken = [];
-    for (const [what, gap] of [["h2, h3, " + boxes, 60], ["dt, p, li", 130]]) {
+    for (const [what, gap] of [["h2, h3, " + boxes, 60], ["summary, dt, p, li", 130]]) {
       for (const e of shown(what)) {
         const b = box(e.getBoundingClientRect());
         if (b.b === b.t || taken.some(y => Math.abs(y - b.t) < gap)) continue;
@@ -2182,6 +2453,11 @@ if (navigator.clipboard) for (const box of document.querySelectorAll(".snippet")
           if (!line) for (const f of [.96, .7, .4]) spots.push([b.l + (b.r - b.l) * f, b.t - r - 1, 4]);
         }
         stops.push({ y: b.t, r, spots: spots.filter((p, i) => i < 1 || free(p[0], p[1], r)) });
+        // Down the side of a long one.
+        if (!line) for (let y = b.t + 300; y < b.b - 100; y += 300) {
+          taken.push(y);
+          stops.push({ y, r, spots: [spots[0], ...(small ? [] : [[b.l - r - 6, 0, 2]])].map(p => [p[0], y, p[2]]) });
+        }
       }
     }
     stops.sort((a, b) => a.y - b.y);
@@ -2229,7 +2505,7 @@ if (navigator.clipboard) for (const box of document.querySelectorAll(".snippet")
   function aim() {
     if (still.matches) return 0;
     const all = document.documentElement.scrollHeight - innerHeight;
-    const line = scrollY - top + innerHeight * (.2 + .6 * (all > 0 ? scrollY / all : 0));
+    const line = scrollY - top + innerHeight * ((small ? .3 : .2) + .5 * (all > 0 ? scrollY / all : 0));
     return Math.max(places.findLastIndex(p => p.read <= line), 0);
   }
   const seen = y => y > scrollY - top - 40 && y < scrollY - top + innerHeight + 40;

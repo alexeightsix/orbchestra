@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alexeightsix/orbs/driver"
+	"github.com/alexeightsix/orbchestra/driver"
 )
 
 func TestLimits(t *testing.T) {
@@ -48,7 +48,8 @@ type fake struct {
 	machines []driver.Machine
 	limited  []string
 	prompted chan string
-	attached string   // yes or no
+	attached string // yes or no
+	address  string
 	size     []string // cores, KiB in a page, pages
 }
 
@@ -70,6 +71,9 @@ func (f *fake) Limit(name string, _ float64, _ int) error {
 func (f *fake) Argv(name string, _ driver.As, command ...string) []string {
 	if command[len(command)-1] == promptScript {
 		f.prompted <- name
+	}
+	if command[0] == "ip" {
+		return []string{"echo", "2: eth0    inet " + f.address + "/24 brd"}
 	}
 	if command[len(command)-1] == attachedScript {
 		return []string{"echo", f.attached}
@@ -157,7 +161,7 @@ func TestAPI(t *testing.T) {
 		{"POST", "/v1/orbs", `{"name":"a"}`, 409, "already exists"},
 		{"POST", "/v1/orbs", `{"name":"../a"}`, 400, "small letters"},
 		{"PATCH", "/v1/orbs/a", `{"name":"B b"}`, 200, `"name":"orb-b-b"`},
-		{"POST", "/v1/orbs/b-b/exec", `{"command":["ls"]}`, 200, `{"argv":["echo","ls"]}`},
+		{"POST", "/v1/orbs/b-b/exec", `{"command":["ls"]}`, 200, `"argv":["echo","ls"]}`},
 		{"POST", "/v1/orbs/b-b/exec", `{"command":["-u","root","ls"]}`, 400, "dash"},
 		{"DELETE", "/v1/orbs/b-b", "", 200, "null"},
 		{"GET", "/v1/orbs", "", 200, "[]"},
@@ -432,7 +436,7 @@ func TestCollect(t *testing.T) {
 	now := time.Now()
 	look("orb-new orb-b orb-c", now.Add(59*time.Minute), now.Add(59*time.Minute))
 	due := now.Add(61 * time.Minute)
-	look("orb-new orb-b orb-c", due, due) // its shell is open
+	look("orb-new orb-b orb-c", due, due) // someone works in it
 	f.attached = "no"
 	r = New(f)
 	look("orb-new orb-b orb-c", due, time.Time{}) // the daemon was off
@@ -442,5 +446,82 @@ func TestCollect(t *testing.T) {
 		"orb-new is deleted in 5m. Keep it: orbs gc orb-new --cancel", "orb-new is deleted. What was done to it: orbs logs orb-new"}
 	if !reflect.DeepEqual(told, want) || len(r.marks) > 0 {
 		t.Errorf("told %q, marks %v", told, r.marks)
+	}
+}
+
+func TestAPILog(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	old := notify
+	notify = func(_, _ string) bool { return false }
+	defer func() { notify = old }()
+	f := &fake{address: "10.0.0.7", machines: []driver.Machine{{ID: "1", Name: "orb-a", Running: true}}}
+	r := New(f)
+	send := func(method, path, body string) {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Orbs-From", "10.0.0.7")
+		r.Handler().ServeHTTP(httptest.NewRecorder(), req)
+	}
+	send("GET", "/v1/orbs", "")
+	send("POST", "/v1/orbs/a/exec", `{"command": ["env", "GITHUB_TOKEN=hush1 hush2", "curl", "--token", "hush3", "-H", "Authorization: Bearer hush4", "x"]}`)
+	send("PUT", "/v1/key", `{"tailscale_key": "tskey-auth-hush5"}`)
+	send("PUT", "/v1/prompt", `{"text": "hush6"}`)
+	send("PATCH", "/v1/config", `{"key": "open", "value": "PASSWORD=hush7 claude"}`)
+	id := r.background("orb-a", "updating", priority{}, func(string, *job) error { return nil })
+	for deadline := time.Now().Add(5 * time.Second); len(r.calls.lines) < 6 && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
+	lines, err := r.APILog(logFilter{limit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var operations []string
+	for _, l := range lines {
+		operations = append(operations, l.Operation)
+		if l.By.Client != "daemon" && l.By.From != "orb-a" {
+			t.Errorf("%s is from %q", l.Operation, l.By.From)
+		}
+	}
+	if want := []string{"runInOrb", "saveTailscaleKey", "setPrompt", "changeSetting", "updateEnded"}; !reflect.DeepEqual(operations, want) {
+		t.Errorf("logged %v, want %v", operations, want)
+	} else if lines[4].Job != id || lines[3].New != "PASSWORD="+masked+" claude" {
+		t.Errorf("logged %+v", lines[3:])
+	}
+	text, _ := os.ReadFile(statePath(callsFile))
+	if strings.Contains(string(text), "hush") {
+		t.Errorf("a secret in %s", text)
+	}
+	if info, err := os.Stat(statePath(callsFile)); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("%v, %v", info, err)
+	}
+	if lines, _ = r.APILog(logFilter{limit: 1, all: true}); len(lines) != 1 {
+		t.Errorf("%d lines", len(lines))
+	}
+	for text, want := range map[string]string{
+		"make test && git push":                "make test && git push",
+		`sh -c "TOKEN='a b' x"`:                `sh -c "TOKEN=(hidden) x"`,
+		"curl https://me:pw@host/x?api_key=ab": "curl https://(hidden)@host/x?api_key=(hidden)",
+		`curl -d '{"password": "p q"}'`:        `curl -d '{"password": (hidden)}'`,
+		"x --db-password=abc --verbose":        "x --db-password=(hidden) --verbose",
+		"echo ghp_abcdefghijklmnopqrstuvwxyz":  "echo (hidden)",
+	} {
+		if got := mask(text); got != want {
+			t.Errorf("mask(%s) = %s, want %s", text, got, want)
+		}
+	}
+}
+
+// Files of the API log don't grow, and there are no more than wanted.
+func TestRotate(t *testing.T) {
+	path := t.TempDir() + "/log"
+	for i := range 6 {
+		os.WriteFile(path, []byte{byte('0' + i)}, 0o600)
+		if err := rotate(path, 3); err != nil {
+			t.Fatal(err)
+		}
+	}
+	one, _ := os.ReadFile(path + ".1")
+	two, _ := os.ReadFile(path + ".2")
+	if _, err := os.Stat(path + ".3"); string(one) != "5" || string(two) != "4" || err == nil {
+		t.Errorf("kept %s, %s, %v", one, two, err)
 	}
 }

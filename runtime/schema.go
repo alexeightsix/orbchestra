@@ -38,19 +38,27 @@ func Schema() any {
 			call["x-cli"] = route.cli
 		}
 		var parameters []any
-		if _, rest, ok := strings.Cut(path, "{"); ok {
-			name, _, _ := strings.Cut(rest, "}")
-			about := "An orb. xyz is the same as orb-xyz."
-			text := map[string]any{"type": "string"}
-			if name == "provider" {
+		for _, part := range strings.Split(path, "{")[1:] {
+			name, _, _ := strings.Cut(part, "}")
+			text, about := map[string]any{"type": "string"}, "An orb. xyz is the same as orb-xyz."
+			switch name {
+			case "provider":
 				about, text["enum"] = "The agent that the prompt is for.", Providers
+			case "id":
+				about = "The id that the call which began it answered."
 			}
 			parameters = append(parameters, map[string]any{"name": name, "in": "path", "required": true, "description": about, "schema": text})
 		}
-		if name, about, ok := strings.Cut(route.query, ": "); ok {
+		for line := range strings.Lines(route.query) {
+			name, about, _ := strings.Cut(strings.TrimSpace(line), ": ")
 			kind := map[string]any{"type": "string"}
-			if name == "log" {
+			switch name {
+			case "log":
 				kind = map[string]any{"type": "integer", "minimum": 0}
+			case "limit":
+				kind = map[string]any{"type": "integer", "minimum": 1, "maximum": 10000}
+			case "all", "failed":
+				kind = map[string]any{"type": "boolean"}
 			}
 			about = strings.ToUpper(about[:1]) + about[1:] + "."
 			parameters = append(parameters, map[string]any{"name": name, "in": "query", "description": about, "schema": kind})
@@ -68,7 +76,7 @@ func Schema() any {
 	}
 	return map[string]any{
 		"openapi": "3.1.0",
-		"info": map[string]any{"title": "orbs", "version": "1",
+		"info": map[string]any{"title": "Orbchestra API", "version": "1",
 			"description": "Disposable NixOS machines for coding agents. The API is on a unix socket that only its user can open: ~/.local/state/orbs/api.sock, or what ORBS_SOCKET says. `orbs api METHOD PATH [JSON]` calls it. GET /v1/config describes the settings. A string with the format go-duration is like 30m, 2h or 1h30m."},
 		"servers":    []any{map[string]any{"url": "http://orbs", "description": "Any host name will do on the socket."}},
 		"paths":      paths,
@@ -82,7 +90,7 @@ type problem struct {
 
 var errorStatuses = map[string]string{
 	"400": "The request is wrong: the error says what.",
-	"404": "There is no such orb, or no log of it.",
+	"404": "There is no such orb, no log of it, or no such run.",
 	"409": "Not possible as things are now, such as an orb that is being made or a name that is taken.",
 	"500": "Anything else, such as a command of the driver that failed.",
 	"503": "The driver is off, so nobody knows if there is such an orb.",
@@ -161,7 +169,7 @@ func schemaOf(t reflect.Type, types map[string]any) map[string]any {
 		return map[string]any{"type": "string"}
 	case reflect.Bool:
 		return map[string]any{"type": "boolean"}
-	case reflect.Int:
+	case reflect.Int, reflect.Int64:
 		return map[string]any{"type": "integer"}
 	case reflect.Float64:
 		return map[string]any{"type": "number"}

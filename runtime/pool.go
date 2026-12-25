@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/alexeightsix/orbs/driver"
+	"github.com/alexeightsix/orbchestra/driver"
 )
 
 // The pool is shared between the orbs: every few seconds each one's limits are set to what

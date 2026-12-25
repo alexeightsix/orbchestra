@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/alexeightsix/orbs/runtime"
+	"github.com/alexeightsix/orbchestra/runtime"
 )
 
 // ui is a client of the API like any other. Only the main loop touches it: what takes time

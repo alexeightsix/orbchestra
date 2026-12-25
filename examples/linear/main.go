@@ -29,7 +29,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alexeightsix/orbs/client"
+	"github.com/alexeightsix/orbchestra/client"
 )
 
 func main() {

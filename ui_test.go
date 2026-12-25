@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alexeightsix/orbs/runtime"
+	"github.com/alexeightsix/orbchestra/runtime"
 )
 
 var ours = regexp.MustCompile("\x1b\\[[0-9]*m")

@@ -1,4 +1,4 @@
-# ~/.config/orbs/config.toml. Every line is optional: these are the defaults, and what is
+# Orbchestra: ~/.config/orbs/config.toml. Every line is optional: these are the defaults, and what is
 # commented out is an example. An edit applies to the next thing you do, without a restart
 # (except driver, user and uid).
 
@@ -6,7 +6,7 @@
 
 # What the machines are built from: any flake with a NixOS configuration for them.
 # A private or local one works too, but the orb itself must be able to fetch its inputs.
-flake = "github:alexeightsix/orbs"
+flake = "github:alexeightsix/orbchestra"
 
 # Your own tools, without a flake of your own: an ordinary NixOS module that is added to that
 # configuration. A .nix file, or a folder with a default.nix. For example, in orb.nix:
@@ -37,6 +37,11 @@ tailscale = false
 pattern = "{adjective}-{noun}" # also {number}, {date} and text: "fix-{noun}", "agent-{number}"
 # adjectives = ["red", "blue"] # your own words instead of the built-in ones
 # nouns = ["fox", "owl"]
+
+# Who did what, in ~/.local/state/orbs/logs/api.log: `orbs logs --api`.
+[log]
+size = 20 # MB in a file
+files = 5 # how many stay
 
 [orbstack]
 machine = "orbstack" # the NixOS configuration in the flake

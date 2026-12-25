@@ -24,8 +24,15 @@ type Config struct {
 	AuthorizedKeys []string          `toml:"authorized_keys" about:"Files with the public keys that may log in over SSH."`
 	Copy           map[string]string `about:"Files and folders to copy into each orb's home: from here = to there."`
 	Names          Names
+	Log            Log
 	Orbstack       Host
 	Incus          Host
+}
+
+// Log is for the API log.
+type Log struct {
+	Size  int `min:"1" max:"1024" about:"MB in a file of the API log: then a new one begins."`
+	Files int `min:"1" max:"100" about:"How many of these files stay. The oldest one goes."`
 }
 
 // Host is the part of Config that a driver has for itself.
@@ -43,12 +50,13 @@ func defaults() Config {
 		incus = "incus-aarch64"
 	}
 	return Config{
-		Flake:          "github:alexeightsix/orbs",
+		Flake:          "github:alexeightsix/orbchestra",
 		User:           "orb",
 		UID:            501,
 		AuthorizedKeys: []string{},
 		Copy:           map[string]string{},
 		Names:          Names{Pattern: "{adjective}-{noun}", Adjectives: []string{}, Nouns: []string{}},
+		Log:            Log{Size: 20, Files: 5},
 		Orbstack:       Host{Machine: "orbstack"},
 		Incus:          Host{Machine: incus},
 	}

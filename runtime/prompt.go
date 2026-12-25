@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/alexeightsix/orbs/driver"
+	"github.com/alexeightsix/orbchestra/driver"
 )
 
 // The base prompt is what every agent in an orb is told. A provider's prompt comes after it

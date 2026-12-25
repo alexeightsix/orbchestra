@@ -5,7 +5,7 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/alexeightsix/orbs/client/api"
+	"github.com/alexeightsix/orbchestra/client/api"
 )
 
 // This file has a method for each call of the API, by its operationId in openapi.json.
@@ -118,7 +118,8 @@ func (orb *Orb) Delete(ctx context.Context) error {
 }
 
 // DeleteIn deletes the orb after a while, unless [Orb.Keep] is called before that. It waits
-// for an open shell to be closed. A second call replaces the time of the first.
+// until nobody has used a terminal in the orb for 10 minutes. A second call replaces the time
+// of the first.
 func (orb *Orb) DeleteIn(ctx context.Context, wait time.Duration) error {
 	answer, err := orb.client.calls.DeleteOrbLaterWithResponse(ctx, orb.Name, api.DeleteOrbLaterJSONRequestBody{In: wait.String()})
 	if err != nil {
@@ -170,6 +171,22 @@ func (c *Client) Log(ctx context.Context, name string) (string, error) {
 		return "", err
 	}
 	return answer.JSON200.Log, nil
+}
+
+// APILog returns who did what with the API, and how it ended, the newest last. The zero value of
+// which is the last 100 changes, and its fields choose others.
+func (c *Client) APILog(ctx context.Context, which api.APILogParams) ([]api.LogLine, error) {
+	answer, err := c.calls.APILogWithResponse(ctx, &which)
+	if err != nil {
+		return nil, err
+	}
+	return *answer.JSON200, nil
+}
+
+// SaveTailscaleKey keeps an auth key of Tailscale, with which new orbs join your tailnet.
+func (c *Client) SaveTailscaleKey(ctx context.Context, key string) error {
+	_, err := c.calls.SaveTailscaleKeyWithResponse(ctx, api.SaveTailscaleKeyJSONRequestBody{TailscaleKey: key})
+	return err
 }
 
 // Pool returns the cores and memory that the orbs share, or nil while the driver, OrbStack or

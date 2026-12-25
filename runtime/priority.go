@@ -132,19 +132,28 @@ func (r *Runtime) endPriorities(now time.Time) {
 		return
 	}
 	for id, p := range over {
-		r.mu.Lock()
-		same := r.priorities[id] == p
-		if same {
-			delete(r.priorities, id)
-			err = writeJSON("priorities.json", r.priorities)
+		same, err := r.endPriority(id, p)
+		if !same {
+			continue
 		}
-		r.mu.Unlock()
 		for _, m := range machines {
-			if same && m.ID == id {
+			if m.ID == id {
 				r.did(LogLine{Operation: "priorityEnded", Orb: m.Name, Params: map[string]string{"priority": p.Level}}, err)
 			}
 		}
 	}
+}
+
+// endPriority forgets one, unless it was changed meanwhile. same says that it was forgotten,
+// or that this failed, in err.
+func (r *Runtime) endPriority(id string, p priority) (same bool, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.priorities[id] != p {
+		return false, nil
+	}
+	delete(r.priorities, id)
+	return true, writeJSON("priorities.json", r.priorities)
 }
 
 // SetPriority replaces the orb's priority, and its end.

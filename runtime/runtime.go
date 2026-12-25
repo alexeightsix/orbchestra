@@ -726,6 +726,7 @@ func (r *Runtime) deleteMachine(name, id string) error {
 		note(name, "not deleted: the driver gave it no ID, so it can't be sure that it is ours")
 		return fail(409, "%s has no ID from the driver, so orbs doesn't delete it.", name)
 	}
+	driver.Forget(r.driver) // in the last second, the name may have become another machine's
 	m, exists, err := r.find(name)
 	if err != nil || !exists {
 		return err

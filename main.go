@@ -61,7 +61,7 @@ func serve() error {
 		return err
 	}
 	log.Printf("%s, on %s", d.Name(), runtime.SocketPath())
-	return runtime.New(d).Serve()
+	return runtime.New(driver.Cache(d)).Serve()
 }
 
 func logLine(l runtime.LogLine) string {

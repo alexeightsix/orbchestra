@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"syscall"
@@ -440,6 +441,9 @@ func (r *Runtime) Serve() error {
 	if err != nil {
 		return err
 	}
+	// What the daemon keeps is about 2 MB, and its garbage lives for a moment. A collection
+	// at 25% growth instead of 100% saves 2 MB of memory, for 0.1% of a core.
+	debug.SetGCPercent(25)
 	go r.Share()
 	go r.Sweep()
 	go r.Collect()

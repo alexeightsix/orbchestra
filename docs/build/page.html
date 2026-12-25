@@ -351,7 +351,7 @@ orbs system serve</code></pre>
 <li>Git, <code>dtach</code> (it keeps the shell open) and Nix with flakes.</li>
 <li>Tailscale, installed but not logged in.</li>
 <li>A <a href="#prompt">short text for coding agents</a>.</li>
-<li>An SSH server that takes keys only, and no root. The firewall lets SSH in over Tailscale only.</li>
+<li>An SSH server that takes keys only, and no root. The firewall lets SSH in over Tailscale only. <code>orbs ssh</code> doesn’t use the network.</li>
 </ul>
 </div></section>
 </div></section>
@@ -425,8 +425,9 @@ orbs system serve</code></pre>
 </div></section>
 <section class="part"><h3 id="sshin"><a href="#sshin">SSH into an orb</a></h3><div>
 <ol>
-<li>Run <code>orbs ssh fix-login</code>. Flags of ssh go before the name, and a command after it: <code>orbs ssh -A fix-login</code> or <code>orbs ssh fix-login ls -l</code>.</li>
-<li>To use plain <code>ssh</code>, scp, rsync and editors, add the lines to your config: <code>orbs ssh --config &gt;&gt; ~/.ssh/config</code>. That needs OpenSSH 8.5 or newer and Tailscale.</li>
+<li>Put your public key in <a href="#key-authorized_keys">authorized_keys</a>.</li>
+<li>Run <code>orbs ssh fix-login</code>. It goes through the driver, so it needs no open port and no Tailscale. Flags of ssh go before the name, and a command after it: <code>orbs ssh -A fix-login</code> or <code>orbs ssh fix-login ls -l</code>.</li>
+<li>To use plain <code>ssh</code>, scp, rsync and editors, add the lines to your config: <code>orbs ssh --config &gt;&gt; ~/.ssh/config</code>. That needs OpenSSH 8.5 or newer.</li>
 <li>Now <code>ssh orb-fix-login</code> works, with the host key that the daemon read in the orb. <code>orbs ssh --known-hosts fix-login</code> prints that key.</li>
 </ol>
 </div></section>

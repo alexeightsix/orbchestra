@@ -156,9 +156,9 @@ func TestFilterAndPrune(t *testing.T) {
 
 func TestSSHTarget(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	f := &fake{machines: []driver.Machine{{ID: "1", Name: "orb-a", Running: true}}, address: "192.168.64.7"}
+	f := &fake{machines: []driver.Machine{{ID: "1", Name: "orb-a", Running: true}}}
 	target, err := New(f).SSH("a")
-	if err != nil || target.Address != "192.168.64.7" || target.User != "orb" || target.HostKey != "ssh-ed25519 AAAAKEY" {
+	if err != nil || target.User != "orb" || target.HostKey != "ssh-ed25519 AAAAKEY" {
 		t.Errorf("%+v, %v", target, err)
 	}
 	block, _ := SSHConfig()

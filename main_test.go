@@ -326,13 +326,14 @@ func TestSSH(t *testing.T) {
 	if got := mustOrbs(t, "ssh", "--config"); !strings.Contains(got, "Host orb-*") || !strings.Contains(got, "KnownHostsCommand orbs ssh --known-hosts %H") {
 		t.Errorf("config: %q", got)
 	}
-	target := runtime.SSHTarget{User: "orb", Address: "192.168.64.5", HostKey: "ssh-ed25519 K"}
-	got := sshArgv(target, "/tmp/k", []string{"-L", "80:x:80"}, []string{"ls", "-l"})
-	want := []string{"ssh", "-o", "UserKnownHostsFile=/tmp/k", "-o", "GlobalKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=yes", "-L", "80:x:80", "orb@192.168.64.5", "ls", "-l"}
+	target := runtime.SSHTarget{Name: "orb-a", User: "orb", HostKey: "ssh-ed25519 K"}
+	got := sshArgv("/bin/orbs", target, "/tmp/k", []string{"-L", "80:x:80"}, []string{"ls", "-l"})
+	want := []string{"ssh", "-o", "UserKnownHostsFile=/tmp/k", "-o", "GlobalKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=yes",
+		"-o", `ProxyCommand=/bin/orbs exec --root orb-a sh -c 'exec "$(command -v sshd)" -i'`, "-L", "80:x:80", "orb@orb-a", "ls", "-l"}
 	if !slices.Equal(got, want) {
 		t.Errorf("ssh argv %v", got)
 	}
-	if target.HostKey = ""; !slices.Contains(sshArgv(target, "/tmp/k", nil, nil), "StrictHostKeyChecking=accept-new") {
+	if target.HostKey = ""; !slices.Contains(sshArgv("/bin/orbs", target, "/tmp/k", nil, nil), "StrictHostKeyChecking=accept-new") {
 		t.Error("without a key from the daemon, a new one is accepted")
 	}
 }

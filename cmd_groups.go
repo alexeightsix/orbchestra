@@ -770,8 +770,8 @@ func sshCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ssh [SSH OPTIONS] NAME [COMMAND...]",
 		Short: "Open SSH to an orb",
-		Long: "Open SSH to an orb as its user, to the address that the daemon gives, with the host key that it read in the orb itself. Flags of ssh, such as -L or -A, go to ssh. Everything after NAME goes to ssh unchanged.\n" +
-			"--config prints lines for ~/.ssh/config that make `ssh orb-NAME`, scp, rsync and editors reach all orbs by name, over Tailscale, with the same checked host key. That needs OpenSSH 8.5 or newer.\n" +
+		Long: "Open SSH to an orb as its user, through the driver: it needs no open port and no Tailscale, but a key in authorized_keys. The host key is the one that the daemon read in the orb itself. Flags of ssh, such as -L or -A, go to ssh. Everything after NAME goes to ssh unchanged.\n" +
+			"--config prints lines for ~/.ssh/config that make `ssh orb-NAME`, scp, rsync and editors reach all orbs of this computer by name, in the same way. That needs OpenSSH 8.5 or newer, and orbs in the PATH.\n" +
 			"--known-hosts NAME prints the host key of an orb, in the form of a known_hosts file.",
 		Example:            "  orbs ssh demo\n  orbs ssh -A demo\n  orbs ssh demo -L 8080:localhost:8080\n  orbs ssh demo ls -l",
 		Annotations:        map[string]string{passesExitCode: "yes"},
@@ -833,21 +833,26 @@ func connect(target runtime.SSHTarget, flags, rest []string) (int, error) {
 	}
 	defer os.Remove(known.Name())
 	if target.HostKey != "" {
-		fmt.Fprintln(known, target.Address, target.HostKey)
+		fmt.Fprintln(known, target.Name, target.HostKey)
 	}
 	if err := known.Close(); err != nil {
 		return failedItself, err
 	}
-	return runChild(sshArgv(target, known.Name(), flags, rest))
+	self, err := os.Executable()
+	if err != nil {
+		return failedItself, err
+	}
+	return runChild(sshArgv(self, target, known.Name(), flags, rest))
 }
 
-func sshArgv(target runtime.SSHTarget, knownHosts string, flags, rest []string) []string {
+func sshArgv(self string, target runtime.SSHTarget, knownHosts string, flags, rest []string) []string {
 	checking := "accept-new"
 	if target.HostKey != "" {
 		checking = "yes"
 	}
-	argv := []string{"ssh", "-o", "UserKnownHostsFile=" + knownHosts, "-o", "GlobalKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=" + checking}
-	return append(append(append(argv, flags...), target.User+"@"+target.Address), rest...)
+	argv := []string{"ssh", "-o", "UserKnownHostsFile=" + knownHosts, "-o", "GlobalKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=" + checking,
+		"-o", "ProxyCommand=" + self + " exec --root " + target.Name + " sh -c '" + runtime.SSHServer + "'"}
+	return append(append(append(argv, flags...), target.User+"@"+target.Name), rest...)
 }
 
 // ---- the rest

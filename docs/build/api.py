@@ -72,7 +72,7 @@ BODIES = {
 
 # Values that look real, by the name of the field. A field without one gets a value of its type.
 SAMPLES = {
-    "address": "100.101.102.103", "filter": ["state=stopped"], "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLE", "config": "Host orb-*\n  User orb", "uptime": 300,
+    "filter": ["state=stopped"], "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLE", "config": "Host orb-*\n  User orb", "uptime": 300,
     "built_from": "github:alexeightsix/orbchestra#orbstack", "built_at": "2026-05-04T15:00:00Z", "kind": "orb", "size": 4096, "updated": "2026-05-04T15:30:00Z", "orbs": ["orb-fix-login"], "up": True, "socket": "~/.local/state/orbs/api.sock", "driver": "orbstack", "argv": ["ssh", "-t", "orb-fix-login"], "busy": "Xcode", "busy_app": "Xcode", "busy_cpu": 2, "block": "orb-fix-login", "choices": ["low", "normal", "high"],
     "client": "orbs", "code": 0, "command": ["uname", "-a"], "cores": 4, "default": 0, "description": "Cores for all orbs.",
     "error": "the build failed", "from": "macbook", "gc_at": "2026-05-04T17:30:00Z", "gc_left": 7200,

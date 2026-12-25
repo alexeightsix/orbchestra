@@ -178,7 +178,7 @@ func routes() []route {
 				}
 				return nil, r.EndRun(name(req), req.PathValue("id"), *b.Code, whoCalls(req))
 			}},
-		{id: "sshOrb", call: "POST /v1/orbs/{name}/ssh", cli: "orbs ssh NAME", about: "Where and as whom to open SSH to it, with its host key as the daemon read it. Starts it.", answer: SSHTarget{},
+		{id: "sshOrb", call: "POST /v1/orbs/{name}/ssh", cli: "orbs ssh NAME", about: "As whom to open SSH to it, and its host key as the daemon read it. Starts it. SSH then goes through `orbs exec --root NAME`, with `sshd -i` in the orb.", answer: SSHTarget{},
 			do: func(r *Runtime, req *http.Request, _ body) (any, error) { return r.SSH(name(req)) }},
 		{id: "getSSHConfig", call: "GET /v1/ssh", cli: "orbs ssh --config", about: "The lines for ~/.ssh/config that make ssh, scp, rsync and editors reach all orbs by name.", answer: sshConfig{},
 			do: func(*Runtime, *http.Request, body) (any, error) {

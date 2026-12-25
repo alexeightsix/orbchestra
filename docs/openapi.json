@@ -515,10 +515,6 @@
       },
       "SSHTarget": {
         "properties": {
-          "address": {
-            "description": "Where the orb can be reached from this computer: its address from the driver, or its name on Tailscale if that is on and the driver gives none.",
-            "type": "string"
-          },
           "host_key": {
             "description": "Its public SSH key, as the daemon read it in the orb: type and key, as in a known_hosts file. Empty if the orb has none yet.",
             "type": "string"
@@ -535,7 +531,6 @@
         "required": [
           "name",
           "user",
-          "address",
           "host_key"
         ],
         "type": "object"
@@ -2887,7 +2882,7 @@
     },
     "/v1/orbs/{name}/ssh": {
       "post": {
-        "description": "Starts it.",
+        "description": "Starts it. SSH then goes through `orbs exec --root NAME`, with `sshd -i` in the orb.",
         "operationId": "sshOrb",
         "parameters": [
           {
@@ -2962,7 +2957,7 @@
             "description": "The driver is off, so nobody knows if there is such an orb."
           }
         },
-        "summary": "Where and as whom to open SSH to it, with its host key as the daemon read it.",
+        "summary": "As whom to open SSH to it, and its host key as the daemon read it.",
         "tags": [
           "orbs"
         ],

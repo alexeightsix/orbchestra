@@ -6,15 +6,18 @@ import (
 	"github.com/alexeightsix/orbchestra/driver"
 )
 
+// SSH goes through the driver, as `orbs exec` does: SSHServer runs in the orb, as root, and
+// speaks SSH on its input and output. So it needs no open port, no address and no Tailscale.
+const SSHServer = `exec "$(command -v sshd)" -i`
+
 // SSHTarget is what a client needs to open SSH to an orb.
 type SSHTarget struct {
 	Name    string `json:"name" about:"With the orb- in front."`
 	User    string `json:"user" about:"Who you are in an orb: the setting user."`
-	Address string `json:"address" about:"Where the orb can be reached from this computer: its address from the driver, or its name on Tailscale if that is on and the driver gives none."`
 	HostKey string `json:"host_key" about:"Its public SSH key, as the daemon read it in the orb: type and key, as in a known_hosts file. Empty if the orb has none yet."`
 }
 
-// SSH starts the orb, and says how to reach it.
+// SSH starts the orb, and says who to be there and what key it has.
 func (r *Runtime) SSH(name string) (SSHTarget, error) {
 	o, err := r.Start(name)
 	if err != nil {
@@ -24,36 +27,7 @@ func (r *Runtime) SSH(name string) (SSHTarget, error) {
 	if err != nil {
 		return SSHTarget{}, err
 	}
-	target := SSHTarget{Name: o.Name, User: config.User, Address: r.addressOf(o.Name)}
-	if target.Address == "" && config.Tailscale {
-		target.Address = o.Name
-	}
-	if target.Address == "" {
-		return target, fail(409, "%s has no address that this computer can reach: put it on Tailscale (orbs config set tailscale true).", o.Name)
-	}
-	target.HostKey = r.hostKey(o.Name)
-	return target, nil
-}
-
-// addressOf is the first address that the driver's network gave it. "" if there is none.
-func (r *Runtime) addressOf(name string) string {
-	out, err := r.inside(name, driver.As{}, nil, "ip", "-4", "-o", "address", "show", "scope", "global")
-	if err != nil {
-		return ""
-	}
-	for line := range strings.Lines(out) {
-		fields := strings.Fields(line)
-		if len(fields) < 4 || fields[1] == "tailscale0" {
-			continue
-		}
-		for i, field := range fields[:len(fields)-1] {
-			if field == "inet" {
-				address, _, _ := strings.Cut(fields[i+1], "/")
-				return address
-			}
-		}
-	}
-	return ""
+	return SSHTarget{Name: o.Name, User: config.User, HostKey: r.hostKey(o.Name)}, nil
 }
 
 // hostKey reads the key from the orb, so that it is the orb's own and not what anyone said.
@@ -78,6 +52,7 @@ func SSHConfig() (string, error) {
   UserKnownHostsFile /dev/null
   GlobalKnownHostsFile /dev/null
   KnownHostsCommand orbs ssh --known-hosts %H
+  ProxyCommand orbs exec --root %n sh -c '` + SSHServer + `'
 `, nil
 }
 

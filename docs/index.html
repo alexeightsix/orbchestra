@@ -737,7 +737,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <li>Git, <code class="whole">dtach</code> (it keeps the shell open) and Nix with flakes.</li>
 <li>Tailscale, installed but not logged in.</li>
 <li>A <a href="#prompt">short text for coding agents</a>.</li>
-<li>An SSH server that takes keys only, and no root. The firewall lets SSH in over Tailscale only.</li>
+<li>An SSH server that takes keys only, and no root. The firewall lets SSH in over Tailscale only. <code class="whole">orbs ssh</code> doesn’t use the network.</li>
 </ul>
 </div></section>
 </div></section>
@@ -811,8 +811,9 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 </div></section>
 <section class="part"><h3 id="sshin"><a href="#sshin">SSH into an orb</a></h3><div>
 <ol>
-<li>Run <code class="whole">orbs ssh fix-login</code>. Flags of ssh go before the name, and a command after it: <code class="whole">orbs ssh -A fix-login</code> or <code class="whole">orbs ssh fix-login ls -l</code>.</li>
-<li>To use plain <code class="whole">ssh</code>, scp, rsync and editors, add the lines to your config: <code>orbs ssh --config &gt;&gt; ~/.ssh/config</code>. That needs OpenSSH 8.5 or newer and Tailscale.</li>
+<li>Put your public key in <a href="#key-authorized_keys">authorized_keys</a>.</li>
+<li>Run <code class="whole">orbs ssh fix-login</code>. It goes through the driver, so it needs no open port and no Tailscale. Flags of ssh go before the name, and a command after it: <code class="whole">orbs ssh -A fix-login</code> or <code class="whole">orbs ssh fix-login ls -l</code>.</li>
+<li>To use plain <code class="whole">ssh</code>, scp, rsync and editors, add the lines to your config: <code>orbs ssh --config &gt;&gt; ~/.ssh/config</code>. That needs OpenSSH 8.5 or newer.</li>
 <li>Now <code class="whole">ssh orb-fix-login</code> works, with the host key that the daemon read in the orb. <code>orbs ssh --known-hosts fix-login</code> prints that key.</li>
 </ol>
 </div></section>
@@ -1522,9 +1523,9 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
 </dl>
 </div></details>
-<details class="call" id="post-orbs-name-ssh" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/ssh</span> <span class="about">Where and as whom to open SSH to it, with its host key as the daemon read it.</span></summary>
+<details class="call" id="post-orbs-name-ssh" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/ssh</span> <span class="about">As whom to open SSH to it, and its host key as the daemon read it.</span></summary>
 <div class="more">
-<p>Starts it.</p>
+<p>Starts it. SSH then goes through <code class="whole">orbs exec --root NAME</code>, with <code class="whole">sshd -i</code> in the orb.</p>
 <div class="tabs" data-set="call" data-label="How to call it">
 <section class="tab" id="post-orbs-name-ssh-curl" data-key="curl"><h4>curl</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> POST http://orbs/v1/orbs/fix-login/ssh</span></code></pre></figure>
@@ -2292,7 +2293,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <details class="call" id="type-caller" open><summary><span class="name">Caller</span> <span class="about"></span></summary>
 <div class="more">
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
-  <i class="a">"address"</i><i class="p">:</i> <i class="s">"100.101.102.103"</i><i class="p">,</i>
+  <i class="a">"address"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
   <i class="a">"block"</i><i class="p">:</i> <i class="s">"orb-fix-login"</i><i class="p">,</i>
   <i class="a">"client"</i><i class="p">:</i> <i class="s">"orbs"</i><i class="p">,</i>
   <i class="a">"from"</i><i class="p">:</i> <i class="s">"macbook"</i><i class="p">,</i>
@@ -2356,7 +2357,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
   <i class="a">"time"</i><i class="p">:</i> <i class="s">"2026-05-04T15:30:00Z"</i><i class="p">,</i>
   <i class="a">"ms"</i><i class="p">:</i> <i class="m">412</i><i class="p">,</i>
   <i class="a">"by"</i><i class="p">:</i> <i class="p">{</i>
-    <i class="a">"address"</i><i class="p">:</i> <i class="s">"100.101.102.103"</i><i class="p">,</i>
+    <i class="a">"address"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
     <i class="a">"block"</i><i class="p">:</i> <i class="s">"orb-fix-login"</i><i class="p">,</i>
     <i class="a">"client"</i><i class="p">:</i> <i class="s">"orbs"</i><i class="p">,</i>
     <i class="a">"from"</i><i class="p">:</i> <i class="s">"macbook"</i><i class="p">,</i>
@@ -2513,13 +2514,11 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
   <i class="a">"name"</i><i class="p">:</i> <i class="s">"orb-fix-login"</i><i class="p">,</i>
   <i class="a">"user"</i><i class="p">:</i> <i class="s">"alex"</i><i class="p">,</i>
-  <i class="a">"address"</i><i class="p">:</i> <i class="s">"100.101.102.103"</i><i class="p">,</i>
   <i class="a">"host_key"</i><i class="p">:</i> <i class="s">"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLE"</i>
 <i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>name</dt><dd>With the orb- in front.<small>string</small></dd>
 <dt>user</dt><dd>Who you are in an orb: the setting user.<small>string</small></dd>
-<dt>address</dt><dd>Where the orb can be reached from this computer: its address from the driver, or its name on Tailscale if that is on and the driver gives none.<small>string</small></dd>
 <dt>host_key</dt><dd>Its public SSH key, as the daemon read it in the orb: type and key, as in a known_hosts file. Empty if the orb has none yet.<small>string</small></dd>
 </dl>
 </div></details>

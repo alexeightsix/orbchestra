@@ -450,11 +450,9 @@ config_title="Settings: $config"
 config_done() { [ -e "$config" ]; }
 config_plan() { line "The example, with every setting at its default."; }
 install_config() {
-  local source machine=incus
+  local source
   source=$(flakes eval --raw --impure --expr "(builtins.getFlake \"$flake\").outPath")
-  [ "$arch" != aarch64 ] || machine=incus-aarch64 # the example is for x86-64
-  sed -e "s|^flake = .*|flake = \"$flake\"|" -e "s|^machine = \"incus\" .*|machine = \"$machine\"|" \
-    "$source/config.example.toml" >"$tmp/config"
+  sed -e "s|^flake = .*|flake = \"$flake\"|" "$source/config.example.toml" >"$tmp/config"
   write "$config" <"$tmp/config"
   remember config "$(sum "$config")"
 }

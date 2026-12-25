@@ -52,6 +52,6 @@ memory = 0           # the same, in MiB
 # busy_cpu = 4
 
 [incus]
-machine = "incus" # on ARM the default is "incus-aarch64"
-cpu = 0           # 0 leaves the host one core
-memory = 0        # 0 is three quarters of the host's
+# machine = "incus" # the default; "incus-aarch64" on ARM
+cpu = 0             # 0 leaves the host one core
+memory = 0          # 0 is three quarters of the host's

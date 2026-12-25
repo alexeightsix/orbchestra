@@ -218,7 +218,9 @@ nixos-rebuild "$2" --flake "path:/run/orbs-flake#$1" </dev/null 2>&1`, "--", b.m
 		say = func(orb string, j *job, line string) { r.sayBase(orb, j, line) }
 	}
 	out := &lines{say: func(line string) { say(name, j, line) }}
-	err := driver.RunTo(out, time.Hour, b.data, argv...)
+	flake := reader(b.archive)
+	defer flake.Close()
+	err := driver.RunStream(out, time.Hour, flake, argv...)
 	out.Write([]byte("\n")) // the last one may not end
 	if err != nil {
 		say(name, j, err.Error())

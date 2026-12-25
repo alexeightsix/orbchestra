@@ -355,7 +355,9 @@ func TestModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := map[string]string{}
-	in := tar.NewReader(bytes.NewReader(first.data))
+	sent := reader(first.archive)
+	defer sent.Close()
+	in := tar.NewReader(sent)
 	for header, err := in.Next(); err == nil; header, err = in.Next() {
 		text, _ := io.ReadAll(in)
 		got[header.Name] = string(text)

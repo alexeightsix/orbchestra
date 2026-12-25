@@ -2,11 +2,11 @@ package runtime
 
 import (
 	"archive/tar"
-	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,9 +14,11 @@ import (
 
 // build is what a machine is made from: the flake, and the user's own module if there is one.
 type build struct {
-	id      string // another one means other content
-	data    []byte // a tar of the flake to send
-	machine string // the configuration in it
+	id      string            // another one means other content
+	machine string            // the configuration in what is sent
+	wanted  string            // the configuration in the flake
+	source  string            // the flake's folder
+	module  map[string]string // see moduleFiles
 }
 
 // wrapper adds the module to a configuration of the flake, for people without a flake of
@@ -43,41 +45,45 @@ func newBuild(config Config, driver string) (build, error) {
 }
 
 func pack(source, machine, module string) (build, error) {
-	b := build{id: source + "#" + machine, machine: machine}
+	b := build{id: source + "#" + machine, machine: machine, wanted: machine, source: source}
 	files, err := moduleFiles(module)
+	if err != nil || files == nil {
+		return b, err
+	}
+	sum, err := contentSum(files)
 	if err != nil {
 		return b, err
 	}
-	var data bytes.Buffer
-	if files == nil {
-		err := archive(&data, map[string]string{source: ""})
-		b.data = data.Bytes()
-		return b, err
+	b.id, b.machine, b.module = b.id+"#"+sum, "orb", files
+	return b, nil
+}
+
+// archive writes a tar of the flake, as a machine gets it. A flake may be many MB: it is made
+// only when it is sent, and never held in memory.
+func (b build) archive(w io.Writer) error {
+	if b.module == nil {
+		return archive(w, map[string]string{b.source: ""})
 	}
-	// Without .git, here and below: it changes when the module doesn't.
-	if err := archive(&data, files, ".git"); err != nil {
-		return b, err
-	}
-	sum, err := contentSum(&data)
-	if err != nil {
-		return b, err
-	}
-	b.id, b.machine = b.id+"#"+sum, "orb"
 	own, err := os.MkdirTemp("", "orbs-")
 	if err != nil {
-		return b, err
+		return err
 	}
 	defer os.RemoveAll(own)
-	for name, text := range map[string]string{"flake.nix": wrapper, "machine": machine} {
+	for name, text := range map[string]string{"flake.nix": wrapper, "machine": b.wanted} {
 		if err := os.WriteFile(filepath.Join(own, name), []byte(text), 0o600); err != nil {
-			return b, err
+			return err
 		}
 	}
-	files[own], files[source] = "", "flake"
-	data.Reset()
-	err = archive(&data, files, ".git")
-	b.data = data.Bytes()
-	return b, err
+	files := maps.Clone(b.module)
+	files[own], files[b.source] = "", "flake"
+	return archive(w, files, ".git")
+}
+
+// reader gives what write writes. Close it, so that write ends too if not all is read.
+func reader(write func(io.Writer) error) io.ReadCloser {
+	in, out := io.Pipe()
+	go func() { out.CloseWithError(write(out)) }()
+	return in
 }
 
 // moduleFiles is where the module's file or folder goes, or nil without one.
@@ -102,8 +108,11 @@ func moduleFiles(module string) (map[string]string, error) {
 	return map[string]string{path: "module/default.nix"}, nil
 }
 
-// contentSum is of what is in an archive, whenever that was written.
-func contentSum(data io.Reader) (string, error) {
+// contentSum is of what is in the files, whenever that was written. Without .git: it changes
+// when the module doesn't.
+func contentSum(files map[string]string) (string, error) {
+	data := reader(func(w io.Writer) error { return archive(w, files, ".git") })
+	defer data.Close()
 	sum := sha256.New()
 	for in := tar.NewReader(data); ; {
 		header, err := in.Next()

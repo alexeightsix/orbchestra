@@ -34,15 +34,17 @@ usage="usage: setup.sh [OPTIONS]
   --without-rex        leave Rex out
   --without-tailscale  leave Tailscale out
   --flake REF          take Orbchestra from here ($flake)
+  --update             upgrade Orbchestra, and what else this script installed with Nix
   --uninstall          remove what this script added, and ask before anything with data"
 
-dry='' yes='' with_rex=1 with_tailscale=1 uninstall=''
+dry='' yes='' with_rex=1 with_tailscale=1 uninstall='' update=''
 while [ $# -gt 0 ]; do
   case $1 in
   --dry-run) dry=1 ;;
   --yes) yes=1 ;;
   --without-rex) with_rex='' ;;
   --without-tailscale) with_tailscale='' ;;
+  --update) update=1 ;;
   --uninstall) uninstall=1 ;;
   --flake)
     [ $# -gt 1 ] || { echo "$usage" >&2; exit 2; }
@@ -54,6 +56,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+[ -z "$update" ] || [ -z "$uninstall" ] || { echo "$usage" >&2; exit 2; }
 
 # --- Small things that the steps use
 
@@ -152,6 +155,19 @@ until_works() {
   done
 }
 
+bad=''
+# check WHAT WHERE-TO-LOOK COMMAND...: for all the checks, in the end, `bad` says if one failed.
+check() {
+  local what=$1 where=$2
+  shift 2
+  if until_works 20 "$@"; then
+    echo "  works      $what"
+  else
+    echo "  DOESN'T    $what. $where"
+    bad=1
+  fi
+}
+
 # --- What this computer is
 
 case ${BASH_SOURCE[0]:-} in
@@ -204,6 +220,7 @@ else
   paths=$paths:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 fi
 [ $os = nixos ] || export PATH="$PATH:$paths"
+if [ $os = mac ]; then daemon_hint="See $state/logs/daemon.log"; else daemon_hint="See: journalctl -u orbs"; fi
 
 config=$HOME/.config/orbs/config.toml
 init=${XDG_CONFIG_HOME:-$HOME/.config}/rex/init.lua
@@ -450,11 +467,9 @@ config_title="Settings: $config"
 config_done() { [ -e "$config" ]; }
 config_plan() { line "The example, with every setting at its default."; }
 install_config() {
-  local source machine=incus
+  local source
   source=$(flakes eval --raw --impure --expr "(builtins.getFlake \"$flake\").outPath")
-  [ "$arch" != aarch64 ] || machine=incus-aarch64 # the example is for x86-64
-  sed -e "s|^flake = .*|flake = \"$flake\"|" -e "s|^machine = \"incus\" .*|machine = \"$machine\"|" \
-    "$source/config.example.toml" >"$tmp/config"
+  sed -e "s|^flake = .*|flake = \"$flake\"|" "$source/config.example.toml" >"$tmp/config"
   write "$config" <"$tmp/config"
   remember config "$(sum "$config")"
 }
@@ -938,6 +953,81 @@ undo_nix() {
   fi
 }
 
+# --- Updating it
+
+# profile_name COMMAND: how the profile calls what has this command.
+profile_name() {
+  local store
+  store=$(readlink -f "$profile/bin/$1")
+  flakes profile list | awk -v store="${store%/bin/*}" '/^Name:/ { name = $2 } /^Store paths:/ && index($0, store) { print name }'
+}
+
+update_orbs() {
+  local name
+  name=$(profile_name orbs)
+  [ -n "$name" ] || stop "orbs isn't in your Nix profile." "update it the way that you installed it."
+  quietly flakes profile upgrade "$name" --refresh
+}
+
+# Rex is pinned in this script, so a newer one comes with a newer setup.sh. Its running server
+# is left alone: it would end every program in its terminals.
+update_rex() {
+  local wanted
+  wanted=$(flakes build --no-link --print-out-paths "$rex_flake" | head -n 1)
+  [ "$(readlink -f "$profile/bin/rex")" != "$wanted/bin/rex" ] || return 0
+  drop_profile rex
+  quietly flakes profile add "$rex_flake"
+  remember profile rex
+  echo "Rex's server keeps running the old Rex. To change that, run this script without --update."
+}
+
+# What the daemon makes in the background is lost with its restart.
+orbs_are_busy() {
+  local all
+  all=$(orbs list 2>/dev/null) || return 1
+  printf '%s\n' "$all" | awk '$2 ~ /^(creating|updating|stopping|destroying)$/ { found = 1 } END { exit !found }'
+}
+
+restart_daemon() {
+  if [ $os = mac ]; then
+    launchctl kickstart -k "gui/$(id -u)/dev.orbs.daemon"
+  else
+    sudo systemctl restart orbs.service
+  fi
+}
+
+do_update() {
+  [ $os != nixos ] || stop "this is NixOS: the system comes from your own configuration." \
+    "update the input of your flake, then switch: nix flake update orbs"
+  recorded profile orbs || stop "this script didn't install orbs here." "update it the way that you installed it."
+  echo "Orbchestra on $name. Nothing has been changed yet."
+  echo
+  echo "  Upgrades orbs from $flake, in your Nix profile."
+  if recorded profile rex; then echo "  Takes the Rex that this script pins, if yours is another."; fi
+  echo "  Restarts the daemon, if no orb is being made, stopped or destroyed."
+  echo
+  [ -z "$dry" ] || exit 0
+  [ -n "$yes" ] || ask "Go on?" || { echo "Nothing changed."; exit; }
+
+  now='upgrading orbs'
+  update_orbs
+  if recorded profile rex; then update_rex; fi
+  if orbs_are_busy; then
+    echo "Orbs are being made, so the daemon isn't restarted. Run this again when they are ready."
+  else
+    now='restarting the daemon'
+    restart_daemon
+  fi
+
+  now='checking that everything answers'
+  printf '\n== Check\n'
+  check "Nix" "Try: nix --version" nix --version
+  check "The daemon" "$daemon_hint" orbs list
+  ! have rex || check "Rex's server" "Try: rex server status" rex --autostart=false ls
+  [ -z "$bad" ] || stop "something doesn't answer." "look where the line above says."
+  echo "Done."
+}
+
 # --- Doing it
 
 now='looking at this computer'
@@ -947,6 +1037,12 @@ tmp=$(mktemp -d)
 if [ -n "$uninstall" ]; then
   now='removing what was added'
   undo
+  exit
+fi
+
+if [ -n "$update" ]; then
+  now='updating'
+  do_update
   exit
 fi
 
@@ -1022,30 +1118,18 @@ fi
 
 now='checking that everything answers'
 printf '\n== Check\n'
-bad=''
-# check WHAT WHERE-TO-LOOK COMMAND...
-check() {
-  local what=$1 where=$2
-  shift 2
-  if until_works 20 "$@"; then
-    echo "  works      $what"
-  else
-    echo "  DOESN'T    $what. $where"
-    bad=1
-  fi
-}
 check "Nix" "Try: nix --version" nix --version
 if [ $os = mac ]; then
   if orb_up; then
     echo "  works      OrbStack"
-    check "The daemon" "See $state/logs/daemon.log" orbs list
+    check "The daemon" "$daemon_hint" orbs list
   else
     echo "  waits      OrbStack and the daemon, for you to open OrbStack"
     later "Open OrbStack once and accept its terms. The daemon then starts by itself."
   fi
 else
   check "Incus" "Try: incus list" in_group incus query /1.0
-  check "The daemon" "See: journalctl -u orbs" orbs list
+  check "The daemon" "$daemon_hint" orbs list
 fi
 if [ -n "$with_rex" ]; then
   if [ $os = mac ]; then

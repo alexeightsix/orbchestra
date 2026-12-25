@@ -298,6 +298,8 @@ orbs serve</code></pre>
 <dt id="cmd-destroy"><a href="#cmd-destroy">orbs destroy NAME</a></dt><dd>Deletes it and everything in it. It does not ask.</dd>
 <dt id="cmd-gc"><a href="#cmd-gc">orbs gc NAME</a></dt><dd>Destroys it in an hour, or <code>--in 30m</code>. <code>--cancel</code> keeps it. <a href="#later">More</a>.</dd>
 <dt id="cmd-priority"><a href="#cmd-priority">orbs priority NAME LEVEL</a></dt><dd>Its part of the pool beside others: <code>low</code>, <code>normal</code> or <code>high</code>. <code>--for 30m</code> ends it by itself. Without a level it shows it. <a href="#priority">More</a>.</dd>
+<dt id="cmd-clone"><a href="#cmd-clone">orbs clone NAME [NEW]</a></dt><dd>Another orb goes on with the newest coding session in NAME, from the same point. NAME keeps working. <code>orbs clone --from-host [NEW]</code> takes the session of the folder you are in, on this computer. Takes what <code>create</code> takes, and <code>--session ID</code>, <code>--folder DIR</code>, <code>--agent claude|codex</code>, <code>--count N</code> and <code>--to HOST</code>. <a href="#session">More</a>.</dd>
+<dt id="cmd-move"><a href="#cmd-move">orbs move NAME [NEW]</a></dt><dd>The same, but the agent in NAME ends and NAME is stopped, not deleted. One orb, so no <code>--count</code>.</dd>
 <dt id="cmd-wait"><a href="#cmd-wait">orbs wait NAME</a></dt><dd>Waits until it can be used and prints its state: <code>running</code>, <code>stopped</code> or <code>login</code>.</dd>
 <dt id="cmd-top"><a href="#cmd-top">orbs top</a></dt><dd>The same list, only to look at. <kbd>q</kbd> leaves.</dd>
 <dt id="cmd-config"><a href="#cmd-config">orbs config</a></dt><dd>All <a href="#config">settings</a> and their values.</dd>
@@ -347,6 +349,16 @@ orb-bug-otter</code></pre>
 orbs gc fix-login --cancel    # keep it</code></pre>
 <p>The desktop shows a notification when it is marked and when it is gone. It waits until no terminal in the orb was used for 10 minutes. A tab that is only open doesn’t count, and neither does an <code>orbs run</code> without a terminal. Orbs that nobody marked are never destroyed by themselves.</p>
 <p>If the computer was off at that time, the orb stays for another five minutes.</p>
+</div></section>
+<section class="part"><h3 id="session"><a href="#session">Move a coding session</a></h3><div>
+<pre data-lang="sh"><code>orbs move --from-host fix-login     # the session of this folder, from your computer into an orb
+orbs clone fix-login try-another    # a copy of an orb's session, from the same point
+orbs move --from-host --to server   # into an orb on another host, over ssh</code></pre>
+<p>Only the coding session moves, not the machine. The new orb gets the agent’s conversation and the project folder with its git history, branch and changes that are not committed. What git ignores is left out, because it can be built again. The log of the new orb names the files among them that look like secrets, such as <code>.env</code>, so that you can copy them yourself. Logins and settings of the host are never copied: the orb has its own.</p>
+<p>Claude Code is supported, and Codex as far as its session files allow. Other agents answer “not supported yet”. Without <code>--session</code> and <code>--folder</code> it takes the newest session of the orb. An orb without one is an error, before anything is made. The project goes to the same path below the home folder, or to <code>~/dev/NAME</code> if it was not below it.</p>
+<p>The agent is paused while its files are copied, so that it never runs in two places. Both parts are checked by SHA-256 on the other side. Only then does a move end the old agent and stop its orb. If anything fails, the original goes on as if nothing had happened, and the new orb is removed.</p>
+<p>The agent goes on by itself in the shell of the new orb, so its tab shows it: <code>claude --resume ID</code>, with <code>--fork-session</code> for a clone, which is a conversation of its own and has a git branch of its own, <code>orbs/NAME</code>. It is told in one sentence which orb it is in and where it came from. The first time, Claude Code asks whether it may trust the folder.</p>
+<p>With <code>--to HOST</code>, the <code>orbs</code> of that host makes the orb and takes the files: it must work in a non-interactive ssh login there, without a password. The command answers when the session goes on there. In Rex, <strong>Move Session…</strong> and <strong>Clone Session…</strong> do the same: they ask for the source, then name and priority, and go to the new tab.</p>
 </div></section>
 <section class="part"><h3 id="who"><a href="#who">Who did what</a></h3><div>
 <pre data-lang="sh"><code>orbs logs --api                             # what changed something, or failed
@@ -404,7 +416,7 @@ rex block call -b "$b" get '{"name": "demo"}'     # until it is running
 rex --timeout 60s block call -b "$b" exec '{"name": "demo", "command": ["uname", "-a"]}'
 rex block call -b "$b" destroy '{"name": "demo"}'</code></pre>
 <p>In <a href="https://www.superlogical.com/rex">Rex</a> 1.1 or newer, with <a href="#rexinstall">the plugin</a> on, there is a block called <code>dev.orbs.orbs</code>. It shows what each orb uses, and its methods are the API. Older versions don’t have it.</p>
-<p>The methods are <code>list</code>, <code>get</code>, <code>name</code>, <code>create</code>, <code>start</code>, <code>stop</code>, <code>rename</code>, <code>update</code>, <code>priority</code>, <code>gc</code>, <code>keep</code>, <code>destroy</code>, <code>exec</code>, <code>logs</code>, <code>pool</code>, <code>config_get</code>, <code>config_set</code>, <code>prompt_get</code>, <code>prompt_set</code>, <code>prompt_reset</code> and <code>schema</code>. Here <code>exec</code> runs the command and answers <code>stdout</code>, <code>stderr</code> and <code>code</code>. It stops after 30 seconds, or after <code>timeout</code>, which can be 120 at most. <code>rex</code> itself waits 10 seconds, so give it a longer <code>--timeout</code>. A block runs one call at a time.</p>
+<p>The methods are <code>list</code>, <code>get</code>, <code>name</code>, <code>create</code>, <code>sessions</code>, <code>clone</code>, <code>move</code>, <code>start</code>, <code>stop</code>, <code>rename</code>, <code>update</code>, <code>priority</code>, <code>gc</code>, <code>keep</code>, <code>destroy</code>, <code>exec</code>, <code>logs</code>, <code>pool</code>, <code>config_get</code>, <code>config_set</code>, <code>prompt_get</code>, <code>prompt_set</code>, <code>prompt_reset</code> and <code>schema</code>. Here <code>exec</code> runs the command and answers <code>stdout</code>, <code>stderr</code> and <code>code</code>. It stops after 30 seconds, or after <code>timeout</code>, which can be 120 at most. <code>rex</code> itself waits 10 seconds, so give it a longer <code>--timeout</code>. A block runs one call at a time.</p>
 <p>The palette action <strong>Tell Agent About Orbs</strong> sends a line about all this to the agent in the focused pane. It sends nothing if no agent reports its status there, or if the agent is waiting for an answer. <code>rex skill setup</code> makes agents report it.</p>
 </section>
 </div>
@@ -661,6 +673,8 @@ authorized_keys = ["~/.ssh/id_ed25519.pub"]</code></pre>
 <dt>Destroy Orb…</dt><dd>Asks if you are sure, then destroys it.</dd>
 <dt>Destroy Orb Later…</dt><dd>Destroys it <a href="#later">after a while</a>, or keeps it after all.</dd>
 <dt>Orb Priority…</dt><dd>Its <a href="#priority">priority</a>, for a time or until it is changed.</dd>
+<dt>Move Session…</dt><dd>Takes the coding session of an orb, or of this pane’s folder on the host, and <a href="#session">moves it into a new orb</a>. Asks for a name and a priority, then goes to its tab.</dd>
+<dt>Clone Session…</dt><dd>The same, and the original keeps working.</dd>
 <dt>Orb Settings…</dt><dd>Changes a <a href="#config">setting</a>.</dd>
 <dt>Orb Prompt…</dt><dd>Edits what <a href="#prompt">agents in orbs are told</a>: everyone, or one agent.</dd>
 <dt>Tell Agent About Orbs</dt><dd>Sends a line about orbs to the agent in the focused pane. <a href="#byblock">More</a>.</dd>

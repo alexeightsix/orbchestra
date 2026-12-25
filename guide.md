@@ -39,6 +39,18 @@ returns when it is done:
 It has none of your context: say everything it needs. Someone who opens `orbs shell demo` gets
 what the setting `open` says (`orbs config get open`).
 
+## Move or clone a coding session
+
+    orbs move --from-host demo           # the session of the folder you are in, from the host into an orb
+    orbs clone demo try-again            # another orb goes on with the newest session in demo; demo goes on too
+    orbs move demo new-home              # the same, then the agent in demo ends and demo stops
+
+The new orb gets the conversation and the project folder, with git history, branch and changes
+that are not committed, and the agent goes on in its shell. What git ignores is left out: the
+log of the new orb names files like `.env` that were. A clone has a git branch of its own.
+`--session ID`, `--folder DIR`, `--agent claude|codex`, `--count N` and `--to HOST` (over ssh)
+choose more; the options of `create` work too. Only Claude Code and Codex are supported.
+
 ## States and logs
 
     orbs list                             # each orb and its state

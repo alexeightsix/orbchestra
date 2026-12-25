@@ -60,6 +60,10 @@ usage: orbs [COMMAND]
   guide              how a coding agent makes and uses orbs
   serve              the daemon that all of these ask`
 
+// The API's description is docs/openapi.json. Run `go generate ./...` after changing a route.
+//
+//go:generate sh -c "go run . schema >docs/openapi.json"
+
 //go:embed guide.md
 var guide string
 
@@ -195,10 +199,8 @@ func run(args []string) error {
 	case "prompt":
 		return basePrompt(args)
 	case "schema":
-		text, err := json.MarshalIndent(runtime.Schema(), "", "  ")
-		if err == nil {
-			fmt.Println(string(text))
-		}
+		text, err := runtime.SchemaText()
+		fmt.Print(string(text))
 		return err
 	case "logs":
 		var answer struct{ Log string }

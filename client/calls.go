@@ -29,6 +29,82 @@ func (c *Client) StartCreating(ctx context.Context, name string) (*Orb, error) {
 	return &Orb{*answer.JSON200, c}, nil
 }
 
+// NewOrb says how a new orb is made, as the options of the command create do. Left out is
+// the default: a name from the setting names.pattern, and normal priority.
+type NewOrb struct {
+	Name, Pattern string
+	Priority      string        // low, normal or high
+	PriorityFor   time.Duration // how long a low or high priority lasts; 0 is for ever
+	Host          string        // for a session: another host, a name for ssh, whose orbs makes it
+}
+
+// SessionSource says which coding session of Claude Code or Codex goes on in a new orb. Left
+// out is the newest one.
+type SessionSource struct {
+	Orb    string // of this orb; "" is the computer that runs the daemon
+	ID     string
+	Folder string // its project folder: in an orb, below its home folder unless it starts with /
+	Agent  string // claude or codex
+}
+
+// Sessions lists the sessions that can be moved or cloned, newest first for each agent.
+func (c *Client) Sessions(ctx context.Context, from SessionSource) ([]api.Session, error) {
+	answer, err := c.calls.ListSessionsWithResponse(ctx, &api.ListSessionsParams{Orb: from.Orb, Folder: from.Folder, Agent: from.Agent})
+	if err != nil {
+		return nil, err
+	}
+	return *answer.JSON200, nil
+}
+
+// CloneSession makes orbs in which a session goes on, with its conversation and its project
+// folder as they are, on a git branch of their own. The original goes on. It returns when
+// they can be used.
+func (c *Client) CloneSession(ctx context.Context, from SessionSource, to NewOrb, count int) ([]*Orb, error) {
+	answer, err := c.calls.CloneSessionWithResponse(ctx, api.CloneSessionJSONRequestBody{
+		From: from.Orb, Session: from.ID, Folder: from.Folder, Agent: api.CloneSessionJSONBodyAgent(from.Agent),
+		Name: to.Name, Pattern: to.Pattern, Priority: api.CloneSessionJSONBodyPriority(to.Priority), For: durationText(to.PriorityFor), Count: count, To: to.Host})
+	if err != nil {
+		return nil, err
+	}
+	return c.waitFor(ctx, *answer.JSON200)
+}
+
+// MoveSession is [Client.CloneSession] for one orb, and then the agent where it was ends, and
+// its orb stops. If it fails, the original goes on as it was.
+func (c *Client) MoveSession(ctx context.Context, from SessionSource, to NewOrb) (*Orb, error) {
+	answer, err := c.calls.MoveSessionWithResponse(ctx, api.MoveSessionJSONRequestBody{
+		From: from.Orb, Session: from.ID, Folder: from.Folder, Agent: api.MoveSessionJSONBodyAgent(from.Agent),
+		Name: to.Name, Pattern: to.Pattern, Priority: api.MoveSessionJSONBodyPriority(to.Priority), For: durationText(to.PriorityFor), To: to.Host})
+	if err != nil {
+		return nil, err
+	}
+	orbs, err := c.waitFor(ctx, *answer.JSON200)
+	if err != nil {
+		return nil, err
+	}
+	return orbs[0], nil
+}
+
+func durationText(d time.Duration) string {
+	if d == 0 {
+		return ""
+	}
+	return d.String()
+}
+
+// waitFor returns when the orbs can be used.
+func (c *Client) waitFor(ctx context.Context, made []api.Orb) ([]*Orb, error) {
+	var orbs []*Orb
+	for _, m := range made {
+		orb := &Orb{m, c}
+		if err := orb.Wait(ctx); err != nil {
+			return nil, err
+		}
+		orbs = append(orbs, orb)
+	}
+	return orbs, nil
+}
+
 // List returns all orbs, sorted by name.
 func (c *Client) List(ctx context.Context) ([]*Orb, error) {
 	answer, err := c.calls.ListOrbsWithResponse(ctx)

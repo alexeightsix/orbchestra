@@ -146,14 +146,14 @@ local function pick_time(title, first)
   return time ~= "" and time or nil
 end
 
-action("orb_priority", "Orb Priority…", "share pool cpu memory low high", function(ctx)
-  local orb = pick(ctx, "Orb Priority")
-  if not orb then return end
+-- Asks for a priority, and for how long if it isn't normal. Returns the fields of the body
+-- that say it, or nothing if someone gave up.
+local function ask_priority(title, now)
   local items = {}
   for _, p in ipairs{ "high", "normal", "low" } do
-    items[#items + 1] = { id = p, detail = p == orb.priority and "now" or nil }
+    items[#items + 1] = { id = p, detail = p == now and "now" or nil }
   end
-  local priority = rex.ui.pick{ title = "Priority of " .. orb.name, items = items }
+  local priority = rex.ui.pick{ title = title, items = items }
   if not priority then return end
   local body = { priority = priority }
   if priority ~= "normal" then
@@ -161,6 +161,14 @@ action("orb_priority", "Orb Priority…", "share pool cpu memory low high", func
     if not time then return end
     if time ~= "always" then body["for"] = time end
   end
+  return body
+end
+
+action("orb_priority", "Orb Priority…", "share pool cpu memory low high", function(ctx)
+  local orb = pick(ctx, "Orb Priority")
+  if not orb then return end
+  local body = ask_priority("Priority of " .. orb.name, orb.priority)
+  if not body then return end
   api(ctx, "POST", "/v1/orbs/" .. orb.name .. "/priority", rex.json.encode(body))
 end)
 
@@ -177,6 +185,50 @@ action("orb_gc", "Destroy Orb Later…", "delete remove gc clean keep cancel", f
     api(ctx, "POST", "/v1/orbs/" .. orb.name .. "/gc", rex.json.encode{ ["in"] = time })
   end
 end)
+
+-- The folder that the program in this pane runs in, on this computer.
+local function pane_folder(ctx)
+  local process = rex.call("block.method", { session_id = ctx.session_id, block_id = ctx.block_id, method = "process" })
+  return process and process.foreground and process.foreground.cwd
+end
+
+local function escape(text)
+  return (text:gsub("[^%w_.~/-]", function(c) return ("%%%02X"):format(c:byte()) end))
+end
+
+-- Move Session… and Clone Session…: take the coding session of an orb, or of this pane's
+-- folder on the host, and let it go on in a new orb. kind is move or clone.
+local function session_action(kind, title, keywords)
+  action("orb_" .. kind, title .. "…", keywords .. " agent claude codex conversation", function(ctx)
+    local items, folder = {}, pane_folder(ctx)
+    if folder then
+      items[1] = { id = "", title = "This pane's folder", detail = folder, icon = "folder" }
+    end
+    for _, o in ipairs(api(ctx, "GET", "/v1/orbs")) do
+      if o.state == "running" then items[#items + 1] = { id = o.name, icon = "server", detail = about(o) } end
+    end
+    if #items == 0 then error("There is no running orb, and this pane has no folder.", 0) end
+    local from = rex.ui.pick{ title = title .. " from", items = items }
+    if not from then return end
+
+    local body = from == "" and { folder = folder } or { from = from }
+    local query = from == "" and "?folder=" .. escape(folder) or "?orb=" .. from
+    if #api(ctx, "GET", "/v1/sessions" .. query) == 0 then
+      error((from == "" and "The host" or from) .. " has no coding session" .. (from == "" and " in " .. folder or "") .. ".", 0)
+    end
+
+    local name = rex.ui.input{ title = "New Orb", placeholder = api(ctx, "GET", "/v1/name").name, confirm = title }
+    if not name then return end
+    if name:find("%S") then body.name = name end
+    local priority = ask_priority("Priority of the new orb")
+    if not priority then return end
+    body.priority, body["for"] = priority.priority, priority["for"]
+    go(api(ctx, "POST", "/v1/sessions/" .. kind, rex.json.encode(body))[1].name)
+  end)
+end
+
+session_action("move", "Move Session", "transfer host stop")
+session_action("clone", "Clone Session", "copy fork duplicate")
 
 -- Opens `orbs ...` in a floating panel over the current window, or closes it.
 local function panel(ctx, label, bounds, ...)

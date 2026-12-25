@@ -165,16 +165,17 @@ func (r *Runtime) NewName(pattern string) (string, error) {
 	}, time.Now())
 }
 
-// CreateNamed makes an orb with a new name.
-func (r *Runtime) CreateNamed(pattern, level, length string) (o Orb, err error) {
+// makeNamed makes an orb with a new name.
+func (r *Runtime) makeNamed(o NewOrb, then step) (made Orb, err error) {
 	for range 5 { // someone else may take the name first
-		name, err := r.NewName(pattern)
+		o.Name, err = r.NewName(o.Pattern)
 		if err != nil {
 			return Orb{}, err
 		}
-		o, err = r.Create(name, level, length)
+		o.Pattern = ""
+		made, err = r.makeOne(o, then)
 		if known, ok := err.(Error); !ok || known.Status != 409 {
-			return o, err
+			return made, err
 		}
 	}
 	return Orb{}, fmt.Errorf("found no free name")

@@ -216,7 +216,7 @@ func TestHoldFrees(t *testing.T) {
 func TestCreateWhileOff(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	r := New(&off{fake{machines: []driver.Machine{{ID: "1", Name: "orb-a"}}}})
-	if _, err := r.Create("a", "", ""); err == nil {
+	if _, err := r.Make(NewOrb{Name: "a"}, nil); err == nil {
 		t.Error("orb-a was made again")
 	}
 }

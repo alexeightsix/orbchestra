@@ -56,6 +56,8 @@ The first `create` takes a few minutes, later ones seconds.
 | `orbs create [NAME]` | Make an orb; without a name it gets one, like `orb-velvet-comet` |
 | `orbs shell NAME` | Open its shell |
 | `orbs run NAME CMD...` | Run a command in it |
+| `orbs move --from-host [NEW]` | The coding session of this folder goes on in a new orb |
+| `orbs clone NAME [NEW]` | Another orb goes on with an orb's coding session |
 | `orbs list` | The orbs |
 | `orbs top` | What each one uses, live |
 | `orbs priority NAME high --for 30m` | A bigger part of the pool, for a time |
@@ -64,6 +66,15 @@ The first `create` takes a few minutes, later ones seconds.
 | `orbs destroy NAME` | Delete it and everything in it, now |
 
 [All commands](https://alexeightsix.github.io/orbchestra/#commands)
+
+## Move a coding session
+
+1. Go to the project folder on your computer.
+2. Run `orbs move --from-host fix-login`.
+3. Open the tab `fix-login`: Claude Code goes on there, with the conversation, the branch and the changes that were not committed.
+
+`orbs clone NAME` does the same from an orb, and the original keeps working.
+[More](https://alexeightsix.github.io/orbchestra/#session)
 
 ## Your own tools
 
@@ -90,7 +101,7 @@ With the plugin for [Rex](https://www.superlogical.com/rex) you get:
 
 - A tab for each orb. It appears and goes away by itself, and follows renames.
 - In the command palette: **New Orb…**, **Go to Orb…**, **Destroy Orb…**,
-  **Destroy Orb Later…**, **Orb Priority…**, **Orbs…**, **Orb Usage**, **Orb Prompt…**,
+  **Destroy Orb Later…**, **Move Session…**, **Clone Session…**, **Orb Priority…**, **Orbs…**, **Orb Usage**, **Orb Prompt…**,
   **Orb Settings…** and **Tell Agent About Orbs**.
 - A [block for agents](https://alexeightsix.github.io/orbchestra/#byblock) (Rex 1.1 or newer).
 - The orbs of [another computer](https://alexeightsix.github.io/orbchestra/#rexremote), in a Rex

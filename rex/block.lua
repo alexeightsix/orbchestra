@@ -48,6 +48,41 @@ method("get", { name = "string", log = "integer?" }, "One orb, with the progress
 method("create", { name = "string?", pattern = "string?", priority = "string?", ["for"] = "string?" },
   "Make an orb, a disposable NixOS machine. xyz makes orb-xyz. Without a name it gets one, from pattern if there is one, such as bug-{noun}: use the name in the answer. priority is low, normal or high, and for is how long that lasts, such as 30m. Answers at once with the state creating: call get until it is running.",
   function(a) return api("POST", "orbs", { name = a.name, pattern = a.pattern, priority = a.priority, ["for"] = a["for"] }) end)
+-- What create takes, and clone and move too: one list, so that a new option is added once.
+local new_orb = { name = "string?", pattern = "string?", priority = "string?", ["for"] = "string?" }
+local session = { from = "string?", session = "string?", folder = "string?", agent = "string?", to = "string?" }
+
+local function arguments(extra)
+  local args = {}
+  for _, list in ipairs{ new_orb, session, extra or {} } do
+    for name, kind in pairs(list) do args[name] = kind end
+  end
+  return args
+end
+
+-- The body of clone and move: what the method got, without what the API doesn't know.
+local function session_body(a)
+  local body = {}
+  for name in pairs(arguments{ count = true }) do body[name] = a[name] end
+  return body
+end
+
+method("sessions", { name = "string?", folder = "string?", agent = "string?" },
+  "The coding sessions (Claude Code, Codex) that move and clone can take, newest first for each agent: agent, id, folder. Of the orb `name`, or of the host computer without one.",
+  function(a)
+    local query = {}
+    for _, k in ipairs{ "folder", "agent" } do
+      if a[k] then query[#query + 1] = k .. "=" .. escape(a[k]) end
+    end
+    if a.name then query[#query + 1] = "orb=" .. escape(a.name) end
+    return rex.json.array(api("GET", "sessions" .. (#query > 0 and "?" .. table.concat(query, "&") or "")))
+  end)
+method("clone", arguments{ count = "integer?" },
+  "Make new orbs in which a coding session goes on, from the same point: its conversation, and its project folder with git history, branch and changes that are not committed (not what git ignores). The original keeps working. `from` is the orb to take it from, without one the host computer. Takes what create takes. Answers a list of orbs at once with the state creating: call get for each until it is running.",
+  function(a) return rex.json.array(api("POST", "sessions/clone", session_body(a))) end)
+method("move", arguments(),
+  "Like clone, but one orb, and the agent where it was ends and its orb stops (it is not deleted), after everything has arrived. If something fails, the original goes on as before.",
+  function(a) return rex.json.array(api("POST", "sessions/move", session_body(a))) end)
 method("name", { pattern = "string?" }, "A free name, as an orb made without one gets. It isn't kept for you.",
   function(a) return api("GET", "name" .. (a.pattern and "?pattern=" .. escape(a.pattern) or "")) end)
 method("start", { name = "string" }, "Start a stopped orb.", function(a) return api("POST", orb(a.name, "/start")) end)

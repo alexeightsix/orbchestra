@@ -36,7 +36,7 @@ func (r *Runtime) quietly(name string, command ...string) {
 	driver.RunInput(10*time.Second, nil, r.driver.Argv(name, driver.As{Root: true}, command...)...)
 }
 
-func (r *Runtime) create(name string, j *job) error {
+func (r *Runtime) create(name string, j *job, then step) error {
 	config, err := LoadConfig()
 	if err != nil {
 		return err
@@ -64,6 +64,11 @@ rm -rf /var/lib/tailscale/* /etc/machine-id /etc/ssh/ssh_host_*; systemd-machine
 		return err
 	} else if err := r.keepPriority(m.ID, j.priority); err != nil {
 		return err
+	}
+	if then != nil {
+		if err := then(name, j); err != nil {
+			return err
+		}
 	}
 	if err := r.unfinished(name, ""); err != nil {
 		return err
@@ -305,10 +310,10 @@ while read -r key; do grep -qxF "$key" authorized_keys || echo "$key" >>authoriz
 }
 
 // gitIdentity: commits made in an orb are by whoever they are by here.
-func (r *Runtime) gitIdentity(name string) {
+func gitIdentity(to side) {
 	for _, key := range []string{"user.name", "user.email"} {
 		if value, err := driver.Run("git", "config", "--global", key); err == nil {
-			r.inside(name, driver.As{}, nil, "git", "config", "--global", key, strings.TrimSpace(value))
+			to.Run("git", "config", "--global", key, strings.TrimSpace(value))
 		}
 	}
 }

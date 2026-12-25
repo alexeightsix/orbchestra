@@ -102,7 +102,7 @@ func (r route) fails(method, path string) []string {
 	if r.takes != "" || r.query != "" || strings.Contains(path, "{") {
 		statuses = append(statuses, "400")
 	}
-	if strings.Contains(path, "{name}") {
+	if strings.Contains(path, "{name}") || strings.HasPrefix(path, "/v1/sessions") {
 		statuses = append(statuses, "404")
 		if !strings.HasSuffix(path, "/logs") {
 			statuses = append(statuses, "503")

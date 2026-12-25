@@ -545,6 +545,7 @@ func runIn(path string, command []string) error {
 	signal.Notify(signals, os.Interrupt, syscall.SIGQUIT, syscall.SIGTERM, syscall.SIGHUP)
 	err := run.Start()
 	if err != nil {
+		call("POST", path+"/"+answer.ID, map[string]int{"code": 127}, nil) // it never ran, and the log should not wait for it
 		return err
 	}
 	go func() {

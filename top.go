@@ -8,7 +8,7 @@ import (
 	"github.com/alexeightsix/orbchestra/runtime"
 )
 
-// The list of orbs, with what each one uses and may use: all of `orbs top`, and the main
+// The list of orbs, with what each one uses and may use: all of `orbs stats -f`, and the main
 // screen of the UI.
 
 func (u *ui) drawList(width, height int) []string {

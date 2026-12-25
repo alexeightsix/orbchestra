@@ -21,7 +21,7 @@ import (
 // runs beside it and sends back what to do with the result.
 type ui struct {
 	term     *terminal
-	readOnly bool // `orbs top`
+	readOnly bool // `orbs stats -f`
 	noColor  bool
 	width    int
 	height   int
@@ -366,7 +366,7 @@ func (u *ui) listKey(key string) {
 		u.loadLog(u.page)
 	case "d":
 		u.confirm = &confirm{"Destroy " + o.Name + " and everything in it? y/N", func() {
-			u.act("Destroying "+o.Name+"…", "DELETE", orbPath(o.Name))
+			u.act("Destroying "+o.Name+"…", "DELETE", orbPath(o.Name)+"?force=true")
 		}}
 	}
 }
@@ -514,9 +514,9 @@ func (u *ui) promptKey(key string) {
 
 func (u *ui) loadLog(p *page) {
 	u.background(func() func() {
-		var answer struct{ Log string }
-		err := call("GET", orbPath(p.orb)+"/logs", nil, &answer)
-		lines := plainLines(answer.Log)
+		var log strings.Builder
+		err := copyTo(&log, orbPath(p.orb)+"/logs")
+		lines := plainLines(log.String())
 		return func() {
 			if err != nil {
 				u.fail(err.Error())
@@ -660,7 +660,7 @@ u                update: apply the flake as it is now
 l                its log
 d                destroy it and everything in it, after a question
 m                mark it, or not: it is destroyed in an hour (orbs gc)
-P                its priority: high, low, normal ("orbs priority" can give it an end)
+P                its priority: high, low, normal ("orbs priority --for" can give it an end)
 c                settings
 p                the prompt that agents in orbs get, in your editor
 q Ctrl+C         quit

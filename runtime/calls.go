@@ -58,8 +58,9 @@ func (l LogLine) failed() bool {
 
 // callLog takes lines without making anyone wait for the disk.
 type callLog struct {
-	lines   chan LogLine
-	writing sync.Mutex
+	lines    chan LogLine
+	writing  sync.Mutex
+	watchers watchers // those that follow the log
 }
 
 // did logs a step of the daemon's own.
@@ -126,7 +127,9 @@ func (r *Runtime) writeLine(l LogLine) {
 	}
 	if err != nil {
 		log.Print("API log: ", err)
+		return
 	}
+	r.calls.watchers.send(l)
 }
 
 func appendRotated(path string, line []byte) error {
@@ -205,16 +208,23 @@ func newLogFilter(query func(string) string) (f logFilter, err error) {
 			return f, err
 		}
 	}
-	if text := query("since"); text != "" {
-		if f.since, err = time.Parse(time.RFC3339, text); err != nil {
-			length, err := duration(text)
-			if err != nil {
-				return f, fail(400, "since must be a time, like 2026-01-31T18:00:00Z, or how long ago, like 2h.")
-			}
-			f.since = time.Now().Add(-length)
-		}
+	f.since, err = parseSince(query("since"))
+	return f, err
+}
+
+// parseSince is a time as in RFC 3339, or how long ago, like 2h. Nothing is the zero time.
+func parseSince(text string) (time.Time, error) {
+	if text == "" {
+		return time.Time{}, nil
 	}
-	return f, nil
+	if at, err := time.Parse(time.RFC3339, text); err == nil {
+		return at, nil
+	}
+	length, err := duration(text)
+	if err != nil {
+		return time.Time{}, fail(400, "since must be a time, like 2026-01-31T18:00:00Z, or how long ago, like 2h.")
+	}
+	return time.Now().Add(-length), nil
 }
 
 func (f logFilter) wants(l LogLine) bool {
@@ -230,6 +240,11 @@ func (r *Runtime) APILog(f logFilter) ([]LogLine, error) {
 	r.flushLog()
 	r.calls.writing.Lock() // no rotation meanwhile
 	defer r.calls.writing.Unlock()
+	return r.newestLines(f)
+}
+
+// newestLines is APILog for who holds the lock.
+func (r *Runtime) newestLines(f logFilter) ([]LogLine, error) {
 	found, err := newest(statePath(callsFile), f)
 	if err == nil && f.all && !f.failed {
 		var reads []LogLine
@@ -279,6 +294,13 @@ type recorder struct {
 func (w *recorder) WriteHeader(status int) {
 	w.line.Status = status
 	w.ResponseWriter.WriteHeader(status)
+}
+
+// Flush sends what is written so far, for the answers that are streams.
+func (w *recorder) Flush() {
+	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
 }
 
 func (w *recorder) Write(data []byte) (int, error) {

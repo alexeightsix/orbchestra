@@ -55,6 +55,15 @@ type fake struct {
 	cloning  func(name string) error
 }
 
+func (f *fake) run(name string, running bool) error {
+	for i := range f.machines {
+		if f.machines[i].Name == name {
+			f.machines[i].Running = running
+		}
+	}
+	return nil
+}
+
 func (f *fake) Name() string                        { return "fake" }
 func (f *fake) Up() bool                            { return true }
 func (f *fake) RenamesRunning() bool                { return true }
@@ -63,6 +72,8 @@ func (f *fake) Delete(name string) error {
 	f.machines = slices.DeleteFunc(f.machines, func(m driver.Machine) bool { return m.Name == name })
 	return nil
 }
+func (f *fake) Start(name string) error         { return f.run(name, true) }
+func (f *fake) Stop(name string) error          { return f.run(name, false) }
 func (f *fake) Clone(_, name string) error      { return f.cloning(name) }
 func (f *fake) Rename(_, new string) error      { f.machines[0].Name = new; return nil }
 func (f *fake) WholeCores() bool                { return true }
@@ -74,6 +85,9 @@ func (f *fake) Limit(name string, _ float64, _ int) error {
 func (f *fake) Argv(name string, _ driver.As, command ...string) []string {
 	if command[len(command)-1] == promptScript {
 		f.prompted <- name
+	}
+	if command[0] == "cat" && command[1] == "/etc/ssh/ssh_host_ed25519_key.pub" {
+		return []string{"echo", "ssh-ed25519 AAAAKEY root@orb"}
 	}
 	if command[0] == "ip" {
 		return []string{"echo", "2: eth0    inet " + f.address + "/24 brd"}
@@ -161,10 +175,10 @@ func TestDeleteOnlyOurs(t *testing.T) {
 		t.Errorf("left %s, %v", left(), err)
 	}
 	// Destroy, and so gc: a machine without an ID is not deleted, and the log says so.
-	if err := r.Destroy("blank"); err == nil || left() != "orb-blank orb-a" {
+	if err := r.Destroy("blank", true); err == nil || left() != "orb-blank orb-a" {
 		t.Errorf("a machine without ID: %v, left %s", err, left())
 	}
-	if err := r.Destroy("a"); err != nil || left() != "orb-blank" {
+	if err := r.Destroy("a", true); err != nil || left() != "orb-blank" {
 		t.Errorf("left %s, %v", left(), err)
 	}
 }
@@ -240,7 +254,8 @@ func TestAPI(t *testing.T) {
 		{"PATCH", "/v1/orbs/a", `{"name":"B b"}`, 200, `"name":"orb-b-b"`},
 		{"POST", "/v1/orbs/b-b/exec", `{"command":["ls"]}`, 200, `"argv":["echo","ls"]}`},
 		{"POST", "/v1/orbs/b-b/exec", `{"command":["-u","root","ls"]}`, 400, "dash"},
-		{"DELETE", "/v1/orbs/b-b", "", 200, "null"},
+		{"DELETE", "/v1/orbs/b-b", "", 409, "orbs rm -f orb-b-b"}, // it runs
+		{"DELETE", "/v1/orbs/b-b?force=true", "", 200, "null"},
 		{"GET", "/v1/orbs", "", 200, "[]"},
 		{"GET", "/v1/orbs/b-b/logs", "", 404, "no log"},
 	} {

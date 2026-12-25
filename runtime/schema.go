@@ -27,12 +27,20 @@ func Schema() any {
 		if reflect.TypeOf(route.answer) != nil && reflect.TypeOf(route.answer).Kind() == reflect.Pointer {
 			answer = map[string]any{"oneOf": []any{answer, map[string]any{"type": "null"}}}
 		}
-		responses := map[string]any{"200": content("Done.", answer)}
+		done := content("Done.", answer)
+		if route.media != "" {
+			done = map[string]any{"description": "Done. With follow=true it goes on, until the client goes.",
+				"content": map[string]any{route.media: map[string]any{"schema": map[string]any{"type": "string"}}}}
+		}
+		if route.follows != "" {
+			done["content"].(map[string]any)[route.follows] = map[string]any{"schema": map[string]any{"type": "string", "description": "With follow=true: one JSON object of LogLine a line."}}
+		}
+		responses := map[string]any{"200": done}
 		for _, status := range route.fails(method, path) {
 			responses[status] = failed[status]
 		}
 		group := strings.Split(path, "/")[2]
-		if group == "name" {
+		if group == "name" || group == "ssh" {
 			group = "orbs"
 		}
 		call := map[string]any{"operationId": route.id, "tags": []string{group}, "responses": responses}
@@ -63,7 +71,7 @@ func Schema() any {
 				kind = map[string]any{"type": "integer", "minimum": 0}
 			case "limit":
 				kind = map[string]any{"type": "integer", "minimum": 1, "maximum": 10000}
-			case "all", "failed":
+			case "all", "failed", "follow", "force":
 				kind = map[string]any{"type": "boolean"}
 			}
 			about = strings.ToUpper(about[:1]) + about[1:] + "."
@@ -108,7 +116,7 @@ func (r route) fails(method, path string) []string {
 	if r.takes != "" || r.query != "" || strings.Contains(path, "{") {
 		statuses = append(statuses, "400")
 	}
-	if strings.Contains(path, "{name}") || strings.HasPrefix(path, "/v1/sessions") {
+	if strings.Contains(path, "{name}") || strings.HasPrefix(path, "/v1/sessions") || strings.HasPrefix(path, "/v1/base") {
 		statuses = append(statuses, "404")
 		if !strings.HasSuffix(path, "/logs") {
 			statuses = append(statuses, "503")

@@ -82,6 +82,16 @@ rm -rf /var/lib/tailscale/* /etc/machine-id /etc/ssh/ssh_host_*; systemd-machine
 func (r *Runtime) copyBase(name string, config Config, j *job) error {
 	r.base.Lock()
 	defer r.base.Unlock()
+	if err := r.prepareBase(name, config, j, false); err != nil {
+		return err
+	}
+	r.say(name, j, "Making "+name+"...")
+	return r.cloneBase(name)
+}
+
+// prepareBase leaves the base stopped and as the flake says now, for who holds r.base. Orb
+// and j are who waits for it, if someone does. With force it is applied again when it is current.
+func (r *Runtime) prepareBase(orb string, config Config, j *job, force bool) error {
 	b, err := newBuild(config, r.driver.Name())
 	if err != nil {
 		return err
@@ -95,22 +105,23 @@ func (r *Runtime) copyBase(name string, config Config, j *job) error {
 		return err
 	}
 	stamp, _ := os.ReadFile(statePath("base")) // what it was made from, if that was finished
-	if !exists || string(stamp) != b.id {
+	if !exists || string(stamp) != b.id || force {
 		begun := time.Now()
-		err := r.buildBase(name, b, exists, machine.Running, j)
-		r.did(LogLine{Time: begun, Operation: "baseBuilt", Orb: name, Job: j.id}, err)
+		err := r.buildBase(orb, b, exists, machine.Running, j)
+		line := LogLine{Time: begun, Operation: "baseBuilt"}
+		if j != nil {
+			line.Orb, line.Job = orb, j.id
+		}
+		r.did(line, err)
 		if err != nil {
 			return err
 		}
 		machine.Running = true
 	}
 	if machine.Running {
-		if err := r.driver.Stop(base); err != nil {
-			return err
-		}
+		return r.driver.Stop(base)
 	}
-	r.say(name, j, "Making "+name+"...")
-	return r.cloneBase(name)
+	return nil
 }
 
 // cloneBase makes the orb's machine. It is recorded as ours, with its ID, only once it is
@@ -137,9 +148,12 @@ func (r *Runtime) cloneBase(name string) error {
 }
 
 // buildBase makes the base if there is none, and applies b to it. It runs then.
-func (r *Runtime) buildBase(name string, b build, exists, running bool, j *job) error {
+func (r *Runtime) buildBase(orb string, b build, exists, running bool, j *job) error {
+	r.building.Store(true)
+	defer r.building.Store(false)
+	record(base, fmt.Sprintf("\n== %s building", time.Now().Format(time.DateTime)))
 	if !exists {
-		r.say(name, j, "Building the base machine. This takes a few minutes, once.")
+		r.sayBase(orb, j, "Building the base machine. This takes a few minutes, once.")
 		if err := writeState("base", nil); err != nil {
 			return err
 		}
@@ -148,7 +162,7 @@ func (r *Runtime) buildBase(name string, b build, exists, running bool, j *job) 
 		}
 		running = true
 	}
-	r.say(name, j, "Applying the latest config to the base...")
+	r.sayBase(orb, j, "Applying the latest config to the base...")
 	if err := writeState("base", nil); err != nil {
 		return err
 	}
@@ -157,11 +171,19 @@ func (r *Runtime) buildBase(name string, b build, exists, running bool, j *job) 
 			return err
 		}
 	}
-	if err := r.rebuild(base, name, b, j); err != nil {
-		r.say(name, j, "If this keeps failing, delete the machine "+base+": the next orb makes it anew.")
+	if err := r.rebuild(base, orb, b, j); err != nil {
+		r.sayBase(orb, j, "If this keeps failing, delete the machine "+base+" (orbs base rm): the next orb makes it anew.")
 		return err
 	}
 	return writeState("base", []byte(b.id))
+}
+
+// sayBase tells what is done to the base: its log has it, and so has the orb that waits.
+func (r *Runtime) sayBase(orb string, j *job, line string) {
+	record(base, line)
+	if j != nil {
+		r.say(orb, j, line)
+	}
 }
 
 // flakeSource is the flake's source on this machine, so private and local ones work too.
@@ -188,11 +210,15 @@ func (r *Runtime) rebuild(machine, name string, b build, j *job) error {
 export NIX_CONFIG='experimental-features = nix-command flakes'
 rm -rf /run/orbs-flake; mkdir /run/orbs-flake; tar -xf - -C /run/orbs-flake
 nixos-rebuild "$2" --flake "path:/run/orbs-flake#$1" </dev/null 2>&1`, "--", b.machine, mode)
-	out := &lines{say: func(line string) { r.say(name, j, line) }}
+	say := r.say
+	if machine == base {
+		say = func(orb string, j *job, line string) { r.sayBase(orb, j, line) }
+	}
+	out := &lines{say: func(line string) { say(name, j, line) }}
 	err := driver.RunTo(out, time.Hour, b.data, argv...)
 	out.Write([]byte("\n")) // the last one may not end
 	if err != nil {
-		r.say(name, j, err.Error())
+		say(name, j, err.Error())
 		return errors.New("nixos-rebuild failed")
 	}
 	return nil

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alexeightsix/orbchestra/driver"
@@ -40,9 +41,10 @@ func fail(status int, format string, args ...any) error {
 type Orb struct {
 	ID            string     `json:"id" about:"Stays the same when it is renamed. Empty until it exists."`
 	Name          string     `json:"name" about:"With the orb- in front."`
-	State         string     `json:"state" enum:"running stopped stopping destroying creating updating login failed" about:"login: usable, but not on Tailscale until someone opens url. failed: it couldn't be made, and only this record is left, for 5 minutes."`
+	State         string     `json:"state" enum:"running stopped stopping restarting destroying creating updating login failed" about:"login: usable, but not on Tailscale until someone opens url. failed: it couldn't be made, and only this record is left, for 5 minutes."`
 	URL           string     `json:"url" about:"To open when the state is login."`
 	Error         string     `json:"error" about:"Why making or updating it failed."`
+	Uptime        int        `json:"uptime" about:"Seconds since it was seen to start running, or 0 while it doesn't run. It is not known from before the daemon first saw the orb."`
 	Priority      string     `json:"priority" enum:"low normal high" about:"How much of the pool it gets beside others."`
 	PriorityUntil *time.Time `json:"priority_until,omitempty" about:"When it is normal again. Missing: when someone changes it."`
 	PriorityLeft  int        `json:"priority_left" about:"The same in seconds from now, or 0. While the orb is being made: from when it is ready."`
@@ -74,17 +76,20 @@ type Runtime struct {
 	held       map[string]*nameLock // see hold
 	priorities map[string]priority  // by the machine's ID, as marks: a rename doesn't change that
 	marks      map[string]time.Time // when to destroy it, see gc.go
+	started    map[string]time.Time // when each running machine was seen to start, by its ID
 	ending     map[string]string    // the state of those being stopped or destroyed
 	shown      *Pool
 	runs       map[string]run // commands that may still end, by ID
 	calls      callLog
 	places     places
-	base       sync.Mutex // one at a time builds or copies the base
+	base       sync.Mutex   // one at a time builds or copies the base
+	building   atomic.Bool  // the base is being built
+	buildError atomic.Value // why the last build by BuildBase failed: a string
 }
 
 func New(d driver.Driver) *Runtime {
 	r := &Runtime{driver: d, jobs: map[string]*job{}, held: map[string]*nameLock{}, ending: map[string]string{}, runs: map[string]run{}, calls: callLog{lines: make(chan LogLine, 1000)},
-		priorities: readJSON[priority]("priorities.json"), marks: readJSON[time.Time]("gc.json")}
+		priorities: readJSON[priority]("priorities.json"), marks: readJSON[time.Time]("gc.json"), started: readJSON[time.Time]("started.json")}
 	// Being made when the daemon last stopped, so never finished: Sweep removes them.
 	for name := range readUnfinished() {
 		if valid.MatchString(name) {
@@ -111,6 +116,32 @@ func (r *Runtime) Share() {
 		r.mu.Lock()
 		r.shown = shown
 		r.mu.Unlock()
+		if shown != nil {
+			r.noteRunning(p.ids)
+		}
+	}
+}
+
+// noteRunning remembers when each machine that runs was first seen to, and forgets the others.
+func (r *Runtime) noteRunning(running map[string]string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now, changed := time.Now().Round(0), false
+	for _, id := range running {
+		if _, known := r.started[id]; !known {
+			r.started[id], changed = now, true
+		}
+	}
+	for id := range r.started {
+		if !slices.Contains(slices.Collect(maps.Values(running)), id) {
+			delete(r.started, id)
+			changed = true
+		}
+	}
+	if changed {
+		if err := writeJSON("started.json", r.started); err != nil {
+			log.Print(err)
+		}
 	}
 }
 
@@ -176,7 +207,7 @@ func (r *Runtime) List() ([]Orb, error) {
 	for name, j := range r.jobs {
 		jobs[name] = *j
 	}
-	ending, priorities, marks := maps.Clone(r.ending), maps.Clone(r.priorities), maps.Clone(r.marks)
+	ending, priorities, marks, started := maps.Clone(r.ending), maps.Clone(r.priorities), maps.Clone(r.marks), maps.Clone(r.started)
 	r.mu.Unlock()
 	orbs := []Orb{}
 	if r.driver.Up() {
@@ -220,6 +251,9 @@ func (r *Runtime) List() ([]Orb, error) {
 		orbs[i].Priority, orbs[i].PriorityLeft = p.Level, p.left(now)
 		if !p.Until.IsZero() {
 			orbs[i].PriorityUntil = &p.Until
+		}
+		if at, running := started[o.ID], o.State == "running" || o.State == "login"; running && !at.IsZero() {
+			orbs[i].Uptime = int(now.Sub(at).Seconds())
 		}
 		if at := marks[o.ID]; !at.IsZero() {
 			orbs[i].GCAt, orbs[i].GCLeft = &at, secondsTo(at, now)
@@ -307,7 +341,9 @@ func (r *Runtime) makeOne(o NewOrb, then step) (Orb, error) {
 	return Orb{Name: name, Job: id, State: "creating", Priority: p.Level, PriorityLeft: p.left(time.Now())}, nil
 }
 
-func (r *Runtime) Destroy(name string) error {
+// Destroy deletes an orb. One that runs is only deleted with force: it is easy to name the
+// wrong one.
+func (r *Runtime) Destroy(name string, force bool) error {
 	name, err := CleanName(name)
 	if err != nil {
 		return err
@@ -316,6 +352,9 @@ func (r *Runtime) Destroy(name string) error {
 	o, err := r.ready(name, "failed", "login")
 	if err != nil {
 		return err
+	}
+	if !force && (o.State == "running" || o.State == "login") {
+		return fail(409, "%s is running. Stop it first, or delete it anyway: orbs rm -f %s.", name, name)
 	}
 	return r.destroy(o)
 }
@@ -447,6 +486,32 @@ func (r *Runtime) Stop(name string) (Orb, error) {
 		return o, err
 	}
 	return r.Get(name)
+}
+
+// Restart stops an orb and starts it again, as one step: it keeps its name, priority and
+// mark. A stopped orb is started.
+func (r *Runtime) Restart(name string) (Orb, error) {
+	name, err := CleanName(name)
+	if err != nil {
+		return Orb{}, err
+	}
+	if err := r.notEnding(name); err != nil {
+		return Orb{}, err
+	}
+	defer r.hold(name)()
+	o, err := r.ready(name)
+	if err != nil {
+		return o, err
+	}
+	if o.State == "running" {
+		ended := r.end(name, "restarting")
+		err := r.driver.Stop(name)
+		ended()
+		if err != nil {
+			return o, err
+		}
+	}
+	return r.start(name)
 }
 
 // Update applies the flake as it is now.
@@ -593,6 +658,9 @@ func (r *Runtime) current(name string, j *job) bool {
 
 func (r *Runtime) say(name string, j *job, line string) {
 	record(name, line)
+	if j == nil {
+		return
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	j.log = append(j.log, line)

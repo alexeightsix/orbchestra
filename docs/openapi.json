@@ -37,6 +37,49 @@
         ],
         "type": "object"
       },
+      "Base": {
+        "properties": {
+          "built_at": {
+            "description": "When that finished.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "built_from": {
+            "description": "The flake, its configuration and the module that it was last built from. Empty if that never finished.",
+            "type": "string"
+          },
+          "error": {
+            "description": "Why the last build failed. Empty after one that worked.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Of its machine. Empty while it is missing.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name of its machine in the driver.",
+            "type": "string"
+          },
+          "state": {
+            "description": "missing: the next orb makes it. It runs only while it is built or changed.",
+            "enum": [
+              "missing",
+              "stopped",
+              "running",
+              "building"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "id",
+          "built_from",
+          "error"
+        ],
+        "type": "object"
+      },
       "Caller": {
         "properties": {
           "address": {
@@ -76,6 +119,87 @@
           }
         },
         "required": [],
+        "type": "object"
+      },
+      "Info": {
+        "properties": {
+          "driver": {
+            "description": "What runs the machines.",
+            "type": "string"
+          },
+          "orbs": {
+            "description": "How many there are.",
+            "type": "integer"
+          },
+          "running": {
+            "description": "How many of them run.",
+            "type": "integer"
+          },
+          "socket": {
+            "description": "Where this API listens.",
+            "type": "string"
+          },
+          "state": {
+            "description": "The folder with the logs and what the daemon keeps.",
+            "type": "string"
+          },
+          "up": {
+            "description": "The driver is running. Without that, nothing about orbs is known.",
+            "type": "boolean"
+          },
+          "user": {
+            "description": "Who you are in an orb.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "driver",
+          "up",
+          "user",
+          "socket",
+          "state",
+          "orbs",
+          "running"
+        ],
+        "type": "object"
+      },
+      "LogFile": {
+        "properties": {
+          "gone": {
+            "description": "An orb that doesn't exist any more: only its log is kept, for 30 days after the last line.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "Whose log it is.",
+            "enum": [
+              "orb",
+              "base",
+              "daemon",
+              "api"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "What the log is called: an orb, nixos-base, daemon or api.",
+            "type": "string"
+          },
+          "size": {
+            "description": "In bytes, with the older files of the log.",
+            "type": "integer"
+          },
+          "updated": {
+            "description": "When the last line was added.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "size",
+          "updated",
+          "gone"
+        ],
         "type": "object"
       },
       "LogLine": {
@@ -157,18 +281,6 @@
         ],
         "type": "object"
       },
-      "LogText": {
-        "properties": {
-          "log": {
-            "description": "All of it, as text. At most 1 MB: then the older half goes.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "log"
-        ],
-        "type": "object"
-      },
       "NewName": {
         "properties": {
           "name": {
@@ -243,6 +355,7 @@
               "running",
               "stopped",
               "stopping",
+              "restarting",
               "destroying",
               "creating",
               "updating",
@@ -250,6 +363,10 @@
               "failed"
             ],
             "type": "string"
+          },
+          "uptime": {
+            "description": "Seconds since it was seen to start running, or 0 while it doesn't run. It is not known from before the daemon first saw the orb.",
+            "type": "integer"
           },
           "url": {
             "description": "To open when the state is login.",
@@ -262,6 +379,7 @@
           "state",
           "url",
           "error",
+          "uptime",
           "priority",
           "priority_left",
           "gc_left",
@@ -392,6 +510,48 @@
         ],
         "type": "object"
       },
+      "Pruned": {
+        "properties": {
+          "orbs": {
+            "description": "Their names.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "orbs"
+        ],
+        "type": "object"
+      },
+      "SSHTarget": {
+        "properties": {
+          "address": {
+            "description": "Where the orb can be reached from this computer: its address from the driver, or its name on Tailscale if that is on and the driver gives none.",
+            "type": "string"
+          },
+          "host_key": {
+            "description": "Its public SSH key, as the daemon read it in the orb: type and key, as in a known_hosts file. Empty if the orb has none yet.",
+            "type": "string"
+          },
+          "name": {
+            "description": "With the orb- in front.",
+            "type": "string"
+          },
+          "user": {
+            "description": "Who you are in an orb: the setting user.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "user",
+          "address",
+          "host_key"
+        ],
+        "type": "object"
+      },
       "Session": {
         "properties": {
           "agent": {
@@ -497,6 +657,18 @@
         ],
         "type": "object"
       },
+      "SshConfig": {
+        "properties": {
+          "config": {
+            "description": "Lines for ~/.ssh/config.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "type": "object"
+      },
       "Usage": {
         "properties": {
           "cores": {
@@ -548,6 +720,290 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/base": {
+      "delete": {
+        "description": "The next orb makes it anew, which takes minutes. Orbs that exist are not changed.",
+        "operationId": "deleteBase",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is no such orb, no log of it, or no such run."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not possible as things are now, such as an orb that is being made or a name that is taken."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The driver is off, so nobody knows if there is such an orb."
+          }
+        },
+        "summary": "Delete it.",
+        "tags": [
+          "base"
+        ],
+        "x-cli": "orbs base rm"
+      },
+      "get": {
+        "operationId": "getBase",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Base"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is no such orb, no log of it, or no such run."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The driver is off, so nobody knows if there is such an orb."
+          }
+        },
+        "summary": "The machine that all orbs are copied from.",
+        "tags": [
+          "base"
+        ],
+        "x-cli": "orbs base inspect"
+      }
+    },
+    "/v1/base/build": {
+      "post": {
+        "description": "Answers at once: ask for it until its state isn't building. Its log is GET /v1/base/logs. An orb that is made does this too, when the base is behind.",
+        "operationId": "buildBase",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "force": {
+                    "description": "Do it also when the base is up to date.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Base"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is no such orb, no log of it, or no such run."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not possible as things are now, such as an orb that is being made or a name that is taken."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The driver is off, so nobody knows if there is such an orb."
+          }
+        },
+        "summary": "Build it, or apply the flake and the module as they are now.",
+        "tags": [
+          "base"
+        ],
+        "x-cli": "orbs base build"
+      }
+    },
+    "/v1/base/logs": {
+      "get": {
+        "description": "The same as the log of an orb.",
+        "operationId": "baseLog",
+        "parameters": [
+          {
+            "description": "Only lines from after this: a time as in RFC 3339, or how long ago, like 2h.",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the last so many lines, 10000 at most.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "True keeps the answer open: it goes on with each line that is added, until the client goes.",
+            "in": "query",
+            "name": "follow",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Done. With follow=true it goes on, until the client goes."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is no such orb, no log of it, or no such run."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          }
+        },
+        "summary": "How the base was built and changed.",
+        "tags": [
+          "base"
+        ],
+        "x-cli": "orbs base logs"
+      }
+    },
     "/v1/config": {
       "get": {
         "operationId": "listSettings",
@@ -600,7 +1056,7 @@
         "tags": [
           "config"
         ],
-        "x-cli": "orbs config --json"
+        "x-cli": "orbs config ls --format json"
       },
       "patch": {
         "description": "Applies at once, but driver, user and uid when the daemon restarts.",
@@ -678,6 +1134,47 @@
       }
     },
     "/v1/key": {
+      "delete": {
+        "description": "Orbs that are made after this don't join the tailnet by themselves.",
+        "operationId": "deleteTailscaleKey",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not possible as things are now, such as an orb that is being made or a name that is taken."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          }
+        },
+        "summary": "Delete the Tailscale auth key.",
+        "tags": [
+          "key"
+        ],
+        "x-cli": "orbs key rm"
+      },
       "put": {
         "description": "It can't be read back.",
         "operationId": "saveTailscaleKey",
@@ -746,7 +1243,42 @@
         "tags": [
           "key"
         ],
-        "x-cli": "orbs key"
+        "x-cli": "orbs key set"
+      }
+    },
+    "/v1/logs": {
+      "get": {
+        "operationId": "listLogs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogFile"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          }
+        },
+        "summary": "The logs that there are: those of orbs, also of those that are gone, of the base, of the daemon and the API log.",
+        "tags": [
+          "logs"
+        ],
+        "x-cli": "orbs logs --list"
       }
     },
     "/v1/logs/api": {
@@ -803,6 +1335,14 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "True keeps the answer open, as lines of JSON: after those above, each that is added and wanted, until the client goes.",
+            "in": "query",
+            "name": "follow",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -814,6 +1354,12 @@
                     "$ref": "#/components/schemas/LogLine"
                   },
                   "type": "array"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "description": "With follow=true: one JSON object of LogLine a line.",
+                  "type": "string"
                 }
               }
             },
@@ -844,7 +1390,78 @@
         "tags": [
           "logs"
         ],
-        "x-cli": "orbs logs --api"
+        "x-cli": "orbs events"
+      }
+    },
+    "/v1/logs/daemon": {
+      "get": {
+        "description": "The same as the log of an orb.",
+        "operationId": "daemonLog",
+        "parameters": [
+          {
+            "description": "Only lines from after this: a time as in RFC 3339, or how long ago, like 2h.",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the last so many lines, 10000 at most.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "True keeps the answer open: it goes on with each line that is added, until the client goes.",
+            "in": "query",
+            "name": "follow",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Done. With follow=true it goes on, until the client goes."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          }
+        },
+        "summary": "What the daemon says by itself, such as why it couldn't do something.",
+        "tags": [
+          "logs"
+        ],
+        "x-cli": "orbs system logs"
       }
     },
     "/v1/name": {
@@ -913,6 +1530,16 @@
       "get": {
         "description": "Only those being made while the driver is off: GET /v1/pool is null then.",
         "operationId": "listOrbs",
+        "parameters": [
+          {
+            "description": "KEY=VALUE, and more than one if you repeat it: only orbs that match all. The keys are state, name (part of it), priority and marked (true or false).",
+            "in": "query",
+            "name": "filter",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -926,6 +1553,16 @@
               }
             },
             "description": "Done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
           },
           "500": {
             "content": {
@@ -942,7 +1579,7 @@
         "tags": [
           "orbs"
         ],
-        "x-cli": "orbs list --json"
+        "x-cli": "orbs ls --format json"
       },
       "post": {
         "description": "Without a name it gets one from the setting names.pattern. Answers at once: ask for it until its state isn't creating.",
@@ -1031,8 +1668,86 @@
         "x-cli": "orbs create NAME"
       }
     },
+    "/v1/orbs/prune": {
+      "post": {
+        "description": "The marks and priorities of the others stay.",
+        "operationId": "pruneOrbs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dry_run": {
+                    "description": "Only say which orbs it would delete.",
+                    "type": "boolean"
+                  },
+                  "filter": {
+                    "description": "Each KEY=VALUE, as the filter of GET /v1/orbs. Only orbs that match all.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pruned"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not possible as things are now, such as an orb that is being made or a name that is taken."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          }
+        },
+        "summary": "Delete the orbs that are stopped, and match the filters if there are any.",
+        "tags": [
+          "orbs"
+        ],
+        "x-cli": "orbs prune"
+      }
+    },
     "/v1/orbs/{name}": {
       "delete": {
+        "description": "One that runs is refused, unless force is true.",
         "operationId": "deleteOrb",
         "parameters": [
           {
@@ -1042,6 +1757,14 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "True to delete an orb that runs.",
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -1111,7 +1834,7 @@
         "tags": [
           "orbs"
         ],
-        "x-cli": "orbs destroy NAME"
+        "x-cli": "orbs rm NAME"
       },
       "get": {
         "operationId": "getOrb",
@@ -1190,7 +1913,8 @@
         "summary": "One orb, with the output of what is being done to it.",
         "tags": [
           "orbs"
-        ]
+        ],
+        "x-cli": "orbs inspect NAME"
       },
       "patch": {
         "operationId": "renameOrb",
@@ -1377,6 +2101,111 @@
         "x-cli": "orbs shell NAME"
       }
     },
+    "/v1/orbs/{name}/cp": {
+      "post": {
+        "description": "Starts the orb, but not the command: run argv yourself, with tar at your end. Say how it ended like a command of exec.",
+        "operationId": "copyOrb",
+        "parameters": [
+          {
+            "description": "An orb. xyz is the same as orb-xyz.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "out": {
+                    "description": "Take a file or folder out of the orb, as a tar, in place of putting one in.",
+                    "type": "boolean"
+                  },
+                  "path": {
+                    "description": "In the orb. With out: the file or folder that is taken out. Otherwise the folder that the copy is put in, made if it isn't there: the home folder if left out. ~ is the home folder.",
+                    "type": "string"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Argv"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is no such orb, no log of it, or no such run."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not possible as things are now, such as an orb that is being made or a name that is taken."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The driver is off, so nobody knows if there is such an orb."
+          }
+        },
+        "summary": "The command that puts a tar from its input into a folder of the orb, or with out takes a file or folder out as a tar.",
+        "tags": [
+          "orbs"
+        ],
+        "x-cli": "orbs cp FILE NAME:FOLDER"
+      }
+    },
     "/v1/orbs/{name}/exec": {
       "post": {
         "description": "Starts the orb, but not the command: run argv yourself, so its output is yours.",
@@ -1484,7 +2313,7 @@
         "tags": [
           "orbs"
         ],
-        "x-cli": "orbs run NAME CMD..."
+        "x-cli": "orbs exec NAME CMD..."
       }
     },
     "/v1/orbs/{name}/exec/{id}": {
@@ -1783,7 +2612,7 @@
     },
     "/v1/orbs/{name}/logs": {
       "get": {
-        "description": "Answered at once and whole: it doesn't follow the log.",
+        "description": "At most 1 MB: then the older half goes. A line that has a time says it first: what has none belongs to the line before.",
         "operationId": "orbLog",
         "parameters": [
           {
@@ -1794,18 +2623,44 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Only lines from after this: a time as in RFC 3339, or how long ago, like 2h.",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the last so many lines, 10000 at most.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "True keeps the answer open: it goes on with each line that is added, until the client goes.",
+            "in": "query",
+            "name": "follow",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/LogText"
+                  "type": "string"
                 }
               }
             },
-            "description": "Done."
+            "description": "Done. With follow=true it goes on, until the client goes."
           },
           "400": {
             "content": {
@@ -1956,6 +2811,174 @@
           "orbs"
         ],
         "x-cli": "orbs priority NAME high --for 30m"
+      }
+    },
+    "/v1/orbs/{name}/restart": {
+      "post": {
+        "description": "It keeps its name, priority and mark. One that is stopped is started.",
+        "operationId": "restartOrb",
+        "parameters": [
+          {
+            "description": "An orb. xyz is the same as orb-xyz.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Orb"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is no such orb, no log of it, or no such run."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not possible as things are now, such as an orb that is being made or a name that is taken."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The driver is off, so nobody knows if there is such an orb."
+          }
+        },
+        "summary": "Stop it and start it again.",
+        "tags": [
+          "orbs"
+        ],
+        "x-cli": "orbs restart NAME"
+      }
+    },
+    "/v1/orbs/{name}/ssh": {
+      "post": {
+        "description": "Starts it.",
+        "operationId": "sshOrb",
+        "parameters": [
+          {
+            "description": "An orb. xyz is the same as orb-xyz.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SSHTarget"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is no such orb, no log of it, or no such run."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not possible as things are now, such as an orb that is being made or a name that is taken."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The driver is off, so nobody knows if there is such an orb."
+          }
+        },
+        "summary": "Where and as whom to open SSH to it, with its host key as the daemon read it.",
+        "tags": [
+          "orbs"
+        ],
+        "x-cli": "orbs ssh NAME"
       }
     },
     "/v1/orbs/{name}/start": {
@@ -2205,7 +3228,7 @@
         "tags": [
           "orbs"
         ],
-        "x-cli": "orbs update NAME"
+        "x-cli": "orbs rebuild NAME"
       }
     },
     "/v1/pool": {
@@ -2244,7 +3267,83 @@
         "summary": "The cores and memory that orbs share, a few seconds old at most.",
         "tags": [
           "pool"
-        ]
+        ],
+        "x-cli": "orbs pool inspect"
+      },
+      "patch": {
+        "description": "Less applies within seconds. More does too, up to what the driver has: GET /v1/pool says what waits for a restart of it.",
+        "operationId": "changePool",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "cores": {
+                    "description": "What all orbs share. 0 is what suits the host.",
+                    "type": "integer"
+                  },
+                  "memory": {
+                    "description": "What all orbs share, in MiB. 0 is what suits the host.",
+                    "type": "integer"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Setting"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not possible as things are now, such as an orb that is being made or a name that is taken."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          }
+        },
+        "summary": "Change the size of the pool: the settings cores and memory of the driver that runs.",
+        "tags": [
+          "pool"
+        ],
+        "x-cli": "orbs pool set --cores 8"
       }
     },
     "/v1/prompt": {
@@ -2276,7 +3375,7 @@
         "tags": [
           "prompt"
         ],
-        "x-cli": "orbs prompt reset"
+        "x-cli": "orbs prompt unset"
       },
       "get": {
         "operationId": "getPrompt",
@@ -2306,7 +3405,7 @@
         "tags": [
           "prompt"
         ],
-        "x-cli": "orbs prompt show"
+        "x-cli": "orbs prompt get"
       },
       "put": {
         "operationId": "setPrompt",
@@ -2423,7 +3522,7 @@
         "tags": [
           "prompt"
         ],
-        "x-cli": "orbs prompt reset --for PROVIDER"
+        "x-cli": "orbs prompt unset --agent PROVIDER"
       },
       "get": {
         "operationId": "getAgentPrompt",
@@ -2479,7 +3578,7 @@
         "tags": [
           "prompt"
         ],
-        "x-cli": "orbs prompt show --for PROVIDER"
+        "x-cli": "orbs prompt get --agent PROVIDER"
       },
       "put": {
         "operationId": "setAgentPrompt",
@@ -2554,7 +3653,7 @@
         "tags": [
           "prompt"
         ],
-        "x-cli": "orbs prompt set FILE --for PROVIDER"
+        "x-cli": "orbs prompt set FILE --agent PROVIDER"
       }
     },
     "/v1/schema": {
@@ -2587,7 +3686,7 @@
         "tags": [
           "schema"
         ],
-        "x-cli": "orbs schema"
+        "x-cli": "orbs system schema"
       }
     },
     "/v1/sessions": {
@@ -2679,7 +3778,7 @@
         "tags": [
           "sessions"
         ],
-        "x-cli": "orbs api GET /v1/sessions"
+        "x-cli": "orbs session ls"
       }
     },
     "/v1/sessions/clone": {
@@ -2818,7 +3917,7 @@
         "tags": [
           "sessions"
         ],
-        "x-cli": "orbs clone NAME [NEW]"
+        "x-cli": "orbs session clone NAME [NEW]"
       }
     },
     "/v1/sessions/move": {
@@ -2953,7 +4052,71 @@
         "tags": [
           "sessions"
         ],
-        "x-cli": "orbs move NAME [NEW]"
+        "x-cli": "orbs session move NAME [NEW]"
+      }
+    },
+    "/v1/ssh": {
+      "get": {
+        "operationId": "getSSHConfig",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SshConfig"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          }
+        },
+        "summary": "The lines for ~/.ssh/config that make ssh, scp, rsync and editors reach all orbs by name.",
+        "tags": [
+          "orbs"
+        ],
+        "x-cli": "orbs ssh --config"
+      }
+    },
+    "/v1/system": {
+      "get": {
+        "operationId": "getSystem",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Info"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          }
+        },
+        "summary": "What the daemon says of itself.",
+        "tags": [
+          "system"
+        ],
+        "x-cli": "orbs system info"
       }
     }
   },

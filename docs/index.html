@@ -182,7 +182,7 @@ main { position: relative; }
 .hero, .story { max-width: 1200px; margin: 0 auto; padding-left: var(--edge-space); padding-right: var(--edge-space); }
 .landing { border-bottom: 1px solid var(--line); }
 .hero {
-  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px 56px; align-items: start;
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px 56px; align-items: start;
   padding-top: clamp(20px, 5vh, 56px); padding-bottom: 24px;
 }
 .say { min-width: 0; }
@@ -197,7 +197,7 @@ main { position: relative; }
 .install { max-width: 44rem; }
 .install .snippet { margin: 0; border-color: var(--water); border-width: 2px; }
 .install .snippet figcaption { display: none; }
-.install pre { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 18px; font-size: .75rem; user-select: all; }
+.install pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 34px 14px 12px; font-size: .7rem; user-select: all; }
 .systems { margin: 8px 0 0; color: var(--quiet); font-size: .875rem; }
 .more-links { margin: 10px 0 0; font-weight: 600; display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .more-links a:first-child { font-weight: 700; }
@@ -254,7 +254,7 @@ main { position: relative; }
 .fig .lanes.two .track::before { background: var(--link); opacity: .4; }
 .fig .lanes.two .lane + .lane::before { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--water) 50%, var(--deck)) 0 10px, transparent 10px 16px); }
 .fig .lanes.two .then + .lane::before { display: none; }
-.together { width: 100%; max-width: 30rem; }
+.together { min-width: 0; width: 100%; max-width: 30rem; }
 .strip { display: flex; overflow: hidden; background: var(--head); border: 1px solid var(--edge); border-radius: 7px 7px 0 0; }
 .strip span { padding: 11px 14px 9px; border-right: 1px dashed var(--edge); font: 600 .8125rem/1 var(--mono); color: var(--sign); white-space: nowrap; }
 .strip .on { background: var(--paper); color: var(--code); box-shadow: inset 0 3px var(--name); }
@@ -285,6 +285,8 @@ main { position: relative; }
   .beat { grid-template-columns: minmax(0, 1fr); padding-top: 24px; padding-bottom: 24px; }
   .fig { min-height: 0; padding: 14px; }
   .words p { font-size: 1.125rem; }
+  .fig { grid-template-columns: minmax(0, 1fr); }
+  .install pre { padding-top: 30px; }
 }
 
 /* Motion is the page's own: the lanes change by themselves only if allowed. */
@@ -408,7 +410,8 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <h1>Every coding agent gets a machine of its own. Yours stays yours.</h1>
 <p class="for">For people who run coding agents such as Claude Code and Codex on a Mac or a Linux server. Run many at once. Each works in an orb, a machine you throw away after.</p>
 <div class="install" id="get">
-<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">-fsSLO</i> https://raw.githubusercontent.com/alexeightsix/orbchestra/main/setup.sh <i class="p">&amp;&amp;</i> <i class="f">bash</i> setup.sh</span></code></pre></figure>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">-fsSLO</i> https://github.com/alexeightsix/orbchestra/raw/main/setup.sh</span>
+<span class="in"><i class="f">bash</i> setup.sh</span></code></pre></figure>
 </div>
 <p class="systems">Mac with Apple silicon, Ubuntu, Debian or Fedora. It shows its plan and asks first.</p>
 <p class="more-links"><a href="#install">Install</a> <span aria-hidden="true">·</span> <a href="#what">Docs</a> <span aria-hidden="true">·</span> <a href="https://github.com/alexeightsix/orbchestra">GitHub</a> <span aria-hidden="true">·</span> MIT licence</p>

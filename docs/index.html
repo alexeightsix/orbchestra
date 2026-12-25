@@ -1535,7 +1535,7 @@ orb<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="f"
 <p>It can't be read back.</p>
 <div class="tabs" data-set="call" data-label="How to call it">
 <section class="tab" id="put-key-curl" data-key="curl"><h4>curl</h4>
-<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> PUT http://orbs/v1/key <i class="a">-d</i> <i class="s">'{"tailscale_key": "tskey-auth-..."}'</i></span></code></pre></figure>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> <i class="a">-X</i> PUT http://orbs/v1/key <i class="a">-d</i> <i class="s">'{"tailscale_key": "tskey-auth-k1a2b3c4d5CNTRL-x9y8z7w6"}'</i></span></code></pre></figure>
 </section>
 <section class="tab" id="put-key-cli" data-key="cli"><h4>Command</h4>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> key</span></code></pre></figure>
@@ -1641,7 +1641,7 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 <section class="part"><h3 id="types"><a href="#types">Types</a></h3><div>
 <details class="call" id="type-amount" open><summary><span class="name">Amount</span> <span class="about"></span></summary>
 <div class="more">
-<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">}</i></code></pre></figure>
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>cores</dt><dd>Cores in use, on average since the last look.<small>number</small></dd>
 <dt>memory</dt><dd>MiB.<small>integer</small></dd>
@@ -1649,7 +1649,10 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 </div></details>
 <details class="call" id="type-argv" open><summary><span class="name">Argv</span> <span class="about"></span></summary>
 <div class="more">
-<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"argv"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i> <i class="a">"id"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">}</i></code></pre></figure>
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
+  <i class="a">"argv"</i><i class="p">:</i> <i class="p">[</i><i class="s">"ssh"</i><i class="p">,</i> <i class="s">"-t"</i><i class="p">,</i> <i class="s">"orb-fix-login"</i><i class="p">],</i>
+  <i class="a">"id"</i><i class="p">:</i> <i class="s">"3f9c1e5a-7c1d-4b0e-9a61-0c2d5e8b7a42"</i>
+<i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>argv</dt><dd>Run this yourself, with your own terminal or pipes.<small>list of string</small></dd>
 <dt>id</dt><dd>Of a command, to say later how it ended: <code>POST /v1/orbs/{name}/exec/{id}</code>.<small>string, can be left out</small></dd>
@@ -1658,14 +1661,14 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 <details class="call" id="type-caller" open><summary><span class="name">Caller</span> <span class="about"></span></summary>
 <div class="more">
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
-  <i class="a">"address"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"block"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"client"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"from"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"parents"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i>
-  <i class="a">"pid"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-  <i class="a">"program"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"user"</i><i class="p">:</i> <i class="s">"..."</i>
+  <i class="a">"address"</i><i class="p">:</i> <i class="s">"100.101.102.103"</i><i class="p">,</i>
+  <i class="a">"block"</i><i class="p">:</i> <i class="s">"orb-fix-login"</i><i class="p">,</i>
+  <i class="a">"client"</i><i class="p">:</i> <i class="s">"orbs"</i><i class="p">,</i>
+  <i class="a">"from"</i><i class="p">:</i> <i class="s">"macbook"</i><i class="p">,</i>
+  <i class="a">"parents"</i><i class="p">:</i> <i class="p">[</i><i class="s">"zsh"</i><i class="p">,</i> <i class="s">"tmux"</i><i class="p">],</i>
+  <i class="a">"pid"</i><i class="p">:</i> <i class="m">4242</i><i class="p">,</i>
+  <i class="a">"program"</i><i class="p">:</i> <i class="s">"/usr/bin/orbs"</i><i class="p">,</i>
+  <i class="a">"user"</i><i class="p">:</i> <i class="s">"alex"</i>
 <i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>address</dt><dd>Where its SSH session comes from. It says so itself, in the header Orbs-From.<small>string, can be left out</small></dd>
@@ -1681,31 +1684,31 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 <details class="call" id="type-logline" open><summary><span class="name">LogLine</span> <span class="about"></span></summary>
 <div class="more">
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
-  <i class="a">"time"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"ms"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"time"</i><i class="p">:</i> <i class="s">"2026-05-04T15:30:00Z"</i><i class="p">,</i>
+  <i class="a">"ms"</i><i class="p">:</i> <i class="m">412</i><i class="p">,</i>
   <i class="a">"by"</i><i class="p">:</i> <i class="p">{</i>
-    <i class="a">"address"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-    <i class="a">"block"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-    <i class="a">"client"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-    <i class="a">"from"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-    <i class="a">"parents"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i>
-    <i class="a">"pid"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-    <i class="a">"program"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-    <i class="a">"user"</i><i class="p">:</i> <i class="s">"..."</i>
+    <i class="a">"address"</i><i class="p">:</i> <i class="s">"100.101.102.103"</i><i class="p">,</i>
+    <i class="a">"block"</i><i class="p">:</i> <i class="s">"orb-fix-login"</i><i class="p">,</i>
+    <i class="a">"client"</i><i class="p">:</i> <i class="s">"orbs"</i><i class="p">,</i>
+    <i class="a">"from"</i><i class="p">:</i> <i class="s">"macbook"</i><i class="p">,</i>
+    <i class="a">"parents"</i><i class="p">:</i> <i class="p">[</i><i class="s">"zsh"</i><i class="p">,</i> <i class="s">"tmux"</i><i class="p">],</i>
+    <i class="a">"pid"</i><i class="p">:</i> <i class="m">4242</i><i class="p">,</i>
+    <i class="a">"program"</i><i class="p">:</i> <i class="s">"/usr/bin/orbs"</i><i class="p">,</i>
+    <i class="a">"user"</i><i class="p">:</i> <i class="s">"alex"</i>
   <i class="p">},</i>
   <i class="a">"code"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-  <i class="a">"command"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i>
-  <i class="a">"error"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"job"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"method"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"command"</i><i class="p">:</i> <i class="p">[</i><i class="s">"uname"</i><i class="p">,</i> <i class="s">"-a"</i><i class="p">],</i>
+  <i class="a">"error"</i><i class="p">:</i> <i class="s">"the build failed"</i><i class="p">,</i>
+  <i class="a">"job"</i><i class="p">:</i> <i class="s">"7f3a9c2e"</i><i class="p">,</i>
+  <i class="a">"method"</i><i class="p">:</i> <i class="s">"POST"</i><i class="p">,</i>
   <i class="a">"new"</i><i class="p">:</i> <i class="k">null</i><i class="p">,</i>
   <i class="a">"old"</i><i class="p">:</i> <i class="k">null</i><i class="p">,</i>
-  <i class="a">"operation"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"orb"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"params"</i><i class="p">:</i> <i class="p">{</i><i class="a">"orb-fix-login"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">},</i>
-  <i class="a">"path"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"setting"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"status"</i><i class="p">:</i> <i class="m">0</i>
+  <i class="a">"operation"</i><i class="p">:</i> <i class="s">"runInOrb"</i><i class="p">,</i>
+  <i class="a">"orb"</i><i class="p">:</i> <i class="s">"orb-fix-login"</i><i class="p">,</i>
+  <i class="a">"params"</i><i class="p">:</i> <i class="p">{</i><i class="a">"priority"</i><i class="p">:</i> <i class="s">"high"</i><i class="p">,</i> <i class="a">"for"</i><i class="p">:</i> <i class="s">"30m"</i><i class="p">},</i>
+  <i class="a">"path"</i><i class="p">:</i> <i class="s">"/v1/orbs/orb-fix-login/run"</i><i class="p">,</i>
+  <i class="a">"setting"</i><i class="p">:</i> <i class="s">"orbstack.cpu"</i><i class="p">,</i>
+  <i class="a">"status"</i><i class="p">:</i> <i class="m">200</i>
 <i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>time</dt><dd>When it began.<small>string</small></dd>
@@ -1728,14 +1731,14 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 </div></details>
 <details class="call" id="type-logtext" open><summary><span class="name">LogText</span> <span class="about"></span></summary>
 <div class="more">
-<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"log"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">}</i></code></pre></figure>
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"log"</i><i class="p">:</i> <i class="s">"building the machine\nready"</i><i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>log</dt><dd>All of it, as text. At most 1 MB: then the older half goes.<small>string</small></dd>
 </dl>
 </div></details>
 <details class="call" id="type-newname" open><summary><span class="name">NewName</span> <span class="about"></span></summary>
 <div class="more">
-<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"name"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">}</i></code></pre></figure>
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"name"</i><i class="p">:</i> <i class="s">"orb-fix-login"</i><i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>name</dt><dd>With the orb- in front.<small>string</small></dd>
 </dl>
@@ -1743,19 +1746,19 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 <details class="call" id="type-orb" open><summary><span class="name">Orb</span> <span class="about"></span></summary>
 <div class="more">
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
-  <i class="a">"id"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"name"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"id"</i><i class="p">:</i> <i class="s">"3f9c1e5a-7c1d-4b0e-9a61-0c2d5e8b7a42"</i><i class="p">,</i>
+  <i class="a">"name"</i><i class="p">:</i> <i class="s">"orb-fix-login"</i><i class="p">,</i>
   <i class="a">"state"</i><i class="p">:</i> <i class="s">"running"</i><i class="p">,</i>
-  <i class="a">"url"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"error"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"priority"</i><i class="p">:</i> <i class="s">"low"</i><i class="p">,</i>
+  <i class="a">"url"</i><i class="p">:</i> <i class="s">"https://login.tailscale.com/a/abc123"</i><i class="p">,</i>
+  <i class="a">"error"</i><i class="p">:</i> <i class="s">"the build failed"</i><i class="p">,</i>
+  <i class="a">"priority"</i><i class="p">:</i> <i class="s">"normal"</i><i class="p">,</i>
   <i class="a">"priority_left"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-  <i class="a">"gc_left"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"gc_left"</i><i class="p">:</i> <i class="m">7200</i><i class="p">,</i>
   <i class="a">"notified"</i><i class="p">:</i> <i class="k">false</i><i class="p">,</i>
-  <i class="a">"gc_at"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"job"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"log"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i>
-  <i class="a">"priority_until"</i><i class="p">:</i> <i class="s">"..."</i>
+  <i class="a">"gc_at"</i><i class="p">:</i> <i class="s">"2026-05-04T17:30:00Z"</i><i class="p">,</i>
+  <i class="a">"job"</i><i class="p">:</i> <i class="s">"7f3a9c2e"</i><i class="p">,</i>
+  <i class="a">"log"</i><i class="p">:</i> <i class="p">[</i><i class="s">"building the machine"</i><i class="p">],</i>
+  <i class="a">"priority_until"</i><i class="p">:</i> <i class="s">"2026-05-04T16:00:00Z"</i>
 <i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>id</dt><dd>Stays the same when it is renamed. Empty until it exists.<small>string</small></dd>
@@ -1776,27 +1779,27 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 <details class="call" id="type-pool" open><summary><span class="name">Pool</span> <span class="about"></span></summary>
 <div class="more">
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
-  <i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-  <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-  <i class="a">"busy"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i>
+  <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">,</i>
+  <i class="a">"busy"</i><i class="p">:</i> <i class="s">"Xcode"</i><i class="p">,</i>
   <i class="a">"machines"</i><i class="p">:</i> <i class="p">{</i>
     <i class="a">"orb-fix-login"</i><i class="p">:</i> <i class="p">{</i>
-      <i class="a">"cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i>
-      <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-      <i class="a">"max_cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i>
-      <i class="a">"max_memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-      <i class="a">"priority"</i><i class="p">:</i> <i class="s">"low"</i><i class="p">,</i>
+      <i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i>
+      <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">,</i>
+      <i class="a">"max_cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i>
+      <i class="a">"max_memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">,</i>
+      <i class="a">"priority"</i><i class="p">:</i> <i class="s">"normal"</i><i class="p">,</i>
       <i class="a">"priority_left"</i><i class="p">:</i> <i class="m">0</i>
     <i class="p">}</i>
   <i class="p">},</i>
-  <i class="a">"configured"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
-  <i class="a">"actual"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
-  <i class="a">"waiting"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"host"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
-  <i class="a">"others"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
-  <i class="a">"free"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">},</i>
-  <i class="a">"busy_app"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"busy_cpu"</i><i class="p">:</i> <i class="m">0</i>
+  <i class="a">"configured"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">},</i>
+  <i class="a">"actual"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">},</i>
+  <i class="a">"waiting"</i><i class="p">:</i> <i class="s">"OrbStack has 8 cores and 16384 MiB. It gets 10 and 20480 when it restarts: orbctl stop."</i><i class="p">,</i>
+  <i class="a">"host"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">},</i>
+  <i class="a">"others"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">},</i>
+  <i class="a">"free"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">},</i>
+  <i class="a">"busy_app"</i><i class="p">:</i> <i class="s">"Xcode"</i><i class="p">,</i>
+  <i class="a">"busy_cpu"</i><i class="p">:</i> <i class="m">2</i>
 <i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>cores</dt><dd>What is shared now.<small>integer</small></dd>
@@ -1816,9 +1819,9 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 <details class="call" id="type-prompt" open><summary><span class="name">Prompt</span> <span class="about"></span></summary>
 <div class="more">
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
-  <i class="a">"text"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"text"</i><i class="p">:</i> <i class="s">"Be brief."</i><i class="p">,</i>
   <i class="a">"default"</i><i class="p">:</i> <i class="k">false</i><i class="p">,</i>
-  <i class="a">"providers"</i><i class="p">:</i> <i class="p">[{</i><i class="a">"name"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i> <i class="a">"set"</i><i class="p">:</i> <i class="k">false</i><i class="p">}]</i>
+  <i class="a">"providers"</i><i class="p">:</i> <i class="p">[{</i><i class="a">"name"</i><i class="p">:</i> <i class="s">"claude"</i><i class="p">,</i> <i class="a">"set"</i><i class="p">:</i> <i class="k">false</i><i class="p">}]</i>
 <i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>text</dt><dd>What is in effect. Empty if there is none.<small>string</small></dd>
@@ -1828,7 +1831,7 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 </div></details>
 <details class="call" id="type-provider" open><summary><span class="name">Provider</span> <span class="about"></span></summary>
 <div class="more">
-<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"name"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i> <i class="a">"set"</i><i class="p">:</i> <i class="k">false</i><i class="p">}</i></code></pre></figure>
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"name"</i><i class="p">:</i> <i class="s">"orb-fix-login"</i><i class="p">,</i> <i class="a">"set"</i><i class="p">:</i> <i class="k">true</i><i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>name</dt><dd>claude, codex or opencode.<small>string</small></dd>
 <dt>set</dt><dd>It has a prompt of its own.<small>boolean</small></dd>
@@ -1837,16 +1840,16 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 <details class="call" id="type-setting" open><summary><span class="name">Setting</span> <span class="about"></span></summary>
 <div class="more">
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
-  <i class="a">"key"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"type"</i><i class="p">:</i> <i class="s">"string"</i><i class="p">,</i>
-  <i class="a">"value"</i><i class="p">:</i> <i class="k">null</i><i class="p">,</i>
-  <i class="a">"default"</i><i class="p">:</i> <i class="k">null</i><i class="p">,</i>
-  <i class="a">"set"</i><i class="p">:</i> <i class="k">false</i><i class="p">,</i>
-  <i class="a">"description"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
-  <i class="a">"choices"</i><i class="p">:</i> <i class="p">[</i><i class="s">"..."</i><i class="p">],</i>
-  <i class="a">"max"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-  <i class="a">"min"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-  <i class="a">"zero"</i><i class="p">:</i> <i class="s">"..."</i>
+  <i class="a">"key"</i><i class="p">:</i> <i class="s">"orbstack.cpu"</i><i class="p">,</i>
+  <i class="a">"type"</i><i class="p">:</i> <i class="s">"int"</i><i class="p">,</i>
+  <i class="a">"value"</i><i class="p">:</i> <i class="m">8</i><i class="p">,</i>
+  <i class="a">"default"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"set"</i><i class="p">:</i> <i class="k">true</i><i class="p">,</i>
+  <i class="a">"description"</i><i class="p">:</i> <i class="s">"Cores for all orbs."</i><i class="p">,</i>
+  <i class="a">"choices"</i><i class="p">:</i> <i class="p">[</i><i class="s">"low"</i><i class="p">,</i> <i class="s">"normal"</i><i class="p">,</i> <i class="s">"high"</i><i class="p">],</i>
+  <i class="a">"max"</i><i class="p">:</i> <i class="m">64</i><i class="p">,</i>
+  <i class="a">"min"</i><i class="p">:</i> <i class="m">1</i><i class="p">,</i>
+  <i class="a">"zero"</i><i class="p">:</i> <i class="s">"all"</i>
 <i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>key</dt><dd>As in config.toml, with dots: orbstack.cpu<small>string</small></dd>
@@ -1863,7 +1866,7 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 </div></details>
 <details class="call" id="type-size" open><summary><span class="name">Size</span> <span class="about"></span></summary>
 <div class="more">
-<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">}</i></code></pre></figure>
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>cores</dt><dd>Whole cores.<small>integer</small></dd>
 <dt>memory</dt><dd>MiB.<small>integer</small></dd>
@@ -1872,11 +1875,11 @@ lines<i class="p">,</i> err <i class="p">:=</i> orbs<i class="p">.</i><i class="
 <details class="call" id="type-usage" open><summary><span class="name">Usage</span> <span class="about"></span></summary>
 <div class="more">
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
-  <i class="a">"cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i>
-  <i class="a">"memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-  <i class="a">"max_cores"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i>
-  <i class="a">"max_memory"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
-  <i class="a">"priority"</i><i class="p">:</i> <i class="s">"low"</i><i class="p">,</i>
+  <i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i>
+  <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">,</i>
+  <i class="a">"max_cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i>
+  <i class="a">"max_memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">,</i>
+  <i class="a">"priority"</i><i class="p">:</i> <i class="s">"normal"</i><i class="p">,</i>
   <i class="a">"priority_left"</i><i class="p">:</i> <i class="m">0</i>
 <i class="p">}</i></code></pre></figure>
 <dl class="keys">

@@ -1,8 +1,8 @@
 # Orbchestra
 
-Orbchestra runs coding agents in orbs: disposable NixOS machines, in OrbStack on a Mac or Incus
-on Linux. You describe one machine, every orb is a copy of it, and all of them share one pool of
-CPU and memory. The command is `orbs`.
+Every coding agent gets a machine of its own, and yours stays yours. Orbchestra makes each one an orb: a disposable NixOS
+machine for a task, in OrbStack on a Mac or Incus on Linux, made in seconds from one description and thrown away after.
+All orbs share one pool of CPU and memory. The command is `orbs`.
 
 **[Documentation](https://alexeightsix.github.io/orbchestra/)**
 

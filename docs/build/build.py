@@ -200,7 +200,7 @@ spec = Path(os.environ.get("ORBS_SPEC", docs.parent / "client/openapi.json")).re
 api = Docs(json.loads(spec), "".join(f.read_text() for f in sorted((docs.parent / "client").glob("*.go"))))
 write(docs / "openapi.json", spec)
 check_contrast((build / "code.css").read_text())
-make(build / "page.html", docs / "index.html", [build / "page.css", build / "code.css", build / "tabs.css"], ["page.js", "code.js", "tabs.js", "orb.js"], "")
+make(build / "page.html", docs / "index.html", [build / "page.css", build / "landing.css", build / "code.css", build / "tabs.css"], ["page.js", "code.js", "tabs.js", "landing.js", "orb.js"], "")
 readme()
 article = docs / "blog/source/article.html"
 if article.exists():

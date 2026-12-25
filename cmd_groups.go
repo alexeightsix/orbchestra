@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -200,12 +201,17 @@ func baseBuildCommand() *cobra.Command {
 			if err := call("POST", "/v1/base/build", map[string]bool{"force": force}, &b); err != nil {
 				return err
 			}
+			ctx, stop := context.WithCancel(context.Background())
 			ended := make(chan struct{})
-			go func() { // the log follows until the base is done
+			go func() {
 				defer close(ended)
-				copyTo(os.Stderr, "/v1/base/logs?follow=true&since="+url.QueryEscape(begun.Format(time.RFC3339)))
+				followBaseLog(ctx, begun)
 			}()
-			defer func() { <-ended }()
+			defer func() { // a followed log has no end, and its last lines may still come
+				time.Sleep(time.Second)
+				stop()
+				<-ended
+			}()
 			for b.State == "building" || time.Since(begun) < 2*time.Second {
 				time.Sleep(500 * time.Millisecond)
 				var err error
@@ -222,6 +228,23 @@ func baseBuildCommand() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "Apply it also when the base is up to date")
 	return cmd
+}
+
+// followBaseLog shows what is added to the log of the base, until ctx ends. The first build
+// makes that log, so it may not be there yet.
+func followBaseLog(ctx context.Context, since time.Time) {
+	for ctx.Err() == nil {
+		res, err := openUntil(ctx, "GET", "/v1/base/logs?follow=true&since="+url.QueryEscape(since.Format(time.RFC3339)), nil)
+		if err == nil {
+			io.Copy(os.Stderr, res.Body)
+			res.Body.Close()
+			return
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
 }
 
 func baseRmCommand() *cobra.Command {

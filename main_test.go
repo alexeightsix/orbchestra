@@ -306,6 +306,17 @@ func TestSettingsAndBase(t *testing.T) {
 		t.Errorf("base ls: %q", got)
 	}
 	os.WriteFile(filepath.Join(os.Getenv("HOME"), ".local/state/orbs/base-id"), []byte("5"), 0o600) // as if orbs made it
+	// Without a flake it fails. What matters: it ends, though the log that it follows doesn't.
+	built := make(chan error, 1)
+	go func() { _, err := orbs(t, "", "base", "build", "--force"); built <- err }()
+	select {
+	case err := <-built:
+		if err == nil {
+			t.Error("base build without a flake worked")
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("base build doesn't end")
+	}
 	if got := mustOrbs(t, "base", "rm"); got != "nixos-base\n" {
 		t.Errorf("base rm: %q", got)
 	}

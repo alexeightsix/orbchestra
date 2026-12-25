@@ -36,6 +36,11 @@ var client = http.Client{Transport: &http.Transport{
 // open sends a request and returns the answer, for the caller to read and close. An answer
 // that says no becomes an error.
 func open(method, path string, body any) (*http.Response, error) {
+	return openUntil(context.Background(), method, path, body)
+}
+
+// openUntil is open for an answer that has no end of its own: it ends with ctx.
+func openUntil(ctx context.Context, method, path string, body any) (*http.Response, error) {
 	var data io.Reader
 	if body != nil {
 		text, err := json.Marshal(body)
@@ -44,7 +49,7 @@ func open(method, path string, body any) (*http.Response, error) {
 		}
 		data = bytes.NewReader(text)
 	}
-	req, err := http.NewRequest(method, "http://orbs"+path, data)
+	req, err := http.NewRequestWithContext(ctx, method, "http://orbs"+path, data)
 	if err != nil {
 		return nil, err
 	}

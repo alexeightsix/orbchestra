@@ -241,3 +241,18 @@ func TestNewFolder(t *testing.T) {
 		}
 	}
 }
+
+// Nothing is made for an orb that has no session.
+func TestNoSession(t *testing.T) {
+	s := newSessionTest(t, "orb-empty")
+	_, err := s.r.Transfer(Source{From: "orb-empty"}, "", NewOrb{}, 1, false)
+	if known, ok := err.(Error); !ok || known.Status != 404 || !strings.Contains(known.Message, "orb-empty has no coding session") {
+		t.Errorf("got %v", err)
+	}
+	if len(s.r.jobs) != 0 {
+		t.Error("an orb was made")
+	}
+	if _, err := s.r.Transfer(Source{From: "orb-empty"}, "", NewOrb{}, 1, true); err == nil {
+		t.Error("a move without a session worked")
+	}
+}

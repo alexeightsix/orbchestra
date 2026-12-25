@@ -3,6 +3,7 @@
 -- what ends it. Renaming a tab renames its orb, and the other way round.
 -- This is the only thing that opens the tabs, and it does one thing at a time, so there
 -- is never a second one. Run it once.
+-- It also runs the hooks in orbs-hooks.lua, see hooks.lua.
 local orbs = "@orbs@"
 local session = "Orbs" -- also in orbs.lua and open
 local every = 2 -- seconds
@@ -92,9 +93,7 @@ local function rename(name, new)
   return name -- not a name an orb can have, or taken
 end
 
-local function sync()
-  local found = list()
-  if not found then return end
+local function keep_tabs(found)
   local id, tabs, err = look()
   if err then return log("session " .. session, err) end
 
@@ -129,6 +128,15 @@ local function sync()
     out:write(text)
     out:close()
   end
+end
+
+local hooks = dofile(here .. "hooks.lua")(orbs, log)
+
+local function sync()
+  local found = list()
+  if not found then return end
+  keep_tabs(found)
+  hooks(found)
 end
 
 sync()

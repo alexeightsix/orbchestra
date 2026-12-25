@@ -230,8 +230,9 @@ end
 session_action("move", "Move Session", "transfer host stop")
 session_action("clone", "Clone Session", "copy fork duplicate")
 
--- Opens `orbs ...` in a floating panel over the current window, or closes it.
-local function panel(ctx, label, bounds, ...)
+-- Opens a program in a floating panel over the current window, or closes it. start is a
+-- shell script for it, which gets the program as $0 and what follows as $@.
+local function float(ctx, label, bounds, start, program, ...)
   local view, err = rex.session.view{}
   if not view then error(err, 0) end
   for _, w in ipairs(view.windows or {}) do
@@ -244,12 +245,6 @@ local function panel(ctx, label, bounds, ...)
       end
     end
   end
-  run(ctx, "list") -- says why, if there are no orbs to show here
-  -- Enter in the full UI goes to the orb's tab. The script for it is in the package,
-  -- next to the orbs of the machine this runs on.
-  local start = [[bin=$(readlink -f "$(command -v "$0")")
-export ORBS_OPEN="${bin%/bin/*}/share/orbs/rex/open"
-"$0" "$@" || { echo "Press Enter to close."; read -r _; }]]
   local ok
   ok, err = rex.session.new_layer{
     bounds = bounds,
@@ -257,10 +252,22 @@ export ORBS_OPEN="${bin%/bin/*}/share/orbs/rex/open"
     layout = { block = {
       flavor = "com.superlogical.terminal.shell",
       label = label,
-      options = { command = { "sh", "-c", start, ctx.server and "orbs" or orbs, ... } },
+      options = { command = { "sh", "-c", start, program, ... } },
     } },
   }
   if not ok then error(err, 0) end
+end
+
+-- Enter in the full UI goes to the orb's tab. The script for it is in the package, next
+-- to the orbs of the machine this runs on.
+local open_orbs = [[bin=$(readlink -f "$(command -v "$0")")
+export ORBS_OPEN="${bin%/bin/*}/share/orbs/rex/open"
+"$0" "$@" || { echo "Press Enter to close."; read -r _; }]]
+
+-- Opens `orbs ...` in a floating panel.
+local function panel(ctx, label, bounds, ...)
+  run(ctx, "list") -- says why, if there are no orbs to show here
+  float(ctx, label, bounds, open_orbs, ctx.server and "orbs" or orbs, ...)
 end
 
 local large = { 0.05, 0.05, 0.9, 0.9 }
@@ -295,6 +302,18 @@ action("orb_prompt", "Orb Prompt…", "base instructions claude codex agent", fu
   elseif what == "edit" then
     panel(ctx, "Orb Prompt", large, "prompt", "edit")
   end
+end)
+
+-- The hooks are read by watch.lua, which runs where the orbs are, and so is this file.
+-- The example comes from the package that holds the orbs command.
+local edit_hooks = [[bin=$(readlink -f "$(command -v "$0")")
+file="${XDG_CONFIG_HOME:-$HOME/.config}/rex/orbs-hooks.lua"
+mkdir -p "$(dirname "$file")"
+[ -e "$file" ] || cat "${bin%/bin/*}/share/orbs/rex/hooks-example.lua" > "$file"
+eval "${VISUAL:-${EDITOR:-vi}} \"\$file\""]]
+
+action("orb_hooks", "Edit Orb Hooks…", "lua events ready failed notify sound", function(ctx)
+  float(ctx, "Orb Hooks", large, edit_hooks, ctx.server and "orbs" or orbs)
 end)
 
 local function show(value)

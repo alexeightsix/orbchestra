@@ -2338,6 +2338,7 @@ this machine is deleted when the ticket is closed.
 <dt>Clone Session…</dt><dd>The same, and the original keeps working.</dd>
 <dt>Orb Settings…</dt><dd>Changes a <a href="#config">setting</a>.</dd>
 <dt>Orb Prompt…</dt><dd>Edits what <a href="#prompt">agents in orbs are told</a>: everyone, or one agent.</dd>
+<dt>Edit Orb Hooks…</dt><dd>Opens the file of your <a href="#rexhooks">hooks</a> in a floating editor, with an example if there is none. The same again closes it.</dd>
 <dt>Tell Agent About Orbs</dt><dd>Sends a line about orbs to the agent in the focused pane. <a href="#byblock">More</a>.</dd>
 </dl>
 <p>Renaming a tab renames its orb, and the other way round. A tab you close comes back with its shell still going. Stopping or destroying the orb is what ends it.</p>
@@ -2373,11 +2374,48 @@ this machine is deleted when the ticket is closed.
 </ol>
 <p>The host can be a Tailscale name. Rex for iOS uses the <code class="whole">init.lua</code> of the host, so there is nothing to install there.</p>
 </div></section>
+<section class="part"><h3 id="rexhooks"><a href="#rexhooks">Hooks</a></h3><div>
+<p>Your own Lua runs when something happens to an orb. Put it in <code class="whole">~/.config/rex/orbs-hooks.lua</code>, or open it with <strong>Edit Orb Hooks…</strong>. <code class="whole">rex/watch.lua</code> reads it, so it works where that runs. Without the file nothing happens. The file is read again when it changes. If it has an error, the old hooks stay, and the error is in the log of the plugin.</p>
+<figure class="snippet"><figcaption class="file">~/.config/rex/orbs-hooks.lua</figcaption><pre><code><i class="k">local</i> <i class="a">orbs</i> <i class="p">=</i> <i class="p">...</i>
+
+orbs<i class="p">.</i><i class="f">on</i><i class="p">(</i><i class="s">"</i><i class="s">ready</i><i class="s">"</i><i class="p">,</i> <i class="k">function</i><i class="p">(</i>orb<i class="p">)</i>
+  orb<i class="p">:</i><i class="f">tell</i><i class="p">(</i><i class="s">"</i><i class="s">Run the tests in ~/app, and fix what fails.</i><i class="s">"</i><i class="p">)</i>
+<i class="k">end</i><i class="p">)</i>
+
+orbs<i class="p">.</i><i class="f">on</i><i class="p">(</i><i class="s">"</i><i class="s">failed</i><i class="s">"</i><i class="p">,</i> <i class="k">function</i><i class="p">(</i>orb<i class="p">,</i> reason<i class="p">)</i>
+  rex<i class="p">.</i><i class="f">exec</i><i class="p">({</i> <i class="s">"</i><i class="s">afplay</i><i class="s">"</i><i class="p">,</i> <i class="s">"</i><i class="s">/System/Library/Sounds/Basso.aiff</i><i class="s">"</i> <i class="p">})</i>
+<i class="k">end</i><i class="p">)</i></code></pre></figure>
+<div class="wide" tabindex="0" role="region" aria-label="Events of hooks"><table>
+<thead><tr><th scope="col">Event</th><th scope="col">When</th><th scope="col">After the orb, it gets</th></tr></thead>
+<tbody>
+<tr><td>creating</td><td>Someone asked for a new orb.</td><td></td></tr>
+<tr><td>ready</td><td>It was made, and can be used.</td><td></td></tr>
+<tr><td>failed</td><td>Making or updating it failed.</td><td>Why.</td></tr>
+<tr><td>login</td><td>It needs its Tailscale link to be opened.</td><td></td></tr>
+<tr><td>started</td><td>It was started, or woken by a shell or a command.</td><td></td></tr>
+<tr><td>stopped</td><td>It was stopped.</td><td></td></tr>
+<tr><td>renamed</td><td>It has a new name.</td><td>The old name.</td></tr>
+<tr><td>updated</td><td>An update of it ended well.</td><td></td></tr>
+<tr><td>destroyed</td><td>It is gone, by hand or after its time.</td><td></td></tr>
+<tr><td>marked</td><td>It will be <a href="#later">destroyed later</a>.</td><td>After how long, if it was said.</td></tr>
+<tr><td>kept</td><td>That mark was taken away.</td><td></td></tr>
+<tr><td>priority</td><td>Its <a href="#priority">priority</a> was set, or its time ran out.</td><td>The priority now.</td></tr>
+<tr><td>any</td><td>Each of these.</td><td>The event comes first, then the orb and the rest.</td></tr>
+</tbody></table></div>
+<p>The orb is a table, as <code class="whole">orbs list --json</code> has it: <code class="whole">name</code>, <code class="whole">state</code>, <code class="whole">id</code> and so on. For an orb that is gone it is what was known at the last look. Two helpers: <code class="whole">orb:run(...)</code> runs a command in it and answers as <code class="whole">rex.exec</code> does, and <code class="whole">orb:tell(text)</code> gives the agent in it a task, with <code class="whole">claude -p</code>, and does not wait. Everything else of <a href="https://www.superlogical.com/rex/docs/reference/lua">Rex’s Lua</a> works, such as <code class="whole">rex.exec</code> and <code class="whole">rex.call</code>.</p>
+<ul>
+<li>A hook comes <em>after</em> the event. It can’t refuse a step or change it.</li>
+<li>Each is told once, also when several come between two looks, such as a stop and a start. After a restart of the watcher, nothing old is told again, and nothing for orbs that were already there.</li>
+<li>A hook that fails is written to the log of the plugin, with the event, the orb and the line. The others still run.</li>
+<li>Hooks run one after another in the watcher, which has no other work meanwhile: the tabs wait. What a hook runs or sleeps is ended after 20 seconds. A loop in Lua itself can’t be ended, so don’t write one.</li>
+</ul>
+</div></section>
 <section class="part"><h3 id="client"><a href="#client">As an example client</a></h3><div>
 <p>The plugin uses only the <code class="whole">orbs</code> command and the <a href="#api">API</a>. It is a good start for a plugin for another program.</p>
 <dl class="keys">
 <dt>rex/orbs.lua</dt><dd>The palette actions. They call the API with <code class="whole">orbs api</code>.</dd>
 <dt>rex/watch.lua</dt><dd>Compares <code class="whole">orbs list --json</code> with the tabs every two seconds, and opens what is missing. It knows an orb by its <code class="whole">id</code>, so it notices a rename.</dd>
+<dt>rex/hooks.lua</dt><dd>The <a href="#rexhooks">hooks</a>. watch.lua calls it after each look. It finds the events in the <a href="#who">log of the API</a>, which has each step once and in order.</dd>
 <dt>rex/tab</dt><dd>What runs in a tab. It shows how making the orb goes, then becomes <code class="whole">orbs shell</code>.</dd>
 <dt>rex/block.lua</dt><dd>The <a href="#byblock">block for agents</a>.</dd>
 <dt>rex/open</dt><dd>Goes to an orb’s tab from the panel. It is the <code class="whole">ORBS_OPEN</code> program.</dd>

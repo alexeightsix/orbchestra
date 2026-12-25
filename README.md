@@ -101,8 +101,8 @@ With the plugin for [Rex](https://www.superlogical.com/rex) you get:
 
 - A tab for each orb. It appears and goes away by itself, and follows renames.
 - In the command palette: **New Orb…**, **Go to Orb…**, **Destroy Orb…**,
-  **Destroy Orb Later…**, **Move Session…**, **Clone Session…**, **Orb Priority…**, **Orbs…**, **Orb Usage**, **Orb Prompt…**,
-  **Orb Settings…** and **Tell Agent About Orbs**.
+  **Destroy Orb Later…**, **Move Session…**, **Clone Session…**, **Orb Priority…**, **Orbs…**,
+  **Orb Usage**, **Orb Prompt…**, **Orb Settings…**, **Edit Orb Hooks…** and **Tell Agent About Orbs**.
 - A [block for agents](https://alexeightsix.github.io/orbchestra/#byblock) (Rex 1.1 or newer).
 - The orbs of [another computer](https://alexeightsix.github.io/orbchestra/#rexremote), in a Rex
   session on it (Rex 1.1 or newer).
@@ -133,6 +133,43 @@ Keep this running, only once, beside `orbs serve`:
 ```sh
 rex do ~/.nix-profile/share/orbs/rex/watch.lua --all
 ```
+
+**Hooks** (optional). Your own Lua runs when something happens to an orb. Open
+`~/.config/rex/orbs-hooks.lua` with **Edit Orb Hooks…** in the palette, and save it: it is read again
+by itself. Without the file nothing happens.
+
+```lua
+local orbs = ...
+
+orbs.on("ready", function(orb)
+  orb:tell("Run the tests in ~/app, and fix what fails.")
+end)
+
+orbs.on("failed", function(orb, reason)
+  rex.exec({ "afplay", "/System/Library/Sounds/Basso.aiff" })
+end)
+```
+
+| Event | When | Also gets |
+| --- | --- | --- |
+| `creating` | Someone asked for a new orb. | |
+| `ready` | It was made, and can be used. | |
+| `failed` | Making or updating it failed. | Why. |
+| `login` | It needs its Tailscale link to be opened. | |
+| `started` | It was started, or woken by a shell or a command. | |
+| `stopped` | It was stopped. | |
+| `renamed` | It has a new name. | The old name. |
+| `updated` | An update of it ended well. | |
+| `destroyed` | It is gone, by hand or after its time. | |
+| `marked` | It will be destroyed later. | After how long, if it was said. |
+| `kept` | That mark was taken away. | |
+| `priority` | Its priority was set, or its time ran out. | The priority now. |
+| `any` | Each of these. | The event comes first. |
+
+A hook comes after the event: it can't refuse a step. It gets the orb as `orbs list --json` has it.
+`orb:run(...)` runs a command in it, and `orb:tell(text)` gives the agent in it a task. All of Rex's
+Lua works. A hook that fails is in the log of the plugin, and the others still run. What a hook runs
+or sleeps is ended after 20 seconds, but a loop in Lua itself can't be.
 
 **Let agents in orbs use the host's Rex** (optional). This is plain SSH that you set up:
 

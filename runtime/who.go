@@ -79,12 +79,19 @@ func callerOf(pid int) (c Caller) {
 	return c
 }
 
+var userNames sync.Map // by number
+
+// userName is cached: a lookup reads /etc/passwd, and the callers are few.
 func userName(uid int) string {
-	id := strconv.Itoa(uid)
-	if u, err := user.LookupId(id); err == nil {
-		return u.Username
+	if name, ok := userNames.Load(uid); ok {
+		return name.(string)
 	}
-	return id
+	name := strconv.Itoa(uid)
+	if u, err := user.LookupId(name); err == nil {
+		name = u.Username
+	}
+	userNames.Store(uid, name)
+	return name
 }
 
 // itself is the caller of what the daemon does on its own.

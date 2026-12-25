@@ -130,7 +130,8 @@ func (r *Runtime) writeLine(l LogLine) {
 }
 
 func appendRotated(path string, line []byte) error {
-	if info, err := os.Stat(path); err == nil && info.Size() > 0 {
+	// The smallest size that the settings allow is 1 MB: below that they needn't be read.
+	if info, err := os.Stat(path); err == nil && info.Size()+int64(len(line)) > 1<<20 {
 		config, err := LoadConfig()
 		if err != nil {
 			config = defaults() // a mistake in the file must not stop the log
@@ -243,30 +244,66 @@ func (r *Runtime) APILog(f logFilter) ([]LogLine, error) {
 func newest(path string, f logFilter) ([]LogLine, error) {
 	found := []LogLine{}
 	for i := 0; ; i++ {
-		data, err := os.ReadFile(numbered(path, i))
+		file, err := os.Open(numbered(path, i))
 		if errors.Is(err, fs.ErrNotExist) {
 			return found, nil
 		} else if err != nil {
 			return found, err
 		}
-		for len(data) > 0 {
-			data = bytes.TrimRight(data, "\n")
-			from := bytes.LastIndexByte(data, '\n') + 1
+		done := false
+		err = eachLineBackwards(file, func(line []byte) bool {
 			var l LogLine
-			if err := json.Unmarshal(data[from:], &l); err == nil {
-				// Lines are in the order in which things ended, give or take a moment.
-				if l.end().Before(f.since.Add(-time.Minute)) {
-					return found, nil
-				}
-				if f.wants(l) && !l.end().Before(f.since) {
-					if found = append(found, l); len(found) == f.limit {
-						return found, nil
-					}
-				}
+			if json.Unmarshal(line, &l) != nil {
+				return true
 			}
-			data = data[:from]
+			// Lines are in the order in which things ended, give or take a moment.
+			if l.end().Before(f.since.Add(-time.Minute)) {
+				done = true
+			} else if f.wants(l) && !l.end().Before(f.since) {
+				found = append(found, l)
+				done = len(found) == f.limit
+			}
+			return !done
+		})
+		if err = errors.Join(err, file.Close()); err != nil || done {
+			return found, err
 		}
 	}
+}
+
+// eachLineBackwards calls each with the lines of the file, the last one first, until it says
+// false. It reads a block at a time: the log may be many MB, and a few lines are wanted.
+func eachLineBackwards(file *os.File, each func(line []byte) bool) error {
+	const block = 64 << 10
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	var start []byte // the part of a line that an earlier block has the rest of
+	buffer := make([]byte, block)
+	for end := info.Size(); end > 0; {
+		from := max(end-block, 0)
+		chunk := buffer[:end-from]
+		if _, err := file.ReadAt(chunk, from); err != nil {
+			return err
+		}
+		data := append(chunk, start...) // the buffer has room: start is part of the next line
+		for {
+			cut := bytes.LastIndexByte(bytes.TrimRight(data, "\n"), '\n')
+			if cut < 0 {
+				break
+			}
+			if !each(data[cut+1:]) {
+				return nil
+			}
+			data = data[:cut+1]
+		}
+		start, end = bytes.Clone(data), from
+	}
+	if len(start) > 0 {
+		each(start)
+	}
+	return nil
 }
 
 // recorder sees what a call is answered, and is told what else to log about it.

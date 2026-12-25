@@ -5,6 +5,9 @@ import html, json, re
 TWINS = {
     "listOrbs": ("orbs list --json", "all, err := orbs.List(ctx)"),
     "createOrb": ("orbs create fix-login", 'orb, err := orbs.Create(ctx, "fix-login")         // returns when it can be used\norb, err := orbs.StartCreating(ctx, "fix-login")  // answers at once'),
+    "listSessions": ("orbs api GET '/v1/sessions?orb=orb-fix-login'", 'sessions, err := orbs.Sessions(ctx, client.SessionSource{Orb: "orb-fix-login"})'),
+    "cloneSession": ("orbs clone fix-login try-again", 'copies, err := orbs.CloneSession(ctx, client.SessionSource{Orb: "fix-login"}, client.NewOrb{Name: "try-again"}, 1)'),
+    "moveSession": ("orbs move --from-host fix-login", 'orb, err := orbs.MoveSession(ctx, client.SessionSource{Folder: "/Users/me/dev/app"}, client.NewOrb{Name: "fix-login"})'),
     "getOrb": ("orbs api GET /v1/orbs/fix-login", 'orb, err := orbs.Get(ctx, "fix-login")'),
     "renameOrb": ("orbs rename fix-login fix-logout", 'err := orb.Rename(ctx, "fix-logout")'),
     "deleteOrb": ("orbs destroy fix-login", "err := orb.Delete(ctx)"),
@@ -36,6 +39,8 @@ TWINS = {
 # What the curl example sends.
 BODIES = {
     "createOrb": {"name": "fix-login"},
+    "cloneSession": {"from": "orb-fix-login", "name": "try-again"},
+    "moveSession": {"from": "orb-fix-login", "name": "fix-login-2"},
     "renameOrb": {"name": "fix-logout"},
     "runInOrb": {"command": ["uname", "-a"]},
     "setPriority": {"priority": "high", "for": "30m"},

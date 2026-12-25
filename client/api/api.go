@@ -225,6 +225,84 @@ func (e SetAgentPromptParamsProvider) Valid() bool {
 	}
 }
 
+// Defines values for CloneSessionJSONBodyAgent.
+const (
+	CloneSessionJSONBodyAgentClaude CloneSessionJSONBodyAgent = "claude"
+	CloneSessionJSONBodyAgentCodex  CloneSessionJSONBodyAgent = "codex"
+)
+
+// Valid indicates whether the value is a known member of the CloneSessionJSONBodyAgent enum.
+func (e CloneSessionJSONBodyAgent) Valid() bool {
+	switch e {
+	case CloneSessionJSONBodyAgentClaude:
+		return true
+	case CloneSessionJSONBodyAgentCodex:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CloneSessionJSONBodyPriority.
+const (
+	CloneSessionJSONBodyPriorityHigh   CloneSessionJSONBodyPriority = "high"
+	CloneSessionJSONBodyPriorityLow    CloneSessionJSONBodyPriority = "low"
+	CloneSessionJSONBodyPriorityNormal CloneSessionJSONBodyPriority = "normal"
+)
+
+// Valid indicates whether the value is a known member of the CloneSessionJSONBodyPriority enum.
+func (e CloneSessionJSONBodyPriority) Valid() bool {
+	switch e {
+	case CloneSessionJSONBodyPriorityHigh:
+		return true
+	case CloneSessionJSONBodyPriorityLow:
+		return true
+	case CloneSessionJSONBodyPriorityNormal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MoveSessionJSONBodyAgent.
+const (
+	MoveSessionJSONBodyAgentClaude MoveSessionJSONBodyAgent = "claude"
+	MoveSessionJSONBodyAgentCodex  MoveSessionJSONBodyAgent = "codex"
+)
+
+// Valid indicates whether the value is a known member of the MoveSessionJSONBodyAgent enum.
+func (e MoveSessionJSONBodyAgent) Valid() bool {
+	switch e {
+	case MoveSessionJSONBodyAgentClaude:
+		return true
+	case MoveSessionJSONBodyAgentCodex:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MoveSessionJSONBodyPriority.
+const (
+	MoveSessionJSONBodyPriorityHigh   MoveSessionJSONBodyPriority = "high"
+	MoveSessionJSONBodyPriorityLow    MoveSessionJSONBodyPriority = "low"
+	MoveSessionJSONBodyPriorityNormal MoveSessionJSONBodyPriority = "normal"
+)
+
+// Valid indicates whether the value is a known member of the MoveSessionJSONBodyPriority enum.
+func (e MoveSessionJSONBodyPriority) Valid() bool {
+	switch e {
+	case MoveSessionJSONBodyPriorityHigh:
+		return true
+	case MoveSessionJSONBodyPriorityLow:
+		return true
+	case MoveSessionJSONBodyPriorityNormal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Amount defines model for Amount.
 type Amount struct {
 	// Cores Cores in use, on average since the last look.
@@ -447,6 +525,21 @@ type Provider struct {
 	Set bool `json:"set"`
 }
 
+// Session defines model for Session.
+type Session struct {
+	// Agent Which coding agent it belongs to.
+	Agent string `json:"agent"`
+
+	// File Where the agent keeps it, below the home folder.
+	File string `json:"file"`
+
+	// Folder The project folder where the agent worked.
+	Folder string `json:"folder"`
+
+	// ID What the agent calls it.
+	ID string `json:"id"`
+}
+
 // Setting defines model for Setting.
 type Setting struct {
 	// Choices The only values it can have, if there are such.
@@ -648,6 +741,87 @@ type SetAgentPromptJSONBody struct {
 // SetAgentPromptParamsProvider defines parameters for SetAgentPrompt.
 type SetAgentPromptParamsProvider string
 
+// ListSessionsParams defines parameters for ListSessions.
+type ListSessionsParams struct {
+	// Orb Of this orb. Left out: of the host.
+	Orb string `form:"orb,omitempty" json:"orb,omitempty"`
+
+	// Folder Only those in this project folder. In an orb, below its home folder unless it starts with /.
+	Folder string `form:"folder,omitempty" json:"folder,omitempty"`
+
+	// Agent Only those of this agent (claude or codex).
+	Agent string `form:"agent,omitempty" json:"agent,omitempty"`
+}
+
+// CloneSessionJSONBody defines body for CloneSession for application/json ContentType.
+type CloneSessionJSONBody struct {
+	// Agent Only sessions of this agent.
+	Agent CloneSessionJSONBodyAgent `json:"agent,omitempty"`
+
+	// Count How many orbs. Left out: 1.
+	Count int `json:"count,omitempty"`
+
+	// Folder The project folder of the session. In an orb, below its home folder unless it starts with /.
+	Folder string `json:"folder,omitempty"`
+
+	// For How long the priority lasts, like 30m or 2h; then it is normal again. For low and high. Left out: until it is changed.
+	For string `json:"for,omitempty"`
+
+	// From An orb. Left out: the host computer, where the daemon runs.
+	From string `json:"from,omitempty"`
+
+	// Name Letters, digits and dashes. xyz becomes orb-xyz.
+	Name string `json:"name,omitempty"`
+
+	// Pattern Instead of a name, for this orb: like the setting names.pattern.
+	Pattern string `json:"pattern,omitempty"`
+
+	// Priority How much of the pool it gets beside others. A new orb is normal if left out.
+	Priority CloneSessionJSONBodyPriority `json:"priority,omitempty"`
+
+	// Session The ID of the session. Left out: the newest.
+	Session string `json:"session,omitempty"`
+}
+
+// CloneSessionJSONBodyAgent defines model for CloneSessionJSONBody.Agent.
+type CloneSessionJSONBodyAgent string
+
+// CloneSessionJSONBodyPriority defines model for CloneSessionJSONBody.Priority.
+type CloneSessionJSONBodyPriority string
+
+// MoveSessionJSONBody defines body for MoveSession for application/json ContentType.
+type MoveSessionJSONBody struct {
+	// Agent Only sessions of this agent.
+	Agent MoveSessionJSONBodyAgent `json:"agent,omitempty"`
+
+	// Folder The project folder of the session. In an orb, below its home folder unless it starts with /.
+	Folder string `json:"folder,omitempty"`
+
+	// For How long the priority lasts, like 30m or 2h; then it is normal again. For low and high. Left out: until it is changed.
+	For string `json:"for,omitempty"`
+
+	// From An orb. Left out: the host computer, where the daemon runs.
+	From string `json:"from,omitempty"`
+
+	// Name Letters, digits and dashes. xyz becomes orb-xyz.
+	Name string `json:"name,omitempty"`
+
+	// Pattern Instead of a name, for this orb: like the setting names.pattern.
+	Pattern string `json:"pattern,omitempty"`
+
+	// Priority How much of the pool it gets beside others. A new orb is normal if left out.
+	Priority MoveSessionJSONBodyPriority `json:"priority,omitempty"`
+
+	// Session The ID of the session. Left out: the newest.
+	Session string `json:"session,omitempty"`
+}
+
+// MoveSessionJSONBodyAgent defines model for MoveSessionJSONBody.Agent.
+type MoveSessionJSONBodyAgent string
+
+// MoveSessionJSONBodyPriority defines model for MoveSessionJSONBody.Priority.
+type MoveSessionJSONBodyPriority string
+
 // ChangeSettingJSONRequestBody defines body for ChangeSetting for application/json ContentType.
 type ChangeSettingJSONRequestBody ChangeSettingJSONBody
 
@@ -677,6 +851,12 @@ type SetPromptJSONRequestBody SetPromptJSONBody
 
 // SetAgentPromptJSONRequestBody defines body for SetAgentPrompt for application/json ContentType.
 type SetAgentPromptJSONRequestBody SetAgentPromptJSONBody
+
+// CloneSessionJSONRequestBody defines body for CloneSession for application/json ContentType.
+type CloneSessionJSONRequestBody CloneSessionJSONBody
+
+// MoveSessionJSONRequestBody defines body for MoveSession for application/json ContentType.
+type MoveSessionJSONRequestBody MoveSessionJSONBody
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -1023,6 +1203,49 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/schema (the `GetSchema` operationId).
 	GetSchema(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListSessions The coding sessions that can be moved or cloned, those of Claude Code and Codex.
+	//
+	// Newest first for each agent.
+	//
+	// Corresponds with GET /v1/sessions (the `ListSessions` operationId).
+	ListSessions(ctx context.Context, params *ListSessionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CloneSessionWithBody Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
+	//
+	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/sessions/clone (the `CloneSession` operationId).
+	CloneSessionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CloneSession Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
+	//
+	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/sessions/clone (the `CloneSession` operationId).
+	CloneSession(ctx context.Context, body CloneSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveSessionWithBody Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted.
+	//
+	// Only when everything has arrived and its checksums are the same. If it fails, the original goes on as if nothing had happened.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/sessions/move (the `MoveSession` operationId).
+	MoveSessionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveSession Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted.
+	//
+	// Only when everything has arrived and its checksums are the same. If it fails, the original goes on as if nothing had happened.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/sessions/move (the `MoveSession` operationId).
+	MoveSession(ctx context.Context, body MoveSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // ListSettings The settings in effect, with their types, defaults and ranges.
@@ -1667,6 +1890,99 @@ func (c *Client) SetAgentPrompt(ctx context.Context, provider SetAgentPromptPara
 // Corresponds with GET /v1/schema (the `GetSchema` operationId).
 func (c *Client) GetSchema(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSchemaRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListSessions The coding sessions that can be moved or cloned, those of Claude Code and Codex.
+//
+// Newest first for each agent.
+//
+// Corresponds with GET /v1/sessions (the `ListSessions` operationId).
+func (c *Client) ListSessions(ctx context.Context, params *ListSessionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSessionsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CloneSessionWithBody Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
+//
+// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/sessions/clone (the `CloneSession` operationId).
+func (c *Client) CloneSessionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCloneSessionRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CloneSession Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
+//
+// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/sessions/clone (the `CloneSession` operationId).
+func (c *Client) CloneSession(ctx context.Context, body CloneSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCloneSessionRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveSessionWithBody Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted.
+//
+// Only when everything has arrived and its checksums are the same. If it fails, the original goes on as if nothing had happened.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/sessions/move (the `MoveSession` operationId).
+func (c *Client) MoveSessionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveSessionRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveSession Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted.
+//
+// Only when everything has arrived and its checksums are the same. If it fails, the original goes on as if nothing had happened.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/sessions/move (the `MoveSession` operationId).
+func (c *Client) MoveSession(ctx context.Context, body MoveSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveSessionRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2814,6 +3130,152 @@ func NewGetSchemaRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListSessionsRequest constructs an http.Request for the ListSessions method
+func NewListSessionsRequest(server string, params *ListSessionsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/sessions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "orb", params.Orb, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "folder", params.Folder, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "agent", params.Agent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCloneSessionRequest calls the generic CloneSession builder with application/json body
+func NewCloneSessionRequest(server string, body CloneSessionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCloneSessionRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCloneSessionRequestWithBody constructs an http.Request for the CloneSession method, with any body, and a specified content type
+func NewCloneSessionRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/sessions/clone"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMoveSessionRequest calls the generic MoveSession builder with application/json body
+func NewMoveSessionRequest(server string, body MoveSessionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveSessionRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMoveSessionRequestWithBody constructs an http.Request for the MoveSession method, with any body, and a specified content type
+func NewMoveSessionRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/sessions/move"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -3165,6 +3627,51 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/schema (the `GetSchema` operationId).
 	GetSchemaWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSchemaResponse, error)
+
+	// ListSessionsWithResponse The coding sessions that can be moved or cloned, those of Claude Code and Codex.
+	//
+	// Newest first for each agent.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/sessions (the `ListSessions` operationId).
+	ListSessionsWithResponse(ctx context.Context, params *ListSessionsParams, reqEditors ...RequestEditorFn) (*ListSessionsResponse, error)
+
+	// CloneSessionWithBodyWithResponse Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
+	//
+	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/sessions/clone (the `CloneSession` operationId).
+	CloneSessionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CloneSessionResponse, error)
+
+	// CloneSessionWithResponse Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
+	//
+	// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/sessions/clone (the `CloneSession` operationId).
+	CloneSessionWithResponse(ctx context.Context, body CloneSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*CloneSessionResponse, error)
+
+	// MoveSessionWithBodyWithResponse Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted.
+	//
+	// Only when everything has arrived and its checksums are the same. If it fails, the original goes on as if nothing had happened.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/sessions/move (the `MoveSession` operationId).
+	MoveSessionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveSessionResponse, error)
+
+	// MoveSessionWithResponse Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted.
+	//
+	// Only when everything has arrived and its checksums are the same. If it fails, the original goes on as if nothing had happened.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/sessions/move (the `MoveSession` operationId).
+	MoveSessionWithResponse(ctx context.Context, body MoveSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveSessionResponse, error)
 }
 
 type ListSettingsResponse struct {
@@ -4952,6 +5459,227 @@ func (r GetSchemaResponse) ContentType() string {
 	return ""
 }
 
+type ListSessionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Session
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Problem
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Problem
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Problem
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSessionsResponse) GetJSON200() *[]Session {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListSessionsResponse) GetJSON400() *Problem {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListSessionsResponse) GetJSON404() *Problem {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListSessionsResponse) GetJSON500() *Problem {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListSessionsResponse) GetJSON503() *Problem {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSessionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSessionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSessionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSessionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CloneSessionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Orb
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Problem
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Problem
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Problem
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Problem
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CloneSessionResponse) GetJSON200() *[]Orb {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CloneSessionResponse) GetJSON400() *Problem {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CloneSessionResponse) GetJSON404() *Problem {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CloneSessionResponse) GetJSON409() *Problem {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CloneSessionResponse) GetJSON500() *Problem {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CloneSessionResponse) GetJSON503() *Problem {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CloneSessionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CloneSessionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CloneSessionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CloneSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveSessionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Orb
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Problem
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Problem
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Problem
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Problem
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveSessionResponse) GetJSON200() *[]Orb {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MoveSessionResponse) GetJSON400() *Problem {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MoveSessionResponse) GetJSON404() *Problem {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r MoveSessionResponse) GetJSON409() *Problem {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r MoveSessionResponse) GetJSON500() *Problem {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MoveSessionResponse) GetJSON503() *Problem {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveSessionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveSessionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveSessionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListSettingsWithResponse The settings in effect, with their types, defaults and ranges.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -5486,6 +6214,81 @@ func (c *ClientWithResponses) GetSchemaWithResponse(ctx context.Context, reqEdit
 		return nil, err
 	}
 	return ParseGetSchemaResponse(rsp)
+}
+
+// ListSessionsWithResponse The coding sessions that can be moved or cloned, those of Claude Code and Codex.
+//
+// Newest first for each agent.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/sessions (the `ListSessions` operationId).
+func (c *ClientWithResponses) ListSessionsWithResponse(ctx context.Context, params *ListSessionsParams, reqEditors ...RequestEditorFn) (*ListSessionsResponse, error) {
+	rsp, err := c.ListSessions(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSessionsResponse(rsp)
+}
+
+// CloneSessionWithBodyWithResponse Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
+//
+// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/sessions/clone (the `CloneSession` operationId).
+func (c *ClientWithResponses) CloneSessionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CloneSessionResponse, error) {
+	rsp, err := c.CloneSessionWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCloneSessionResponse(rsp)
+}
+
+// CloneSessionWithResponse Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.
+//
+// The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/sessions/clone (the `CloneSession` operationId).
+func (c *ClientWithResponses) CloneSessionWithResponse(ctx context.Context, body CloneSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*CloneSessionResponse, error) {
+	rsp, err := c.CloneSession(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCloneSessionResponse(rsp)
+}
+
+// MoveSessionWithBodyWithResponse Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted.
+//
+// Only when everything has arrived and its checksums are the same. If it fails, the original goes on as if nothing had happened.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/sessions/move (the `MoveSession` operationId).
+func (c *ClientWithResponses) MoveSessionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveSessionResponse, error) {
+	rsp, err := c.MoveSessionWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveSessionResponse(rsp)
+}
+
+// MoveSessionWithResponse Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted.
+//
+// Only when everything has arrived and its checksums are the same. If it fails, the original goes on as if nothing had happened.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/sessions/move (the `MoveSession` operationId).
+func (c *ClientWithResponses) MoveSessionWithResponse(ctx context.Context, body MoveSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveSessionResponse, error) {
+	rsp, err := c.MoveSession(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveSessionResponse(rsp)
 }
 
 // ParseListSettingsResponse parses an HTTP response from a ListSettingsWithResponse call
@@ -6847,6 +7650,182 @@ func ParseGetSchemaResponse(rsp *http.Response) (*GetSchemaResponse, error) {
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListSessionsResponse parses an HTTP response from a ListSessionsWithResponse call
+func ParseListSessionsResponse(rsp *http.Response) (*ListSessionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSessionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Session
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCloneSessionResponse parses an HTTP response from a CloneSessionWithResponse call
+func ParseCloneSessionResponse(rsp *http.Response) (*CloneSessionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CloneSessionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Orb
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveSessionResponse parses an HTTP response from a MoveSessionWithResponse call
+func ParseMoveSessionResponse(rsp *http.Response) (*MoveSessionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveSessionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Orb
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

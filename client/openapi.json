@@ -392,6 +392,33 @@
         ],
         "type": "object"
       },
+      "Session": {
+        "properties": {
+          "agent": {
+            "description": "Which coding agent it belongs to.",
+            "type": "string"
+          },
+          "file": {
+            "description": "Where the agent keeps it, below the home folder.",
+            "type": "string"
+          },
+          "folder": {
+            "description": "The project folder where the agent worked.",
+            "type": "string"
+          },
+          "id": {
+            "description": "What the agent calls it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "id",
+          "folder",
+          "file"
+        ],
+        "type": "object"
+      },
       "Setting": {
         "properties": {
           "choices": {
@@ -2561,6 +2588,364 @@
           "schema"
         ],
         "x-cli": "orbs schema"
+      }
+    },
+    "/v1/sessions": {
+      "get": {
+        "description": "Newest first for each agent.",
+        "operationId": "listSessions",
+        "parameters": [
+          {
+            "description": "Of this orb. Left out: of the host.",
+            "in": "query",
+            "name": "orb",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only those in this project folder. In an orb, below its home folder unless it starts with /.",
+            "in": "query",
+            "name": "folder",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only those of this agent (claude or codex).",
+            "in": "query",
+            "name": "agent",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Session"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is no such orb, no log of it, or no such run."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The driver is off, so nobody knows if there is such an orb."
+          }
+        },
+        "summary": "The coding sessions that can be moved or cloned, those of Claude Code and Codex.",
+        "tags": [
+          "sessions"
+        ],
+        "x-cli": "orbs api GET /v1/sessions"
+      }
+    },
+    "/v1/sessions/clone": {
+      "post": {
+        "description": "The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.",
+        "operationId": "cloneSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "agent": {
+                    "description": "Only sessions of this agent.",
+                    "enum": [
+                      "claude",
+                      "codex"
+                    ],
+                    "type": "string"
+                  },
+                  "count": {
+                    "description": "How many orbs. Left out: 1.",
+                    "type": "integer"
+                  },
+                  "folder": {
+                    "description": "The project folder of the session. In an orb, below its home folder unless it starts with /.",
+                    "type": "string"
+                  },
+                  "for": {
+                    "description": "How long the priority lasts, like 30m or 2h; then it is normal again. For low and high. Left out: until it is changed.",
+                    "format": "go-duration",
+                    "type": "string"
+                  },
+                  "from": {
+                    "description": "An orb. Left out: the host computer, where the daemon runs.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Letters, digits and dashes. xyz becomes orb-xyz.",
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "description": "Instead of a name, for this orb: like the setting names.pattern.",
+                    "type": "string"
+                  },
+                  "priority": {
+                    "description": "How much of the pool it gets beside others. A new orb is normal if left out.",
+                    "enum": [
+                      "low",
+                      "normal",
+                      "high"
+                    ],
+                    "type": "string"
+                  },
+                  "session": {
+                    "description": "The ID of the session. Left out: the newest.",
+                    "type": "string"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Orb"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is no such orb, no log of it, or no such run."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not possible as things are now, such as an orb that is being made or a name that is taken."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The driver is off, so nobody knows if there is such an orb."
+          }
+        },
+        "summary": "Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.",
+        "tags": [
+          "sessions"
+        ],
+        "x-cli": "orbs clone NAME [NEW]"
+      }
+    },
+    "/v1/sessions/move": {
+      "post": {
+        "description": "Only when everything has arrived and its checksums are the same. If it fails, the original goes on as if nothing had happened.",
+        "operationId": "moveSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "agent": {
+                    "description": "Only sessions of this agent.",
+                    "enum": [
+                      "claude",
+                      "codex"
+                    ],
+                    "type": "string"
+                  },
+                  "folder": {
+                    "description": "The project folder of the session. In an orb, below its home folder unless it starts with /.",
+                    "type": "string"
+                  },
+                  "for": {
+                    "description": "How long the priority lasts, like 30m or 2h; then it is normal again. For low and high. Left out: until it is changed.",
+                    "format": "go-duration",
+                    "type": "string"
+                  },
+                  "from": {
+                    "description": "An orb. Left out: the host computer, where the daemon runs.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Letters, digits and dashes. xyz becomes orb-xyz.",
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "description": "Instead of a name, for this orb: like the setting names.pattern.",
+                    "type": "string"
+                  },
+                  "priority": {
+                    "description": "How much of the pool it gets beside others. A new orb is normal if left out.",
+                    "enum": [
+                      "low",
+                      "normal",
+                      "high"
+                    ],
+                    "type": "string"
+                  },
+                  "session": {
+                    "description": "The ID of the session. Left out: the newest.",
+                    "type": "string"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Orb"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is no such orb, no log of it, or no such run."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not possible as things are now, such as an orb that is being made or a name that is taken."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The driver is off, so nobody knows if there is such an orb."
+          }
+        },
+        "summary": "Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted.",
+        "tags": [
+          "sessions"
+        ],
+        "x-cli": "orbs move NAME [NEW]"
       }
     }
   },

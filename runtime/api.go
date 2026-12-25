@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/alexeightsix/orbchestra/agent"
 	"github.com/alexeightsix/orbchestra/driver"
 )
 
@@ -34,7 +35,18 @@ type body struct {
 	Code         *int            `json:"code" about:"Its exit status."`
 	TailscaleKey string          `json:"tailscale_key" about:"It starts with tskey-auth-."`
 	Text         *string         `json:"text" about:"At most 64 KB."`
+	From         string          `json:"from" about:"An orb. Left out: the host computer, where the daemon runs."`
+	Session      string          `json:"session" about:"The ID of the session. Left out: the newest."`
+	Folder       string          `json:"folder" about:"The project folder of the session. In an orb, below its home folder unless it starts with /."`
+	Agent        string          `json:"agent" enum:"claude codex" about:"Only sessions of this agent."`
+	Count        int             `json:"count" about:"How many orbs. Left out: 1."`
 }
+
+// newOrb is what the call says about the new orb: for create, clone and move.
+func (b body) newOrb() NewOrb { return NewOrb{b.Name, b.Pattern, b.Priority, b.For} }
+
+// source is the session that a call wants.
+func (b body) source() Source { return Source{b.From, b.Session, b.Folder, b.Agent} }
 
 type (
 	argv struct {
@@ -60,24 +72,36 @@ type route struct {
 	do          func(r *Runtime, req *http.Request, b body) (any, error)
 }
 
+// newOrbFields are what `create` takes. Clone and move take them too.
+const newOrbFields = "name? pattern? priority? for?"
+
+// sessionFields are what says which session, and from where.
+const sessionFields = newOrbFields + " from? session? folder? agent?"
+
 func routes() []route {
 	name := func(req *http.Request) string { return req.PathValue("name") }
 	return []route{
 		{id: "listOrbs", call: "GET /v1/orbs", cli: "orbs list --json", about: "All orbs, by name. Only those being made while the driver is off: GET /v1/pool is null then.", answer: []Orb{},
 			do: func(r *Runtime, _ *http.Request, _ body) (any, error) { return r.List() }},
-		{id: "createOrb", call: "POST /v1/orbs", cli: "orbs create NAME", about: "Make an orb. Without a name it gets one from the setting names.pattern. Answers at once: ask for it until its state isn't creating.", takes: "name? pattern? priority? for?", answer: Orb{},
-			do: func(r *Runtime, _ *http.Request, b body) (any, error) {
-				if b.Name == "" {
-					return r.CreateNamed(b.Pattern, b.Priority, b.For)
-				} else if b.Pattern != "" {
-					return nil, fail(400, "Send a name or a pattern, not both.")
-				}
-				return r.Create(b.Name, b.Priority, b.For)
-			}},
+		{id: "createOrb", call: "POST /v1/orbs", cli: "orbs create NAME", about: "Make an orb. Without a name it gets one from the setting names.pattern. Answers at once: ask for it until its state isn't creating.", takes: newOrbFields, answer: Orb{},
+			do: func(r *Runtime, _ *http.Request, b body) (any, error) { return r.Make(b.newOrb(), nil) }},
 		{id: "suggestName", call: "GET /v1/name", about: "A free name, as an orb made without one gets. It isn't kept for you.", query: "pattern: instead of names.pattern", answer: newName{},
 			do: func(r *Runtime, req *http.Request, _ body) (any, error) {
 				name, err := r.NewName(req.URL.Query().Get("pattern"))
 				return newName{name}, err
+			}},
+		{id: "listSessions", call: "GET /v1/sessions", cli: "orbs api GET /v1/sessions", about: "The coding sessions that can be moved or cloned, those of Claude Code and Codex. Newest first for each agent.", query: "orb: of this orb. Left out: of the host\nfolder: only those in this project folder. In an orb, below its home folder unless it starts with /\nagent: only those of this agent (claude or codex)", answer: []agent.Session{},
+			do: func(r *Runtime, req *http.Request, _ body) (any, error) {
+				query := req.URL.Query()
+				return r.Sessions(query.Get("orb"), query.Get("folder"), query.Get("agent"))
+			}},
+		{id: "cloneSession", call: "POST /v1/sessions/clone", cli: "orbs clone NAME [NEW]", about: "Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed. The original goes on by itself, paused only while its files are copied. Each copy is a new conversation and has a git branch of its own. What git ignores is left out; the job's log names those that look like secrets, such as .env. Answers at once: ask for each orb until its state isn't creating.", takes: sessionFields + " count?", answer: []Orb{},
+			do: func(r *Runtime, _ *http.Request, b body) (any, error) {
+				return r.Transfer(b.source(), b.newOrb(), b.Count, false)
+			}},
+		{id: "moveSession", call: "POST /v1/sessions/move", cli: "orbs move NAME [NEW]", about: "Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted. Only when everything has arrived and its checksums are the same. If it fails, the original goes on as if nothing had happened.", takes: sessionFields, answer: []Orb{},
+			do: func(r *Runtime, _ *http.Request, b body) (any, error) {
+				return r.Transfer(b.source(), b.newOrb(), 1, true)
 			}},
 		{id: "getOrb", call: "GET /v1/orbs/{name}", about: "One orb, with the output of what is being done to it.", query: "log: how many lines of its log to leave out, those you have", answer: Orb{},
 			do: func(r *Runtime, req *http.Request, _ body) (any, error) {
@@ -234,6 +258,10 @@ func paramsOf(route route, req *http.Request, b body) map[string]string {
 				if v {
 					params[name] = "true"
 				}
+			case int:
+				if v != 0 {
+					params[name] = strconv.Itoa(v)
+				}
 			}
 		}
 	}
@@ -259,6 +287,10 @@ func describe(line *LogLine, value any, b body, err error) {
 		}
 		if line.Operation == "createOrb" || line.Operation == "updateOrb" {
 			line.Job = v.Job
+		}
+	case []Orb:
+		if len(v) > 0 {
+			line.Orb, line.Job = v[0].Name, v[0].Job // each orb has its own job
 		}
 	case argv:
 		line.Job = v.ID

@@ -36,7 +36,7 @@ func (r *Runtime) quietly(name string, command ...string) {
 	driver.RunInput(10*time.Second, nil, r.driver.Argv(name, driver.As{Root: true}, command...)...)
 }
 
-func (r *Runtime) create(name string, j *job) error {
+func (r *Runtime) create(name string, j *job, then step) error {
 	config, err := LoadConfig()
 	if err != nil {
 		return err
@@ -64,6 +64,11 @@ rm -rf /var/lib/tailscale/* /etc/machine-id /etc/ssh/ssh_host_*; systemd-machine
 		return err
 	} else if err := r.keepPriority(m.ID, j.priority); err != nil {
 		return err
+	}
+	if then != nil {
+		if err := then(name, j); err != nil {
+			return err
+		}
 	}
 	if err := r.unfinished(name, false); err != nil {
 		return err

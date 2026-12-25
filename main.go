@@ -17,8 +17,10 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -37,6 +39,13 @@ usage: orbs [COMMAND]
                      --priority low|high [--for 30m] as below
   shell NAME         open its shell, waiting for it if it is being made
   run NAME CMD...    run a command in it
+  clone NAME [NEW]   another orb goes on with the newest coding session of NAME, from the same
+                     point: its conversation, and its project folder with git history,
+                     branch and changes. NAME keeps working. Takes what create takes, and
+                     --session ID, --folder DIR, --agent claude|codex, --count N
+  move NAME [NEW]    the same, but the agent in NAME ends and NAME stops
+  clone|move --from-host [NEW]
+                     the session of Claude Code or Codex in this folder, from this computer
   list [--json]      the orbs
   start | stop NAME
   rename NAME NEW
@@ -80,7 +89,9 @@ func run(args []string) error {
 	command, args := append(args, "")[0], args[min(1, len(args)):]
 	clientName = strings.TrimSpace("orbs " + cmp.Or(command, "ui"))
 	options := map[string]string{}
-	for _, name := range map[string][]string{"create": {"--pattern", "--priority", "--for"}, "priority": {"--for"}, "gc": {"--in"}, "logs": {"--orb", "--by", "--since"}}[command] {
+	for _, name := range map[string][]string{
+		"create": createOptions, "clone": slices.Concat(createOptions, sessionOptions, []string{"--count"}), "move": slices.Concat(createOptions, sessionOptions),
+		"priority": {"--for"}, "gc": {"--in"}, "logs": {"--orb", "--by", "--since"}}[command] {
 		if i := slices.Index(args, name); i >= 0 {
 			if i+1 == len(args) || args[i+1] == "" {
 				return errors.New(usage)
@@ -94,6 +105,10 @@ func run(args []string) error {
 	}
 	if command == "logs" && len(options) > 0 {
 		return errors.New(usage)
+	}
+	fromHost := command == "clone" || command == "move"
+	if fromHost = fromHost && slices.Contains(args, "--from-host"); fromHost {
+		args = slices.DeleteFunc(args, func(arg string) bool { return arg == "--from-host" })
 	}
 	takes := map[string]int{"shell": 1, "start": 1, "stop": 1, "rename": 2, "update": 1, "destroy": 1, "wait": 1, "logs": 1}
 	if n, ok := takes[command]; ok && len(args) != n || command == "run" && len(args) < 2 || command == "api" && len(args) < 2 {
@@ -119,24 +134,17 @@ func run(args []string) error {
 		if len(args) > 1 {
 			break
 		}
-		name, progress := strings.Join(args, ""), os.Stdout
-		if len(args) == 0 {
-			progress = os.Stderr
-		} else if name == "" {
+		name := strings.Join(args, "")
+		if len(args) == 1 && name == "" {
 			return errors.New("the name is empty")
 		}
 		var made runtime.Orb
-		if err := call("POST", "/v1/orbs", map[string]string{"name": name, "pattern": options["--pattern"],
-			"priority": options["--priority"], "for": options["--for"]}, &made); err != nil {
+		if err := call("POST", "/v1/orbs", newOrbBody(name, options), &made); err != nil {
 			return err
 		}
-		_, err := follow(progress, "/v1/orbs/"+made.Name, "running", "stopped", "login")
-		if err == nil && len(args) == 0 {
-			fmt.Println(made.Name) // alone, for scripts
-		} else if err == nil {
-			fmt.Println(made.Name + " is ready.")
-		}
-		return err
+		return finish(made, name != "")
+	case "clone", "move":
+		return transfer(command, fromHost, args, options)
 	case "gc":
 		if len(args) == 2 && args[1] == "--cancel" && options["--in"] == "" {
 			return change("DELETE", path+"/gc", nil, func(o runtime.Orb) string { return o.Name + " stays." })
@@ -221,6 +229,76 @@ func run(args []string) error {
 		return err
 	}
 	return errors.New(usage)
+}
+
+// createOptions are what create takes, and so do clone and move: the same flags, in the
+// same body. A new one is added here and in runtime.NewOrb.
+var createOptions = []string{"--pattern", "--priority", "--for"}
+
+// sessionOptions say which session clone and move take.
+var sessionOptions = []string{"--session", "--folder", "--agent"}
+
+func newOrbBody(name string, options map[string]string) map[string]any {
+	return map[string]any{"name": name, "pattern": options["--pattern"], "priority": options["--priority"], "for": options["--for"]}
+}
+
+// finish shows the progress of a new orb, and says its name when it is ready. An orb that got
+// its name from us says only that, for scripts.
+func finish(made runtime.Orb, named bool) error {
+	progress := os.Stdout
+	if !named {
+		progress = os.Stderr
+	}
+	if _, err := follow(progress, "/v1/orbs/"+made.Name, "running", "stopped", "login"); err != nil {
+		return err
+	}
+	if named {
+		fmt.Println(made.Name + " is ready.")
+	} else {
+		fmt.Println(made.Name)
+	}
+	return nil
+}
+
+// transfer is clone and move. The session is in an orb, or on this computer: the one of the
+// folder that this runs in.
+func transfer(command string, fromHost bool, args []string, options map[string]string) error {
+	var from string
+	if !fromHost && len(args) > 0 {
+		from, args = args[0], args[1:]
+	} else if !fromHost {
+		return errors.New(usage)
+	}
+	if len(args) > 1 {
+		return errors.New(usage)
+	}
+	name := strings.Join(args, "")
+	body := newOrbBody(name, options)
+	body["from"], body["session"], body["agent"], body["folder"] = from, options["--session"], options["--agent"], options["--folder"]
+	if fromHost {
+		folder, err := filepath.Abs(options["--folder"]) // without one, the folder that this runs in
+		if err != nil {
+			return err
+		}
+		body["folder"] = folder
+	}
+	if count := options["--count"]; count != "" {
+		n, err := strconv.Atoi(count)
+		if err != nil || n < 1 {
+			return fmt.Errorf("--count is a number, like 3, not %q", count)
+		}
+		body["count"] = n
+	}
+	var made []runtime.Orb
+	if err := call("POST", "/v1/sessions/"+command, body, &made); err != nil {
+		return err
+	}
+	for _, orb := range made {
+		if err := finish(orb, name != ""); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func serve() error {

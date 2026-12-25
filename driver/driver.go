@@ -108,15 +108,21 @@ func StopCommands() {
 
 // RunTo writes what the command prints to out, as it comes.
 func RunTo(out io.Writer, timeout time.Duration, input []byte, argv ...string) error {
+	if input == nil {
+		return RunStream(out, timeout, nil, argv...)
+	}
+	return RunStream(out, timeout, bytes.NewReader(input), argv...)
+}
+
+// RunStream is RunTo for input that is too big to hold in memory.
+func RunStream(out io.Writer, timeout time.Duration, input io.Reader, argv ...string) error {
 	running.RLock()
 	defer running.RUnlock()
 	ctx, cancel := context.WithTimeout(stopping, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.WaitDelay = time.Second
-	if input != nil {
-		cmd.Stdin = bytes.NewReader(input)
-	}
+	cmd.Stdin = input
 	var stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = out, &stderr
 	err := cmd.Run()

@@ -249,13 +249,31 @@ func (r *Runtime) ready(name string, allowed ...string) (Orb, error) {
 	return o, fail(409, "%s is %s.", o.Name, o.State)
 }
 
-// Create makes an orb. level and length are its priority, which counts from when it is ready.
-func (r *Runtime) Create(name, level, length string) (Orb, error) {
-	name, err := CleanName(name)
+// NewOrb is what `create` takes. Clone and move take it too: add an option here, and in
+// the CLI's createOptions, and all three have it.
+type NewOrb struct{ Name, Pattern, Priority, For string }
+
+// step is more to do for a new orb, after it is made and before it is ready. If it fails, so
+// does the orb, and nothing of it is left.
+type step func(name string, j *job) error
+
+// Make makes an orb, with the name or with one that the pattern gives. The priority counts
+// from when it is ready.
+func (r *Runtime) Make(o NewOrb, then step) (Orb, error) {
+	if o.Name == "" {
+		return r.makeNamed(o, then)
+	} else if o.Pattern != "" {
+		return Orb{}, fail(400, "Send a name or a pattern, not both.")
+	}
+	return r.makeOne(o, then)
+}
+
+func (r *Runtime) makeOne(o NewOrb, then step) (Orb, error) {
+	name, err := CleanName(o.Name)
 	if err != nil {
 		return Orb{}, err
 	}
-	p, err := newPriority(level, length)
+	p, err := newPriority(o.Priority, o.For)
 	if err != nil {
 		return Orb{}, err
 	}
@@ -273,7 +291,7 @@ func (r *Runtime) Create(name, level, length string) (Orb, error) {
 	} else if exists {
 		return Orb{}, fail(409, "%s already exists.", name)
 	}
-	id := r.background(name, "creating", p, r.create)
+	id := r.background(name, "creating", p, func(name string, j *job) error { return r.create(name, j, then) })
 	return Orb{Name: name, Job: id, State: "creating", Priority: p.Level, PriorityLeft: p.left(time.Now())}, nil
 }
 

@@ -17,7 +17,15 @@ bash setup.sh
 ```
 
 It shows its plan and asks before it changes anything. `bash setup.sh --dry-run` only shows it.
-On Linux, restart the computer once afterwards.
+
+What you still do by hand:
+
+- Mac: open OrbStack, Rex and Tailscale once, accept their terms, and sign in to Tailscale.
+- Linux: restart the computer once, and sign in to Tailscale with `sudo tailscale up`.
+
+A Mac that is used as a server must be set not to sleep (System Settings, Energy).
+
+Later: `bash setup.sh --update` upgrades Orbchestra, and `bash setup.sh --uninstall` removes what the script added.
 
 With your own Nix configuration:
 

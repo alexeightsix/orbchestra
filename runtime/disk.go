@@ -33,7 +33,7 @@ func diskNow(d driver.Driver, limit int) (Disk, error) {
 		return Disk{}, nil
 	}
 	used, total, err := teller.Disk()
-	if err != nil {
+	if err != nil || total == 0 {
 		return Disk{}, err
 	}
 	if own := int(float64(total) * diskOwn); limit == 0 || limit > own {

@@ -77,7 +77,8 @@ type Folder struct{ Source, Target string }
 type Resizer interface{ Resize() string }
 
 // Disker is a driver that can tell the disk space, in MiB: what its machines take, and what
-// they could take together. Without it orbs sets no limit.
+// they could take together. Without it, or with a total
+// of 0, orbs sets no limit.
 type Disker interface {
 	Disk() (used, total int, err error)
 }

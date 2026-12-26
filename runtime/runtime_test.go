@@ -83,7 +83,7 @@ func TestDisk(t *testing.T) {
 		{92160, 999999, true, true, false}, // more than there is
 	} {
 		f.disk = c.used
-		disk, err := diskNow(f, c.limit)
+		disk, err := diskNow(driver.Cache(f), c.limit)
 		before := told
 		was = tellFull(was, disk)
 		if err != nil || (disk.Warning != "") != c.warns || disk.Full != c.full || (told > before) != c.tells {
@@ -92,7 +92,10 @@ func TestDisk(t *testing.T) {
 	}
 	f.disk = 95000
 	f.machines = []driver.Machine{{ID: "1", Name: "orb-late"}, {ID: "2", Name: "orb-soon"}, {ID: "3", Name: "other"}}
-	r := New(f)
+	if disk, err := diskNow(driver.Cache(struct{ driver.Driver }{f}), 0); err != nil || disk != (Disk{}) {
+		t.Errorf("a driver that can't tell: %+v, %v", disk, err)
+	}
+	r := New(driver.Cache(f))
 	r.marks = map[string]time.Time{"1": time.Now().Add(9 * time.Hour), "2": time.Now().Add(time.Hour), "3": time.Now()}
 	for _, o := range []NewOrb{{Name: "x"}, {}} {
 		_, err := r.Make(o, nil)

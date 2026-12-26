@@ -68,6 +68,14 @@ func (c *cached) Machines() ([]Machine, error) {
 	return slices.Clone(machines), err // callers may change it
 }
 
+// Disk is 0 of 0 for a driver that can't tell.
+func (c *cached) Disk() (used, total int, err error) {
+	if teller, ok := c.Driver.(Disker); ok {
+		return teller.Disk()
+	}
+	return 0, 0, nil
+}
+
 // Forget makes the next answers of a cached driver new ones, for what must not go by an old one.
 func Forget(d Driver) {
 	if c, ok := d.(interface{ changed(error) error }); ok {

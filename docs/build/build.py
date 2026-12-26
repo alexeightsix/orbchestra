@@ -1,4 +1,4 @@
-"""Makes docs/index.html, the Go code in README.md, and docs/blog/index.html if its source is there.
+"""Makes docs/index.html, and docs/blog/index.html if its source is there.
 From the repository:
 
     nix-shell -p python3Packages.pygments --run "python3 docs/build/build.py"
@@ -183,21 +183,11 @@ def functions(file, *names):
     return "\n\n".join(found)
 
 
-def readme():
-    """Puts the code between the lines <!-- NAME --> and <!-- end --> of the README."""
-    file = docs.parent / "README.md"
-    text = file.read_text()
-    text, n = re.subn(r"(<!-- linear -->\n).*?(<!-- end -->)", lambda m: f"{m[1]}```go\n{linear}\n```\n{m[2]}", text, flags=re.S)
-    assert n == 1, "README.md has no place for linear"
-    write(file, text)
-
-
 linear = functions(docs.parent / "examples/linear/main.go", "main", "update", "startAgent")
 spec = Path(os.environ.get("ORBS_SPEC", docs / "openapi.json")).read_text()
 api = Docs(json.loads(spec))
 check_contrast((build / "code.css").read_text())
 make(build / "page.html", docs / "index.html", [build / "page.css", build / "landing.css", build / "code.css", build / "tabs.css"], ["page.js", "code.js", "tabs.js", "landing.js", "orb.js"], "")
-readme()
 article = docs / "blog/source/article.html"
 if article.exists():
     make(article, docs / "blog/index.html", [article.parent / "article.css", build / "code.css"], ["code.js"], "../")

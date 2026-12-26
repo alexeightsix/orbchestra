@@ -1,7 +1,7 @@
 -- Your own Lua, run after something happens to an orb. Save this file, and it is read again.
 -- A hook comes after the event: it can't stop or change a step.
 -- Events: creating, ready, failed, login, started, stopped, renamed, updated, destroyed,
--- marked, kept, priority, and any. The README of Orbchestra says what each is for.
+-- marked, kept, priority, and any. The documentation of Orbchestra (Rex, Hooks) says what each is for.
 --
 -- To use an example, take the -- off its lines. Everything of Rex's Lua works here.
 local orbs = ...

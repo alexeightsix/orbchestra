@@ -525,7 +525,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">-fsSLO</i> https://raw.githubusercontent.com/alexeightsix/orbchestra/main/setup.sh</span>
 <span class="in"><i class="f">bash</i> setup.sh</span></code></pre></figure>
 <p>For a Mac without a Nix configuration. It needs Apple silicon and macOS 15 or newer.</p>
-<p>It installs Nix, OrbStack, Orbchestra with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Open OrbStack once afterwards.</p>
+<p>It installs Nix, OrbStack, Orbchestra with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Open OrbStack once afterwards. A Mac that is used as a server must be set not to sleep (System Settings, Energy).</p>
 </section>
 <section class="tab" id="mac-nix-darwin" data-key="plain"><h4>nix-darwin</h4>
 <figure class="snippet"><figcaption class="file">configuration.nix</figcaption><pre><code><i class="p">{</i>
@@ -1547,6 +1547,38 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
 </dl>
 </div></details>
+<details class="call" id="post-orbs-name-run" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/run</span> <span class="about">Runs a command in it, here in the daemon, and answers what it printed.</span></summary>
+<div class="more">
+<p>For a client that can't run argv itself, such as one without the rights to the driver. Starts the orb.</p>
+<div class="tabs" data-set="call" data-label="How to call it">
+<section class="tab" id="post-orbs-name-run-curl" data-key="curl"><h4>curl</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">curl</i> <i class="a">--unix-socket</i> <i class="s">"</i><i class="a">$S</i><i class="s">"</i> http://orbs/v1/orbs/fix-login/run <i class="a">-d</i> <i class="s">'{"command": ["uname", "-a"]}'</i></span></code></pre></figure>
+</section>
+<section class="tab" id="post-orbs-name-run-cli" data-key="cli"><h4>Command</h4>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> exec fix-login uname <i class="a">-a</i></span></code></pre></figure>
+</section>
+</div>
+<h4>Parameters</h4>
+<dl class="keys">
+<dt>name</dt><dd>An orb. xyz is the same as orb-xyz.<small>string</small></dd>
+</dl>
+<h4>Body</h4>
+<dl class="keys">
+<dt>command</dt><dd>The program and its arguments. No shell reads them, and the program can't start with a dash.<small>list of string</small></dd>
+<dt>root</dt><dd>As root, not as the orb's user.<small>boolean, can be left out</small></dd>
+<dt>timeout</dt><dd>Seconds that the daemon waits for a command: 30 if left out, at most 120.<small>integer, can be left out</small></dd>
+</dl>
+<h4>Answer</h4>
+<p><a href="#type-captured">Captured</a></p>
+<h4>Errors</h4>
+<dl class="keys">
+<dt>400</dt><dd>The request is wrong: the error says what.</dd>
+<dt>404</dt><dd>There is no such orb, no log of it, or no such run.</dd>
+<dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
+<dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+</dl>
+</div></details>
 <details class="call" id="post-orbs-name-ssh" open><summary><span class="name"><b>POST</b> /v1/orbs/{name}/ssh</span> <span class="about">As whom to open SSH to it, and its host key as the daemon read it.</span></summary>
 <div class="more">
 <p>Starts it. SSH then goes through <code class="whole">orbs exec --root NAME</code>, with <code class="whole">sshd -i</code> in the orb.</p>
@@ -2337,6 +2369,21 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt>user</dt><dd>Whose program it is.<small>string, can be left out</small></dd>
 </dl>
 </div></details>
+<details class="call" id="type-captured" open><summary><span class="name">Captured</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
+  <i class="a">"stdout"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"stderr"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">,</i>
+  <i class="a">"code"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i>
+  <i class="a">"timed_out"</i><i class="p">:</i> <i class="k">false</i>
+<i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>stdout</dt><dd>What it printed.<small>string</small></dd>
+<dt>stderr</dt><dd>What it printed as errors.<small>string</small></dd>
+<dt>code</dt><dd>How it ended. -1 if it didn't.<small>integer</small></dd>
+<dt>timed_out</dt><dd>It was stopped after timeout.<small>boolean</small></dd>
+</dl>
+</div></details>
 <details class="call" id="type-info" open><summary><span class="name">Info</span> <span class="about"></span></summary>
 <div class="more">
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
@@ -2908,6 +2955,21 @@ orbs<i class="p">.</i><i class="f">on</i><i class="p">(</i><i class="s">"</i><i 
 <li>A hook that fails is written to the log of the plugin, with the event, the orb and the line. The others still run.</li>
 <li>Hooks run one after another in the watcher, which has no other work meanwhile: the tabs wait. What a hook runs or sleeps is ended after 20 seconds. A loop in Lua itself can’t be ended, so don’t write one.</li>
 </ul>
+</div></section>
+<section class="part"><h3 id="rexhost"><a href="#rexhost">Agents use the host’s Rex</a></h3><div>
+<p>Optional, and plain SSH that you set up. An agent can then do on the host whatever you can.</p>
+<ol>
+<li>Turn on SSH on the host, with <code class="whole">rex</code> and <code class="whole">orbs</code> in the path of an SSH login.</li>
+<li>Make a key for this, and let it log in to the host:
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">ssh-keygen</i> <i class="a">-t</i> ed25519 <i class="a">-N</i> <i class="s">""</i> <i class="a">-f</i> ~/.ssh/orbs-host</span>
+<span class="in"><i class="f">cat</i> ~/.ssh/orbs-host.pub &gt;&gt; ~/.ssh/authorized_keys</span></code></pre></figure></li>
+<li>Copy it into the orbs. New ones get it, others when their shell is opened:
+<figure class="snippet"><figcaption class="file">~/.config/orbs/config.toml</figcaption><pre><code><i class="k">[</i><i class="k">copy</i><i class="k">]</i>
+<i class="s">"</i><i class="s">~/.ssh/orbs-host</i><i class="s">"</i> <i class="p">=</i> <i class="s">"</i><i class="s">.ssh/id_ed25519</i><i class="s">"</i></code></pre></figure></li>
+<li>In an orb, with an address of the host that it can reach:
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">ssh</i> you@HOST rex list</span>
+<span class="in"><i class="f">ssh</i> you@HOST orbs ls</span></code></pre></figure></li>
+</ol>
 </div></section>
 <section class="part"><h3 id="client"><a href="#client">As an example client</a></h3><div>
 <p>The plugin uses only the <code class="whole">orbs</code> command and the <a href="#api">API</a>. It is a good start for a plugin for another program.</p>

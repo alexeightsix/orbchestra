@@ -139,7 +139,7 @@ orbs shell fix-login</code></pre>
 <pre data-lang="sh"><code>curl -fsSLO https://raw.githubusercontent.com/alexeightsix/orbchestra/main/setup.sh
 bash setup.sh</code></pre>
 <p>For a Mac without a Nix configuration. It needs Apple silicon and macOS 15 or newer.</p>
-<p>It installs Nix, OrbStack, Orbchestra with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Open OrbStack once afterwards.</p>
+<p>It installs Nix, OrbStack, Orbchestra with its daemon, Rex and Tailscale. It shows its plan and asks first, and leaves alone what is there. Open OrbStack once afterwards. A Mac that is used as a server must be set not to sleep (System Settings, Energy).</p>
 </section>
 <section class="tab" id="mac-nix-darwin" data-key="plain"><h4>nix-darwin</h4>
 <pre data-lang="nix" data-name="configuration.nix"><code>{
@@ -1007,6 +1007,21 @@ end)</code></pre>
 <li>A hook that fails is written to the log of the plugin, with the event, the orb and the line. The others still run.</li>
 <li>Hooks run one after another in the watcher, which has no other work meanwhile: the tabs wait. What a hook runs or sleeps is ended after 20 seconds. A loop in Lua itself can’t be ended, so don’t write one.</li>
 </ul>
+</div></section>
+<section class="part"><h3 id="rexhost"><a href="#rexhost">Agents use the host’s Rex</a></h3><div>
+<p>Optional, and plain SSH that you set up. An agent can then do on the host whatever you can.</p>
+<ol>
+<li>Turn on SSH on the host, with <code>rex</code> and <code>orbs</code> in the path of an SSH login.</li>
+<li>Make a key for this, and let it log in to the host:
+<pre data-lang="sh"><code>ssh-keygen -t ed25519 -N "" -f ~/.ssh/orbs-host
+cat ~/.ssh/orbs-host.pub &gt;&gt; ~/.ssh/authorized_keys</code></pre></li>
+<li>Copy it into the orbs. New ones get it, others when their shell is opened:
+<pre data-lang="toml" data-name="~/.config/orbs/config.toml"><code>[copy]
+"~/.ssh/orbs-host" = ".ssh/id_ed25519"</code></pre></li>
+<li>In an orb, with an address of the host that it can reach:
+<pre data-lang="sh"><code>ssh you@HOST rex list
+ssh you@HOST orbs ls</code></pre></li>
+</ol>
 </div></section>
 <section class="part"><h3 id="client"><a href="#client">As an example client</a></h3><div>
 <p>The plugin uses only the <code>orbs</code> command and the <a href="#api">API</a>. It is a good start for a plugin for another program.</p>

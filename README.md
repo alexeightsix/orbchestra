@@ -9,7 +9,12 @@ tool for that, Orbchestra. Its machines are called orbs, and the command is `orb
 
 ## What it looks like in Rex
 
-I live in [Rex](https://www.superlogical.com/rex), a terminal with tabs and panes, so the orbs live there too. I open a new
+[Rex](https://www.superlogical.com/rex) is a new terminal from the team behind Ghostty. Its sessions keep running when I
+disconnect, any of my devices can pick them up, and programs can drive it. Its makers want it to grow into "the multiplexer for
+all work", for people and agents on any machine. I see orbs as the machines behind that: a place to work that appears when an
+agent needs one. Next I want to [set what each orb may reach and do](V2.md).
+
+I live in Rex, so the orbs live there too. I open a new
 tab in the session called Orbs, and it becomes an orb with an agent in it. When the orb goes away, so does its tab. The first tab
 always shows what every orb uses, and the total:
 

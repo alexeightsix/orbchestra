@@ -199,7 +199,7 @@ func (r *Runtime) confirmGC(name string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "sh", "-c", c.GCConfirm)
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", c.GCConfirm) // the daemon's own PATH has no sh
 	cmd.Env = append(os.Environ(), "ORB="+name)
 	cmd.WaitDelay = time.Second
 	if err := cmd.Run(); err != nil {

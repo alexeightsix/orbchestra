@@ -143,9 +143,28 @@ local function show_resources(id, tabs)
   return true
 end
 
+-- The titles agents gave their tabs (block.lua, method title), by orb ID: a rename keeps them.
+local ids = {} -- orb name -> ID, from the last list
+local titles_path = os.getenv("HOME") .. "/.local/state/orbs/rex-titles.json"
+local titles = {}
+local function load_titles()
+  local f = io.open(titles_path)
+  titles = f and rex.json.decode(f:read("*a")) or {}
+  if f then f:close() end
+end
+local function save_titles()
+  local out = io.open(titles_path, "w")
+  if out then out:write(rex.json.encode(titles)) out:close() end
+end
+-- What the tab says: the title if there is one. The block keeps the orb's name.
+local function shown(name)
+  local t = titles[ids[name]]
+  return t and t.title ~= "" and t.title or name
+end
+
 local function relabel(id, tab, name)
   rex.call("session.set_block_label", { session_id = id, block_id = tab.block, label = name })
-  rex.call("session.set_window_label", { session_id = id, window_id = tab.window, label = name })
+  rex.call("session.set_window_label", { session_id = id, window_id = tab.window, label = shown(name) })
 end
 
 -- The shell in the tab becomes the orb's, so the tab stays where it is and in front.
@@ -245,14 +264,17 @@ local function report()
     if m then
       local text = ("CPU %.1f of %g cores · Memory %.1f of %.1f GB · Load %.1f"):format(
         m.cores, m.max_cores, m.memory / 1024, m.max_memory / 1024, m.load or 0)
+      local t = titles[ids[name]] or {}
+      local task = (t.title or "") .. "\n" .. (t.details or "")
       local old = told[tab.block]
-      if old and old.text == text and os.time() - old.at < 60 then
+      if old and old.text == text and old.task == task and os.time() - old.at < 60 then
         now[tab.block] = old
       else
         local p = rex.call("block.method", { session_id = latest.id, block_id = tab.block, method = "process", args = {} })
         if p and p.child then
           args[#args + 1], args[#args + 2] = tostring(p.child.pid), text
-          now[tab.block] = { text = text, at = os.time() }
+          args[#args + 1], args[#args + 2] = t.title or "", t.details or ""
+          now[tab.block] = { text = text, task = task, at = os.time() }
         end
       end
     end
@@ -260,10 +282,11 @@ local function report()
   told = now
   if #args == 0 then return end
   local done, err = rex.exec({ "sh", "-c", [[b() { printf %s "$1" | base64 | tr -d '\n'; }
-while [ $# -gt 1 ]; do
+while [ $# -gt 3 ]; do
   tty=$(ps -o tty= -p "$1" | tr -d ' ')
-  case $tty in '' | \?*) ;; *) printf '\033]7501;state=idle:id=orb:title=%s:msg=%s\033\\' "$(b Resources)" "$(b "$2")" >"/dev/$tty" ;; esac
-  shift 2
+  case $tty in '' | \?*) ;; *) printf '\033]7501;state=idle:id=orb:title=%s:msg=%s\033\\' "$(b Resources)" "$(b "$2")" >"/dev/$tty"
+    if [ -n "$3" ]; then printf '\033]7501;state=idle:id=task:title=%s:msg=%s\033\\' "$(b "$3")" "$(b "${4:-$3}")" >"/dev/$tty"; fi ;; esac
+  shift 4
 done]], "--", unpack(args) }, { timeout = 10 })
   if not (done and done.ok) then log("resources in the tabs", err or done.stderr) end
 end
@@ -299,6 +322,13 @@ local function keep_tabs(found)
     if name:match("^orb%-") then latest.tabs[name] = tab end
   end
 
+  load_titles()
+  local live = {}
+  ids = {}
+  for _, o in ipairs(found) do live[o.id], ids[o.name] = true, o.id end
+  for id in pairs(titles) do
+    if not live[id] then titles[id] = nil end
+  end
   local now, before = {}, names
   local function handle(o)
     local tab = tabs[before[o.id] or o.name] or tabs[o.name]
@@ -306,10 +336,16 @@ local function keep_tabs(found)
       tabs[tab.orb] = nil -- a new orb may have this one's old name
       if tab.orb ~= o.name then
         relabel(id, tab, o.name)
-      elseif tab.label ~= o.name then
-        o.name = rename(o.name, tab.label)
-        relabel(id, tab, o.name)
+      elseif tab.label ~= shown(o.name) then
+        if tab.label == o.name or (titles[o.id] or {}).title == "" then
+          relabel(id, tab, o.name) -- a new or cleared title
+        else
+          titles[o.id] = nil -- someone renamed the tab: that is the orb's name
+          o.name = rename(o.name, tab.label)
+          relabel(id, tab, o.name)
+        end
       end
+      if titles[o.id] and titles[o.id].title == "" then titles[o.id] = nil end
       seen[o.name] = os.time()
     elseif usable[o.state] and os.time() - (seen[o.name] or 0) > 3 then
       -- Not at once, or a shell that can't start would open tabs without end.
@@ -321,6 +357,7 @@ local function keep_tabs(found)
   for _, o in ipairs(found) do if before[o.id] then handle(o) end end
   for _, o in ipairs(found) do if not before[o.id] then handle(o) end end
 
+  save_titles()
   names = now
   local text = rex.json.encode(now)
   if text ~= rex.json.encode(before) then

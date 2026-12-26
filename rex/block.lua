@@ -89,6 +89,29 @@ method("start", { name = "string" }, "Start a stopped orb.", function(a) return 
 method("stop", { name = "string" }, "Stop an orb. Its files stay.", function(a) return api("POST", orb(a.name, "/stop")) end)
 method("rename", { name = "string", new = "string" }, "Rename an orb.",
   function(a) return api("PATCH", orb(a.name), { name = a.new }) end)
+-- Titles live in a file that watch.lua reads: it puts them on the tabs.
+local titles_path = os.getenv("HOME") .. "/.local/state/orbs/rex-titles.json"
+method("title", { name = "string", title = "string", details = "string?" },
+  "Name the tab of an orb for what its agent is doing now: a few words (at most 40 characters), such as `fix login redirect`. Call it when the work starts, and again whenever the scope changes. `details` is one or two sentences shown when the mouse is over the tab. An empty title puts the orb's name back. The orb keeps its name.",
+  function(a)
+    local title = (a.title:gsub("%c", " "):gsub("^%s+", ""):gsub("%s+$", ""))
+    if #title > 40 then title = title:sub(1, 39) .. "…" end
+    local all = {}
+    local f = io.open(titles_path)
+    if f then
+      all = rex.json.decode(f:read("*a")) or {}
+      f:close()
+    end
+    local id = api("GET", orb(a.name)).id -- stable, unlike the name
+    if not id or id == "" then error("No ID for " .. a.name, 0) end
+    all[id] = { title = title, details = (a.details or ""):gsub("%c", " "):sub(1, 300) }
+    exec{ "mkdir", "-p", (titles_path:gsub("/[^/]*$", "")) }
+    local out, err = io.open(titles_path, "w")
+    if not out then error(tostring(err), 0) end
+    out:write(rex.json.encode(all))
+    out:close()
+    return { name = a.name, title = title }
+  end)
 method("update", { name = "string" }, "Apply the newest NixOS config. Answers at once with the state updating: call get until it is running.",
   function(a) return api("POST", orb(a.name, "/update")) end)
 method("restart", { name = "string" }, "Stop an orb and start it again. It keeps its name, priority and mark.",

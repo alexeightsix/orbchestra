@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -116,4 +119,21 @@ func (o OrbStack) Pool(cores, mib int) (int, int, error) {
 		log.Print("OrbStack takes its new size when it restarts: ", o.Resize())
 	}
 	return cores, mib, nil
+}
+
+// Disk is about the file that all machines, and Docker, are in. It grows and shrinks with them,
+// as far as the Mac's disk has room.
+func (OrbStack) Disk() (used, total int, err error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return 0, 0, err
+	}
+	image := filepath.Join(home, "Library/Group Containers/HUAQ24HBR6.dev.orbstack/data/data.img.raw")
+	var file syscall.Stat_t
+	var disk syscall.Statfs_t
+	if err := errors.Join(syscall.Stat(image, &file), syscall.Statfs(filepath.Dir(image), &disk)); err != nil {
+		return 0, 0, err
+	}
+	used = int(file.Blocks * 512 >> 20) // its size is only the most it could be
+	return used, used + int(disk.Bavail*uint64(disk.Bsize)>>20), nil
 }

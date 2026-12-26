@@ -56,6 +56,51 @@ type fake struct {
 	cloning  func(name string) error
 	shared   map[string][]driver.Folder
 	refuse   bool // to start with shared folders
+	disk     int  // MiB in use, of 102400
+}
+
+func (f *fake) Disk() (int, int, error) { return f.disk, 102400, nil }
+
+func TestDisk(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	told := 0
+	old := notify
+	notify = func(string, string) bool { told++; return true }
+	defer func() { notify = old }()
+	f, was := &fake{}, false
+	for _, c := range []struct {
+		used, limit        int // the setting
+		warns, full, tells bool
+	}{
+		{70000, 0, false, false, false}, // the limit is 92160 by itself
+		{74000, 0, true, false, false},
+		{92160, 0, true, true, true},
+		{92000, 0, true, false, false},
+		{92160, 0, true, true, false}, // there was no real room meanwhile
+		{50000, 0, false, false, false},
+		{92160, 0, true, true, true},
+		{50000, 40960, true, true, false},
+		{92160, 999999, true, true, false}, // more than there is
+	} {
+		f.disk = c.used
+		disk, err := diskNow(f, c.limit)
+		before := told
+		was = tellFull(was, disk)
+		if err != nil || (disk.Warning != "") != c.warns || disk.Full != c.full || (told > before) != c.tells {
+			t.Errorf("%+v: got %+v, told %v, %v", c, disk, told > before, err)
+		}
+	}
+	f.disk = 95000
+	f.machines = []driver.Machine{{ID: "1", Name: "orb-late"}, {ID: "2", Name: "orb-soon"}, {ID: "3", Name: "other"}}
+	r := New(f)
+	r.marks = map[string]time.Time{"1": time.Now().Add(9 * time.Hour), "2": time.Now().Add(time.Hour), "3": time.Now()}
+	for _, o := range []NewOrb{{Name: "x"}, {}} {
+		_, err := r.Make(o, nil)
+		var known Error
+		if !errors.As(err, &known) || known.Status != 507 || !strings.Contains(err.Error(), "orb-soon") {
+			t.Errorf("a new orb on a full disk: %v", err)
+		}
+	}
 }
 
 func (f *fake) run(name string, running bool) error {

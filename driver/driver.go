@@ -76,6 +76,12 @@ type Folder struct{ Source, Target string }
 // after its next restart, which Resize says how to do.
 type Resizer interface{ Resize() string }
 
+// Disker is a driver that can tell the disk space, in MiB: what its machines take, and what
+// they could take together. Without it orbs sets no limit.
+type Disker interface {
+	Disk() (used, total int, err error)
+}
+
 type As struct{ Root, TTY bool }
 
 // New returns the driver called name, or the first that is installed.

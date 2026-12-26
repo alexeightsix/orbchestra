@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+	"log"
 	"math"
 	"os"
 	goruntime "runtime"
@@ -100,6 +101,7 @@ type Pool struct {
 	Free       Amount `json:"free" about:"What nothing uses now."`
 	BusyApp    string `json:"busy_app" about:"The program that makes the pool smaller while it is open."`
 	BusyCPU    int    `json:"busy_cpu" about:"The cores that are shared then."`
+	Disk       Disk   `json:"disk" about:"The disk space that orbs share, a minute old at most."`
 }
 
 type Size struct {
@@ -148,6 +150,9 @@ type pool struct {
 	actual   Size
 	ids      map[string]string // by name
 	priority func(id string) priority
+	disk     Disk
+	looked   time.Time // at the disk
+	told     bool      // that it is full
 }
 
 // The first is what of the machine's threads run or wait: its /proc/loadavg is about all
@@ -225,6 +230,15 @@ func (p *pool) step() (*Pool, error) {
 	}
 	shown := &Pool{Machines: map[string]Usage{}, Configured: Size{cores, mib}, Actual: p.actual, Host: hostSize(),
 		BusyApp: want.BusyApp, BusyCPU: want.BusyCPU}
+	if time.Since(p.looked) >= diskEvery {
+		p.looked = time.Now()
+		if disk, err := diskNow(p.driver, want.Disk); err != nil {
+			log.Print("disk: ", err)
+		} else {
+			p.disk, p.told = disk, tellFull(p.told, disk)
+		}
+	}
+	shown.Disk = p.disk
 	smaller := false
 	// Only what is really there can be shared. The kernel keeps some memory for itself, so a
 	// bit less than configured is the same.

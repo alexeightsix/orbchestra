@@ -47,6 +47,9 @@ func (u *ui) drawList(width, height int) []string {
 		if u.pool.Busy != "" {
 			note = "  Fewer cores while " + u.pool.Busy + " is open"
 		}
+		if u.pool.Disk.Warning != "" {
+			note = "  " + u.pool.Disk.Warning
+		}
 		head = []string{u.render(width, append(line, usageOf(all, u.pool, bars)...)...), u.render(width, span{dim, note})}
 	}
 
@@ -76,7 +79,7 @@ func (u *ui) drawList(width, height int) []string {
 		u.top = scrolled(u.top, u.at, rows, len(u.orbs))
 	}
 	end := min(u.top+rows, len(u.orbs))
-	if rows < len(u.orbs) && len(head) == 2 && u.pool.Busy == "" {
+	if rows < len(u.orbs) && len(head) == 2 && u.pool.Busy == "" && u.pool.Disk.Warning == "" {
 		head[1] = u.render(width, span{dim, fmt.Sprintf("  %d to %d of %d", u.top+1, end, len(u.orbs))})
 	}
 	lines := head

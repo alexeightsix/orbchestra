@@ -108,6 +108,7 @@ var errorStatuses = map[string]string{
 	"409": "Not possible as things are now, such as an orb that is being made or a name that is taken.",
 	"500": "Anything else, such as a command of the driver that failed.",
 	"503": "The driver is off, so nobody knows if there is such an orb.",
+	"507": "The orbs use all of their disk space: no new one until some are deleted.",
 }
 
 // fails lists the statuses other than 200 that a call can have.
@@ -124,6 +125,9 @@ func (r route) fails(method, path string) []string {
 	}
 	if method != "GET" && !strings.Contains(path, "prompt") || path == "/v1/name" {
 		statuses = append(statuses, "409")
+	}
+	if strings.HasPrefix(r.takes, newOrbFields) {
+		statuses = append(statuses, "507")
 	}
 	return statuses
 }

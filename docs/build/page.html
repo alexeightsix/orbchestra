@@ -716,6 +716,16 @@ share = ["/mnt/disk"]</code></pre>
 <p>The limits can add up to more than the pool. They say what an orb may take, not what is set aside for it.</p>
 <p>Other machines that run in OrbStack or Incus count as taken, but get no limits. The base machine shares like an orb while it is being built.</p>
 </div></section>
+<section class="part"><h3 id="disk"><a href="#disk">Disk</a></h3><div>
+<p>The orbs share a part of the disk too. When they use all of it, no new orb is made, cloned or moved in until some are deleted, by you or by <code>gc</code>. Orbs that exist go on.</p>
+<pre data-lang="sh"><code>orbs config set incus.disk 81920     # MiB; 0 is nine tenths of what there is
+orbs pool inspect                    # used, limit, full and warning</code></pre>
+<ul>
+<li>From 80% on there is a warning: after <code>orbs create</code>, in <code>orbs</code>, and in the Resources tab in Rex.</li>
+<li>When it is full there is one notification, and <code>orbs create</code> says which orb is deleted next, and when.</li>
+<li>With Incus it counts the storage pool of its default profile. With OrbStack it counts its disk image, which your Docker images and other machines are in too.</li>
+</ul>
+</div></section>
 <section class="part"><h3 id="priority"><a href="#priority">Priority</a></h3><div>
 <pre data-lang="sh"><code>orbs priority fix-login high --for 30m    # then normal again
 orbs priority fix-login low
@@ -1192,6 +1202,7 @@ func (MyTool) Share(name string, folders []Folder) error {
 <li><strong>Limits:</strong> <code>Limit</code> works on a running machine, every few seconds. If your tool only takes whole cores, answer true to <code>WholeCores</code>.</li>
 <li><strong>Usage:</strong> the daemon reads <code>/sys/fs/cgroup</code> in each machine. It must be the machine’s own cgroup v2.</li>
 <li><strong>Pool:</strong> <code>Pool</code> gets the settings <code>cpu</code> and <code>memory</code>, where 0 is up to you, and answers with what there is. If a new size needs a restart of your tool, add the method <code>Resize</code>, which says how to do that.</li>
+<li><strong>Disk:</strong> optional. With a method <code>Disk() (used, total int, err error)</code>, in MiB, the <a href="#disk">disk limit</a> works.</li>
 <li><strong>Folders:</strong> <code>Share</code> replaces the folders that a stopped machine had. In the machine, the files of the host’s user must belong to the machine’s user.</li>
 </ul>
 <p>Limiting SSH between orbs needs nothing from you: <code>driver.SSH(d, name)</code> works with every driver, through <code>Argv</code>.</p>

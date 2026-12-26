@@ -177,6 +177,29 @@ func (Incus) Pool(cores, mib int) (int, int, error) {
 	return cores, mib, nil
 }
 
+// Disk is about the storage pool that new machines are in.
+func (Incus) Disk() (used, total int, err error) {
+	var profile struct{ Devices map[string]map[string]string }
+	var found struct{ Space struct{ Used, Total int64 } }
+	ask := func(path string, answer any) error {
+		out, err := RunInput(10*time.Second, nil, "incus", "query", path)
+		if err != nil {
+			return err
+		}
+		return json.Unmarshal([]byte(out), answer)
+	}
+	if err := ask("/1.0/profiles/default", &profile); err != nil {
+		return 0, 0, err
+	}
+	if err := ask("/1.0/storage-pools/"+profile.Devices["root"]["pool"]+"/resources", &found); err != nil {
+		return 0, 0, err
+	}
+	if found.Space.Total == 0 {
+		return 0, 0, fmt.Errorf("incus doesn't say how big its storage pool is")
+	}
+	return int(found.Space.Used >> 20), int(found.Space.Total >> 20), nil
+}
+
 // where is the full path of a program, so that whoever runs the command, such as a Rex plugin
 // with a bare PATH, finds it. If it isn't found, the name stays.
 func where(program string) string {

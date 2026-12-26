@@ -338,6 +338,9 @@ func (r *Runtime) makeOne(o NewOrb, then step) (Orb, error) {
 	} else if exists {
 		return Orb{}, fail(409, "%s already exists.", name)
 	}
+	if err := r.roomOnDisk(); err != nil {
+		return Orb{}, err
+	}
 	id := r.background(name, "creating", p, func(name string, j *job) error { return r.create(name, j, then) })
 	return Orb{Name: name, Job: id, State: "creating", Priority: p.Level, PriorityLeft: p.left(time.Now())}, nil
 }

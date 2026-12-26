@@ -42,7 +42,14 @@ func makeOrb(body map[string]any) (string, error) {
 	if err := call("POST", "/v1/orbs", body, &made); err != nil {
 		return "", err
 	}
-	return made.Name, awaitReady(made.Name)
+	if err := awaitReady(made.Name); err != nil {
+		return made.Name, err
+	}
+	var pool *runtime.Pool
+	if err := call("GET", "/v1/pool", nil, &pool); err == nil && pool != nil && pool.Disk.Warning != "" {
+		fmt.Fprintln(os.Stderr, "Warning:", pool.Disk.Warning)
+	}
+	return made.Name, nil
 }
 
 func awaitReady(name string) error {

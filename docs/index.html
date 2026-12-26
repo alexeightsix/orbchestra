@@ -1104,6 +1104,16 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <p>The limits can add up to more than the pool. They say what an orb may take, not what is set aside for it.</p>
 <p>Other machines that run in OrbStack or Incus count as taken, but get no limits. The base machine shares like an orb while it is being built.</p>
 </div></section>
+<section class="part"><h3 id="disk"><a href="#disk">Disk</a></h3><div>
+<p>The orbs share a part of the disk too. When they use all of it, no new orb is made, cloned or moved in until some are deleted, by you or by <code class="whole">gc</code>. Orbs that exist go on.</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> config set incus.disk <i class="m">81920</i>     <i class="c"># MiB; 0 is nine tenths of what there is</i></span>
+<span class="in"><i class="f">orbs</i> pool inspect                    <i class="c"># used, limit, full and warning</i></span></code></pre></figure>
+<ul>
+<li>From 80% on there is a warning: after <code class="whole">orbs create</code>, in <code class="whole">orbs</code>, and in the Resources tab in Rex.</li>
+<li>When it is full there is one notification, and <code class="whole">orbs create</code> says which orb is deleted next, and when.</li>
+<li>With Incus it counts the storage pool of its default profile. With OrbStack it counts its disk image, which your Docker images and other machines are in too.</li>
+</ul>
+</div></section>
 <section class="part"><h3 id="priority"><a href="#priority">Priority</a></h3><div>
 <figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">orbs</i> priority fix-login high <i class="a">--for</i> 30m    <i class="c"># then normal again</i></span>
 <span class="in"><i class="f">orbs</i> priority fix-login low</span>
@@ -1212,6 +1222,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt>400</dt><dd>The request is wrong: the error says what.</dd>
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
+<dt>507</dt><dd>The orbs use all of their disk space: no new one until some are deleted.</dd>
 </dl>
 </div></details>
 <details class="call" id="post-orbs-prune" open><summary><span class="name"><b>POST</b> /v1/orbs/prune</span> <span class="about">Delete the orbs that are stopped, and match the filters if there are any.</span></summary>
@@ -1772,6 +1783,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+<dt>507</dt><dd>The orbs use all of their disk space: no new one until some are deleted.</dd>
 </dl>
 </div></details>
 <details class="call" id="post-sessions-move" open><summary><span class="name"><b>POST</b> /v1/sessions/move</span> <span class="about">Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted.</span></summary>
@@ -1806,6 +1818,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt>409</dt><dd>Not possible as things are now, such as an orb that is being made or a name that is taken.</dd>
 <dt>500</dt><dd>Anything else, such as a command of the driver that failed.</dd>
 <dt>503</dt><dd>The driver is off, so nobody knows if there is such an orb.</dd>
+<dt>507</dt><dd>The orbs use all of their disk space: no new one until some are deleted.</dd>
 </dl>
 </div></details>
 <details class="call" id="get-base" open><summary><span class="name"><b>GET</b> /v1/base</span> <span class="about">The machine that all orbs are copied from.</span></summary>
@@ -2384,6 +2397,16 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt>timed_out</dt><dd>It was stopped after timeout.<small>boolean</small></dd>
 </dl>
 </div></details>
+<details class="call" id="type-disk" open><summary><span class="name">Disk</span> <span class="about"></span></summary>
+<div class="more">
+<figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i><i class="a">"used"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"limit"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"full"</i><i class="p">:</i> <i class="k">false</i><i class="p">,</i> <i class="a">"warning"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">}</i></code></pre></figure>
+<dl class="keys">
+<dt>used</dt><dd>MiB on the disk: all orbs, what they are copied from, and what else the driver keeps there.<small>integer</small></dd>
+<dt>limit</dt><dd>MiB. From here on no new orb is made. 0 if the driver can't tell what is used.<small>integer</small></dd>
+<dt>full</dt><dd>The limit is reached.<small>boolean</small></dd>
+<dt>warning</dt><dd>Says so when most of it is used, or all.<small>string</small></dd>
+</dl>
+</div></details>
 <details class="call" id="type-info" open><summary><span class="name">Info</span> <span class="about"></span></summary>
 <div class="more">
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
@@ -2536,7 +2559,8 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
   <i class="a">"others"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">},</i>
   <i class="a">"free"</i><i class="p">:</i> <i class="p">{</i><i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i> <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">},</i>
   <i class="a">"busy_app"</i><i class="p">:</i> <i class="s">"Xcode"</i><i class="p">,</i>
-  <i class="a">"busy_cpu"</i><i class="p">:</i> <i class="m">2</i>
+  <i class="a">"busy_cpu"</i><i class="p">:</i> <i class="m">2</i><i class="p">,</i>
+  <i class="a">"disk"</i><i class="p">:</i> <i class="p">{</i><i class="a">"used"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"limit"</i><i class="p">:</i> <i class="m">0</i><i class="p">,</i> <i class="a">"full"</i><i class="p">:</i> <i class="k">false</i><i class="p">,</i> <i class="a">"warning"</i><i class="p">:</i> <i class="s">"..."</i><i class="p">}</i>
 <i class="p">}</i></code></pre></figure>
 <dl class="keys">
 <dt>cores</dt><dd>What is shared now.<small>integer</small></dd>
@@ -2551,6 +2575,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dt>free</dt><dd>What nothing uses now.<small><a href="#type-amount">Amount</a></small></dd>
 <dt>busy_app</dt><dd>The program that makes the pool smaller while it is open.<small>string</small></dd>
 <dt>busy_cpu</dt><dd>The cores that are shared then.<small>integer</small></dd>
+<dt>disk</dt><dd>The disk space that orbs share, a minute old at most.<small><a href="#type-disk">Disk</a></small></dd>
 </dl>
 </div></details>
 <details class="call" id="type-prompt" open><summary><span class="name">Prompt</span> <span class="about"></span></summary>
@@ -3171,6 +3196,12 @@ Mytool<i class="p">:</i> <i class="f">Host</i><i class="p">{</i>Machine<i class=
 <i class="c">// after its next restart, which Resize says how to do.</i>
 <i class="k">type</i> Resizer <i class="k">interface</i><i class="p">{</i> <i class="f">Resize</i><i class="p">(</i><i class="p">)</i> <i class="n">string</i> <i class="p">}</i>
 
+<i class="c">// Disker is a driver that can tell the disk space, in MiB: what its machines take, and what</i>
+<i class="c">// they could take together. Without it orbs sets no limit.</i>
+<i class="k">type</i> Disker <i class="k">interface</i> <i class="p">{</i>
+  <i class="f">Disk</i><i class="p">(</i><i class="p">)</i> <i class="p">(</i>used<i class="p">,</i> total <i class="n">int</i><i class="p">,</i> err <i class="n">error</i><i class="p">)</i>
+<i class="p">}</i>
+
 <i class="k">type</i> As <i class="k">struct</i><i class="p">{</i> Root<i class="p">,</i> TTY <i class="n">bool</i> <i class="p">}</i></code></pre></figure>
 </div></section>
 <section class="part"><h3 id="expects"><a href="#expects">What it must do</a></h3><div>
@@ -3184,6 +3215,7 @@ Mytool<i class="p">:</i> <i class="f">Host</i><i class="p">{</i>Machine<i class=
 <li><strong>Limits:</strong> <code class="whole">Limit</code> works on a running machine, every few seconds. If your tool only takes whole cores, answer true to <code class="whole">WholeCores</code>.</li>
 <li><strong>Usage:</strong> the daemon reads <code class="whole">/sys/fs/cgroup</code> in each machine. It must be the machine’s own cgroup v2.</li>
 <li><strong>Pool:</strong> <code class="whole">Pool</code> gets the settings <code class="whole">cpu</code> and <code class="whole">memory</code>, where 0 is up to you, and answers with what there is. If a new size needs a restart of your tool, add the method <code class="whole">Resize</code>, which says how to do that.</li>
+<li><strong>Disk:</strong> optional. With a method <code>Disk() (used, total int, err error)</code>, in MiB, the <a href="#disk">disk limit</a> works.</li>
 <li><strong>Folders:</strong> <code class="whole">Share</code> replaces the folders that a stopped machine had. In the machine, the files of the host’s user must belong to the machine’s user.</li>
 </ul>
 <p>Limiting SSH between orbs needs nothing from you: <code class="whole">driver.SSH(d, name)</code> works with every driver, through <code class="whole">Argv</code>.</p>

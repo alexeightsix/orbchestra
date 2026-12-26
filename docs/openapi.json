@@ -142,6 +142,33 @@
         ],
         "type": "object"
       },
+      "Disk": {
+        "properties": {
+          "full": {
+            "description": "The limit is reached.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "MiB. From here on no new orb is made. 0 if the driver can't tell what is used.",
+            "type": "integer"
+          },
+          "used": {
+            "description": "MiB on the disk: all orbs, what they are copied from, and what else the driver keeps there.",
+            "type": "integer"
+          },
+          "warning": {
+            "description": "Says so when most of it is used, or all.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "used",
+          "limit",
+          "full",
+          "warning"
+        ],
+        "type": "object"
+      },
       "Info": {
         "properties": {
           "driver": {
@@ -428,6 +455,10 @@
             "description": "What is shared now.",
             "type": "integer"
           },
+          "disk": {
+            "$ref": "#/components/schemas/Disk",
+            "description": "The disk space that orbs share, a minute old at most."
+          },
           "free": {
             "$ref": "#/components/schemas/Amount",
             "description": "What nothing uses now."
@@ -468,7 +499,8 @@
           "others",
           "free",
           "busy_app",
-          "busy_cpu"
+          "busy_cpu",
+          "disk"
         ],
         "type": "object"
       },
@@ -1674,6 +1706,16 @@
               }
             },
             "description": "Anything else, such as a command of the driver that failed."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The orbs use all of their disk space: no new one until some are deleted."
           }
         },
         "summary": "Make an orb.",
@@ -4039,6 +4081,16 @@
               }
             },
             "description": "The driver is off, so nobody knows if there is such an orb."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The orbs use all of their disk space: no new one until some are deleted."
           }
         },
         "summary": "Make new orbs in which a coding session goes on: its conversation, and its project folder with git history, branch and changes that are not committed.",
@@ -4174,6 +4226,16 @@
               }
             },
             "description": "The driver is off, so nobody knows if there is such an orb."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The orbs use all of their disk space: no new one until some are deleted."
           }
         },
         "summary": "Like cloning, but for one orb, and the agent where it was is ended, and its orb is stopped, not deleted.",

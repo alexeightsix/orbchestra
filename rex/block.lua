@@ -243,6 +243,12 @@ local function draw_total(frame, s)
   one(4, "CPU", cores, pool.cores, ("%.1f / %g cores"):format(cores, pool.cores), color.cpu)
   one(5, "Memory", memory, pool.memory, ("%.1f / %.1f GB"):format(gb(memory), gb(pool.memory)), color.memory)
   one(6, "Load", load, pool.cores, ("%.1f"):format(load), color.load)
+  local disk = pool.disk
+  if disk and disk.limit > 0 then
+    local paint = disk.warning ~= "" and hot or color.memory
+    one(7, "Disk", disk.used, disk.limit, ("%.0f / %.0f GB"):format(gb(disk.used), gb(disk.limit)), paint)
+    if disk.warning ~= "" then frame:print(3, 8, hot("● "), disk.warning) end
+  end
 end
 
 local function draw_card(frame, x, y, width, o, m, past, pool)
@@ -374,7 +380,8 @@ rex.block_type{
     local top = 2
     if s.pool then
       draw_total(frame, s)
-      top = 8
+      local disk = s.pool.disk
+      top = 8 + (disk and disk.limit > 0 and 1 or 0) + (disk and disk.warning ~= "" and 1 or 0)
     end
     if #s.orbs == 0 then
       frame:print(3, top, dim("No orbs yet. A new tab in this session makes one."))

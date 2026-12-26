@@ -210,7 +210,7 @@ local function draw_total(frame, s)
   end
   local count = #s.orbs == 1 and "1 orb" or #s.orbs .. " orbs"
   local busy = (pool.busy or "") ~= "" and "  fewer cores while " .. pool.busy .. " is open" or ""
-  frame:print(3, 2, color.cpu("◆ "), bold(s.host or ""), dim("  " .. count .. busy))
+  frame:print(3, 2, color.cpu("◆ "), bold("Total"), dim("  " .. count .. " on " .. (s.host or "this machine") .. busy))
   local bar = width - 9 - 24
   if bar < 6 then bar = 0 end
   local function one(y, name, value, limit, text, paint)

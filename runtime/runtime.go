@@ -589,9 +589,10 @@ func (r *Runtime) Attach(name string) ([]string, error) {
 	if config.Open != "" {
 		first = config.Open + "; " + first
 	}
+	// ctrl_l: with winch, a program paints nothing on a new terminal of the same size.
 	return r.driver.Argv(o.Name, driver.As{TTY: true}, "sh", "-c",
 		sayWaiting+`shell=$(getent passwd "$(id -un)" | cut -d: -f7)
-exec dtach -A .orbs-shell -r winch "$shell" -ic "$1" "$shell"`, "--", first), nil
+exec dtach -A .orbs-shell -r ctrl_l "$shell" -ic "$1" "$shell"`, "--", first), nil
 }
 
 // sayWaiting tells a new terminal that a Claude in the orb waits for the user (OSC 7501).

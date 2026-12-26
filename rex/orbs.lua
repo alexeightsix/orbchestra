@@ -274,7 +274,7 @@ local large = { 0.05, 0.05, 0.9, 0.9 }
 
 action("orbs", "Orbs…", "list manage rename stop update logs", function(ctx) panel(ctx, "Orbs", large) end)
 action("orb_usage", "Orb Usage", "cpu memory cores allocation top", function(ctx)
-  panel(ctx, "Orb Usage", { 0.15, 0.25, 0.7, 0.4 }, "top")
+  panel(ctx, "Orb Usage", { 0.15, 0.25, 0.7, 0.4 }, "stats", "-f")
 end)
 
 action("orb_prompt", "Orb Prompt…", "base instructions claude codex agent", function(ctx)
@@ -298,7 +298,7 @@ action("orb_prompt", "Orb Prompt…", "base instructions claude codex agent", fu
   if what == "reset" then
     api(ctx, "DELETE", "/v1/prompt" .. (provider and "/" .. provider or ""))
   elseif what == "edit" and provider then
-    panel(ctx, "Orb Prompt", large, "prompt", "edit", "--for", provider)
+    panel(ctx, "Orb Prompt", large, "prompt", "edit", "--agent", provider)
   elseif what == "edit" then
     panel(ctx, "Orb Prompt", large, "prompt", "edit")
   end

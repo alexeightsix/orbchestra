@@ -61,6 +61,30 @@ creating | updating | login)
   fi
   ;;
 esac
+# Pre-flight: what an agent needs in a new orb. Silent when all is there; else it says what is
+# missing, in the tab and in its status. It never stops the shell from opening.
+preflight() {
+  local script out
+  read -r -d '' script <<'CHECKS'
+m=
+c() { sh -c "$2" >/dev/null 2>&1 || m="$m $1"; }
+c ssh-key 'ls ~/.ssh/id_* | grep -q .'
+c git-identity 'git config --global user.name && git config --global user.email'
+c gh-login 'gh auth status'
+c claude-login 'test -s ~/.claude.json'
+c shared-folder 'test -d /var/cache/shared'
+c Creds/env 'test -e ~/Creds/env'
+echo "$m"
+CHECKS
+  # base64 has no characters that JSON or the shell would mind.
+  out=$(@orbs@ api POST "/v1/orbs/$name/run" \
+    "{\"command\":[\"sh\",\"-c\",\"echo $(printf %s "$script" | base64 | tr -d '\n') | base64 -d | sh\"],\"timeout\":20}" 2>/dev/null |
+    sed -nE 's/.*"stdout":"([^"\\]*).*/\1/p')
+  [[ -n ${out// /} ]] || return 0
+  printf 'Pre-flight: missing in %s:%s\n\n' "$name" "$out"
+  status error "pre-flight: missing$out"
+}
+preflight
 # Incus lets its group in. A Rex that runs since before you were in it doesn't have the group.
 if [[ " $(id -nG "$(id -un)") " == *" incus-admin "* && " $(id -nG) " != *" incus-admin "* ]]; then
   exec sg incus-admin -c "exec @orbs@ shell '$name'"

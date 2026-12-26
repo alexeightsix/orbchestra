@@ -154,6 +154,10 @@ in
         ConditionUser = cfg.user;
         StartLimitIntervalSec = 0;
       };
+      path = [
+        pkgs.bash
+        pkgs.procps
+      ];
       serviceConfig = {
         ExecStart = "${cfg.rex.command} do --autostart=false ${cfg.package}/share/orbs/rex/watch.lua --all";
         Restart = "always";

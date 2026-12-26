@@ -590,9 +590,20 @@ func (r *Runtime) Attach(name string) ([]string, error) {
 		first = config.Open + "; " + first
 	}
 	return r.driver.Argv(o.Name, driver.As{TTY: true}, "sh", "-c",
-		`shell=$(getent passwd "$(id -un)" | cut -d: -f7)
+		sayWaiting+`shell=$(getent passwd "$(id -un)" | cut -d: -f7)
 exec dtach -A .orbs-shell -r winch "$shell" -ic "$1" "$shell"`, "--", first), nil
 }
+
+// sayWaiting tells a new terminal that a Claude in the orb waits for the user (OSC 7501).
+// Claude says it once, to the terminal of that moment, and dtach doesn't repeat it.
+const sayWaiting = `for file in .claude/sessions/*.json; do
+	grep -q '"status":"waiting"' "$file" 2>/dev/null || continue
+	kill -0 "$(sed -nE 's/^\{"pid":([0-9]+).*/\1/p' "$file")" 2>/dev/null || continue
+	why=$(sed -nE 's/.*"waitingFor":"([^"]*)".*/\1/p' "$file") kind=question
+	case $why in *permission*) kind=permission ;; esac
+	printf '\033]7501;state=blocked:kind=%s:app=claude-code:msg=%s\033\\' "$kind" "$(printf %s "${why:-waiting for you}" | base64 | tr -d '\n')"
+done
+`
 
 // Exec returns the command that runs command in it.
 func (r *Runtime) Exec(name string, root bool, command []string) ([]string, error) {

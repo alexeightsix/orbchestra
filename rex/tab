@@ -58,4 +58,8 @@ creating | updating | login)
   fi
   ;;
 esac
+# Incus lets its group in. A Rex that runs since before you were in it doesn't have the group.
+if [[ " $(id -nG "$(id -un)") " == *" incus-admin "* && " $(id -nG) " != *" incus-admin "* ]]; then
+  exec sg incus-admin -c "exec @orbs@ shell '$name'"
+fi
 exec @orbs@ shell "$name"

@@ -759,3 +759,27 @@ func TestStartShared(t *testing.T) {
 		t.Errorf("the log has %q", log)
 	}
 }
+
+func TestConfirmGC(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	r := New(&fake{})
+	if got := r.confirmGC("orb-x"); got != "" {
+		t.Errorf("without the setting nobody is asked, but: %q", got)
+	}
+	write := func(command string) {
+		os.MkdirAll(home+"/.config/orbs", 0o700)
+		os.WriteFile(home+"/.config/orbs/config.toml", []byte("gc_confirm = '"+command+"'\n"), 0o600)
+	}
+	write(`test "$ORB" = orb-x`) // exit 0: it may go
+	if got := r.confirmGC("orb-x"); got != "" {
+		t.Errorf("a yes should delete, but: %q", got)
+	}
+	if got := r.confirmGC("orb-y"); got == "" {
+		t.Error("a no should keep the orb")
+	}
+	write(`exit 3`)
+	if got := r.confirmGC("orb-x"); got == "" {
+		t.Error("a failed command should keep the orb")
+	}
+}

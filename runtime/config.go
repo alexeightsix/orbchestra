@@ -28,6 +28,7 @@ type Config struct {
 	Share          []string          `about:"Folders of this machine that are live in each orb, read-write: \"/here\", in the orb at the same path, or \"/here:/there\"."`
 	GC             string            `match:"^(([0-9]+(\\.[0-9]+)?(s|m|h))+)?$" about:"Every new orb is marked to be deleted after this long, like 6h or 90m. Empty: none is. orbs gc NAME --cancel keeps one."`
 	GCIdle         string            `toml:"gc_idle" match:"^(([0-9]+(\\.[0-9]+)?(s|m|h))+)?$" about:"A marked orb is deleted only when no terminal in it was used for this long, so an agent that works is never cut off. 10m if not set."`
+	GCConfirm      string            `toml:"gc_confirm" about:"A command, run by sh with ORB set to the name, before a marked orb is deleted. Exit 0 deletes it; anything else keeps it and takes the mark away. It has 2 minutes. Empty: no one is asked."`
 	Names          Names
 	Log            Log
 	Orbstack       Host

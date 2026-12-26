@@ -1,9 +1,12 @@
 package runtime
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"maps"
+	"os"
+	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -156,6 +159,10 @@ func (r *Runtime) collectOne(id, name string, at, now time.Time) error {
 	if err != nil || o.ID != id || o.State != "stopped" && r.attached(name, idle) {
 		return nil // the next look tries again
 	}
+	if kept := r.confirmGC(name); kept != "" {
+		note(name, "kept: "+kept)
+		return r.mark(id, &at, time.Time{})
+	}
 	begun := time.Now()
 	err = r.destroy(o)
 	r.did(LogLine{Time: begun, Operation: "orbCollected", Orb: name}, err)
@@ -181,4 +188,25 @@ func attachedScript(idle time.Duration) string {
 func (r *Runtime) attached(name string, idle time.Duration) bool {
 	out, err := driver.RunInput(10*time.Second, nil, r.driver.Argv(name, driver.As{}, "sh", "-c", attachedScript(idle))...)
 	return err != nil || strings.TrimSpace(out) != "no"
+}
+
+// confirmGC asks the owner, through the command of gc_confirm, before an orb is deleted. It
+// answers why the orb stays, or "" if it may go. Without the setting nobody is asked.
+func (r *Runtime) confirmGC(name string) string {
+	c, err := LoadConfig()
+	if err != nil || strings.TrimSpace(c.GCConfirm) == "" {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "sh", "-c", c.GCConfirm)
+	cmd.Env = append(os.Environ(), "ORB="+name)
+	cmd.WaitDelay = time.Second
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return "nobody answered within 2 minutes"
+		}
+		return "the owner said no, or gc_confirm failed: " + err.Error()
+	}
+	return ""
 }

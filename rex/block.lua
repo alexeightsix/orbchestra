@@ -104,10 +104,8 @@ method("keep", { name = "string" }, "Take that mark away.", function(a) return a
 method("exec", { name = "string", command = "array", root = "boolean?", timeout = "integer?" },
   'Run a command in an orb, such as ["uname","-a"], without a shell. Answers stdout, stderr, code and timed_out. timeout is in seconds, 30 by default and at most 120. Give rex a longer --timeout too: its own is 10s.',
   function(a)
-    local started = api("POST", orb(a.name, "/exec"), { command = a.command, root = a.root })
-    local r = exec(started.argv, math.max(1, math.min(a.timeout or 30, 120)))
-    -- The API log says how it ended. A command that timed out has no code, and a failure here is no reason to fail.
-    if r.code then pcall(api, "POST", orb(a.name, "/exec/" .. started.id), { code = r.code }) end
+    -- The daemon runs it: it has the rights to the driver, and a Rex plugin may not.
+    local r = api("POST", orb(a.name, "/run"), { command = a.command, root = a.root, timeout = a.timeout })
     return { stdout = r.stdout, stderr = r.stderr, code = r.code, timed_out = r.timed_out or false }
   end)
 method("logs", { name = "string" }, "The log of how an orb was made or updated, also after it failed, as text in log.",

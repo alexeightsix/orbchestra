@@ -31,6 +31,7 @@ type body struct {
 	In           string          `json:"in" format:"go-duration" about:"After how long, like 30m or 2h. Left out: 1h."`
 	Command      []string        `json:"command" about:"The program and its arguments. No shell reads them, and the program can't start with a dash."`
 	Root         bool            `json:"root" about:"As root, not as the orb's user."`
+	Timeout      int             `json:"timeout" about:"Seconds that the daemon waits for a command: 30 if left out, at most 120."`
 	Key          string          `json:"key" about:"A key that GET /v1/config lists, or copy.\"SOURCE\"."`
 	Value        json.RawMessage `json:"value" about:"Of the setting's type, or as text. null is the default again."`
 	Code         *int            `json:"code" about:"Its exit status."`
@@ -64,6 +65,12 @@ type (
 	}
 	newName struct {
 		Name string `json:"name" about:"With the orb- in front."`
+	}
+	captured struct {
+		Stdout   string `json:"stdout" about:"What it printed."`
+		Stderr   string `json:"stderr" about:"What it printed as errors."`
+		Code     int    `json:"code" about:"How it ended. -1 if it didn't."`
+		TimedOut bool   `json:"timed_out" about:"It was stopped after timeout."`
 	}
 	sshConfig struct {
 		Config string `json:"config" about:"Lines for ~/.ssh/config."`
@@ -165,6 +172,10 @@ func routes() []route {
 				}
 				orb, err := CleanName(name(req))
 				return argv{r.keepRun(orb, b.Command), command}, err
+			}},
+		{id: "runCaptured", call: "POST /v1/orbs/{name}/run", about: "Runs a command in it, here in the daemon, and answers what it printed. For a client that can't run argv itself, such as one without the rights to the driver. Starts the orb.", takes: "command root? timeout?", answer: captured{},
+			do: func(r *Runtime, req *http.Request, b body) (any, error) {
+				return r.RunCaptured(name(req), b.Root, b.Command, b.Timeout)
 			}},
 		{id: "copyOrb", call: "POST /v1/orbs/{name}/cp", cli: "orbs cp FILE NAME:FOLDER", about: "The command that puts a tar from its input into a folder of the orb, or with out takes a file or folder out as a tar. Starts the orb, but not the command: run argv yourself, with tar at your end. Say how it ended like a command of exec.", takes: "path? out?", answer: argv{},
 			do: func(r *Runtime, req *http.Request, b body) (any, error) {

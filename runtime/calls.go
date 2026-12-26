@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -441,4 +443,36 @@ func copyFile(from, to string) error {
 	}
 	_, err = io.Copy(out, in)
 	return errors.Join(err, out.Close())
+}
+
+// RunCaptured runs a command in an orb as the daemon, which has the rights to the driver, and
+// answers what it printed and how it ended.
+func (r *Runtime) RunCaptured(orbName string, root bool, command []string, seconds int) (captured, error) {
+	argv, err := r.Exec(orbName, root, command)
+	if err != nil {
+		return captured{}, err
+	}
+	if seconds <= 0 {
+		seconds = 30
+	}
+	seconds = min(seconds, 120)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(seconds)*time.Second)
+	defer cancel()
+	var out, errs bytes.Buffer
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Stdout, cmd.Stderr, cmd.WaitDelay = &out, &errs, time.Second
+	err = cmd.Run()
+	c := captured{Stdout: out.String(), Stderr: errs.String(), TimedOut: ctx.Err() == context.DeadlineExceeded}
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+	case errors.As(err, &exit):
+		c.Code = exit.ExitCode()
+	default:
+		c.Code = -1
+		if !c.TimedOut {
+			c.Stderr += err.Error()
+		}
+	}
+	return c, nil
 }

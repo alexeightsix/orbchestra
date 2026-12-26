@@ -115,6 +115,33 @@
         "required": [],
         "type": "object"
       },
+      "Captured": {
+        "properties": {
+          "code": {
+            "description": "How it ended. -1 if it didn't.",
+            "type": "integer"
+          },
+          "stderr": {
+            "description": "What it printed as errors.",
+            "type": "string"
+          },
+          "stdout": {
+            "description": "What it printed.",
+            "type": "string"
+          },
+          "timed_out": {
+            "description": "It was stopped after timeout.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stdout",
+          "stderr",
+          "code",
+          "timed_out"
+        ],
+        "type": "object"
+      },
       "Info": {
         "properties": {
           "driver": {
@@ -2883,6 +2910,119 @@
           "orbs"
         ],
         "x-cli": "orbs restart NAME"
+      }
+    },
+    "/v1/orbs/{name}/run": {
+      "post": {
+        "description": "For a client that can't run argv itself, such as one without the rights to the driver. Starts the orb.",
+        "operationId": "runCaptured",
+        "parameters": [
+          {
+            "description": "An orb. xyz is the same as orb-xyz.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "command": {
+                    "description": "The program and its arguments. No shell reads them, and the program can't start with a dash.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "root": {
+                    "description": "As root, not as the orb's user.",
+                    "type": "boolean"
+                  },
+                  "timeout": {
+                    "description": "Seconds that the daemon waits for a command: 30 if left out, at most 120.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "command"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Captured"
+                }
+              }
+            },
+            "description": "Done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is wrong: the error says what."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is no such orb, no log of it, or no such run."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not possible as things are now, such as an orb that is being made or a name that is taken."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Anything else, such as a command of the driver that failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The driver is off, so nobody knows if there is such an orb."
+          }
+        },
+        "summary": "Runs a command in it, here in the daemon, and answers what it printed.",
+        "tags": [
+          "orbs"
+        ]
       }
     },
     "/v1/orbs/{name}/ssh": {

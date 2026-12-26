@@ -336,7 +336,7 @@ rex.block_type{
   on = {
     mouse = function(self, e)
       if e.kind == "press" and e.button == "left" then open_card(self, e) end
-      if e.button == "wheel_down" then scroll(self, 1) elseif e.button == "wheel_up" then scroll(self, -1) end
+      if e.kind == "wheel" then scroll(self, e.dy) end
     end,
   },
   draw = function(self, frame)

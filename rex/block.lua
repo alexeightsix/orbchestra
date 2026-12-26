@@ -91,7 +91,7 @@ method("rename", { name = "string", new = "string" }, "Rename an orb.",
   function(a) return api("PATCH", orb(a.name), { name = a.new }) end)
 -- Titles live in a file that watch.lua reads: it puts them on the tabs.
 local titles_path = os.getenv("HOME") .. "/.local/state/orbs/rex-titles.json"
-method("title", { name = "string", title = "string", details = "string?" },
+method("set_title", { name = "string", title = "string", details = "string?" },
   "Name the tab of an orb for what its agent is doing now: a few words (at most 40 characters), such as `fix login redirect`. Call it when the work starts, and again whenever the scope changes. `details` is one or two sentences shown when the mouse is over the tab. An empty title puts the orb's name back. The orb keeps its name.",
   function(a)
     local title = (a.title:gsub("%c", " "):gsub("^%s+", ""):gsub("%s+$", ""))

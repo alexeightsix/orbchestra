@@ -14,13 +14,7 @@ tool for that, Orbchestra. Its machines are called orbs, and the command is `orb
 
 ## One task, one machine
 
-A task looks like this:
-
-```sh
-orbs create fix-login     # a new machine
-orbs shell fix-login      # let an agent loose in it
-orbs rm -f fix-login      # gone, with everything in it
-```
+I create an orb, let an agent loose in it, and delete it with everything in it when the work is done.
 
 The [first one](https://alexeightsix.github.io/orbchestra/#first) takes a few minutes. After that it takes seconds,
 because each new orb is a copy of a finished one.
@@ -32,15 +26,8 @@ the orb. If I forget which orbs are done, I can tell one to
 
 ## The machine is a text file
 
-What is in an orb is [written down in Nix](https://alexeightsix.github.io/orbchestra/#machine):
-
-```nix
-{ pkgs, ... }:
-{
-  environment.systemPackages = [ pkgs.nodejs pkgs.ripgrep ];
-  virtualisation.docker.enable = true;
-}
-```
+What is in an orb is [written down in Nix](https://alexeightsix.github.io/orbchestra/#machine): the tools, the services
+and the user.
 
 When an agent misses a tool, I add a line, and every new orb has it. Nobody has to remember how a machine was set up, and
 the ones on my Mac and on my server have the same tools.
@@ -57,9 +44,8 @@ music software like Ableton Live, which can't wait for a core.
 ## Changing my mind halfway
 
 Sometimes a task starts on my own computer, and only then turns out to be a job for an orb.
-[`orbs move --from-host`](https://alexeightsix.github.io/orbchestra/#session) takes the coding session along: the
-conversation, the branch, and the changes I haven't committed. `orbs clone` copies one, to try a second idea from the same
-point.
+I can [move the coding session](https://alexeightsix.github.io/orbchestra/#session) into one: the conversation, the branch,
+and the changes I haven't committed. I can also clone a session, to try a second idea from the same point.
 
 ## What it does not protect
 
@@ -83,14 +69,8 @@ the label `orb`. Agents can [make orbs themselves](https://alexeightsix.github.i
 
 ## Try it
 
-On a Mac with Apple silicon, Ubuntu, Debian or Fedora:
-
-```sh
-curl -fsSLO https://raw.githubusercontent.com/alexeightsix/orbchestra/main/setup.sh
-bash setup.sh
-```
-
-It shows its plan and asks before it changes anything. If you already use nix-darwin or NixOS, add
+It runs on a Mac with Apple silicon, Ubuntu, Debian and Fedora. The [setup script](setup.sh) shows its plan and asks before
+it changes anything. If you already use nix-darwin or NixOS, add
 [the module](https://alexeightsix.github.io/orbchestra/#install) instead.
 
 The rest is in the [documentation](https://alexeightsix.github.io/orbchestra/):

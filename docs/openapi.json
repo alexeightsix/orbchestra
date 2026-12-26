@@ -658,6 +658,10 @@
             "description": "What it uses, on average since the last look.",
             "type": "number"
           },
+          "load": {
+            "description": "Threads that run or wait for a core or a disk, on average over a minute: more than max_cores is too much work.",
+            "type": "number"
+          },
           "max_cores": {
             "description": "The most it may use now.",
             "type": "number"
@@ -687,6 +691,7 @@
         "required": [
           "cores",
           "memory",
+          "load",
           "max_cores",
           "max_memory",
           "priority",

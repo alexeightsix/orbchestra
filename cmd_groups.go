@@ -1001,9 +1001,9 @@ func showStats(flags listFlags, names []string) error {
 			rows = append(rows, usageRow{name, pool.Machines[name]})
 		}
 	}
-	return list(flags, rows, func(r usageRow) string { return r.Name }, []string{"NAME", "CORES", "MEMORY", "PRIORITY"},
+	return list(flags, rows, func(r usageRow) string { return r.Name }, []string{"NAME", "CORES", "MEMORY", "LOAD", "PRIORITY"},
 		func(r usageRow) []string {
-			return []string{r.Name, fmt.Sprintf("%.2f / %.1f", r.Cores, r.MaxCores), mebibytes(r.Memory) + " / " + mebibytes(r.MaxMemory), r.Priority}
+			return []string{r.Name, fmt.Sprintf("%.2f / %.1f", r.Cores, r.MaxCores), mebibytes(r.Memory) + " / " + mebibytes(r.MaxMemory), fmt.Sprintf("%.2f", r.Load), r.Priority}
 		})
 }
 

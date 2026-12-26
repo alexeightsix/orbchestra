@@ -23,7 +23,7 @@ func TestLimits(t *testing.T) {
 	cores := func(used ...float64) (got []float64) {
 		m := map[string]use{}
 		for i, c := range used {
-			m[string(rune('a'+i))] = use{c, 500}
+			m[string(rune('a'+i))] = use{cores: c, mib: 500}
 		}
 		out := limits(m, nil, 4, 8192, true, false)
 		for i := range used {
@@ -111,7 +111,7 @@ func (f *fake) Argv(name string, _ driver.As, command ...string) []string {
 		return []string{"echo", f.attached}
 	}
 	if command[len(command)-1] == usageScript {
-		return append([]string{"echo", "100", "0", "2147483648", "0"}, f.size...) // 2 GiB in use
+		return append([]string{"echo", "3", "100", "0", "2147483648", "0"}, f.size...) // 2 threads beside grep, 2 GiB in use
 	}
 	return append([]string{"echo"}, command...)
 }
@@ -127,6 +127,9 @@ func TestPoolOfOthers(t *testing.T) {
 	}
 	if got, want := shown.Machines["orb-a"].MaxMemory, (8192-spare-2048)/256*256; got != want {
 		t.Errorf("it may use %d MiB, want %d", got, want)
+	}
+	if got := shown.Machines["orb-a"].Load; got != 2 {
+		t.Errorf("its load is %v, want 2", got)
 	}
 
 	// The settings ask for 4 cores and 8 GiB, but the driver was not restarted yet.
@@ -413,9 +416,9 @@ func TestWeights(t *testing.T) {
 		names := []string{"a", "b", "c"}[:len(c.weights)]
 		for i, name := range names {
 			weight[name] = c.weights[i]
-			used[name] = use{0, 1000}
+			used[name] = use{cores: 0, mib: 1000}
 			if c.busy[i] {
-				used[name] = use{float64(c.cores) / float64(len(names)), 1000}
+				used[name] = use{cores: float64(c.cores) / float64(len(names)), mib: 1000}
 			}
 		}
 		var out map[string]limit
@@ -429,7 +432,7 @@ func TestWeights(t *testing.T) {
 			}
 			for i, name := range names {
 				if c.busy[i] {
-					used[name] = use{out[name].cores * min(1, float64(c.cores)/all), 1000}
+					used[name] = use{cores: out[name].cores * min(1, float64(c.cores)/all), mib: 1000}
 				}
 			}
 		}
@@ -449,7 +452,7 @@ func TestWeights(t *testing.T) {
 			t.Errorf("%v: %v cores of %d", c.weights, sum, c.cores)
 		}
 	}
-	out := limits(map[string]use{"a": {0, 1000}, "b": {0, 1000}}, map[string]float64{"a": 4}, 4, 8192, true, false)
+	out := limits(map[string]use{"a": {mib: 1000}, "b": {mib: 1000}}, map[string]float64{"a": 4}, 4, 8192, true, false)
 	if out["a"].mib <= out["b"].mib {
 		t.Errorf("memory: %v", out)
 	}

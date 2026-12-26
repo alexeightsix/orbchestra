@@ -22,7 +22,7 @@ import (
 
 const spare = 512 // MiB that no machine is offered
 
-type use struct{ cores, mib float64 }
+type use struct{ cores, mib, load float64 }
 
 type limit struct {
 	cores float64
@@ -115,6 +115,7 @@ type Amount struct {
 type Usage struct {
 	Cores        float64 `json:"cores" about:"What it uses, on average since the last look."`
 	Memory       int     `json:"memory" about:"What it uses, in MiB."`
+	Load         float64 `json:"load" about:"Threads that run or wait for a core or a disk, on average over a minute: more than max_cores is too much work."`
 	MaxCores     float64 `json:"max_cores" about:"The most it may use now."`
 	MaxMemory    int     `json:"max_memory" about:"The most it may use now, in MiB."`
 	Priority     string  `json:"priority" enum:"low normal high" about:"How much of the pool it gets beside others."`
@@ -149,9 +150,13 @@ type pool struct {
 	priority func(id string) priority
 }
 
+// The first is what of the machine's threads run or wait: its /proc/loadavg is about all
+// machines together. grep counts itself.
+//
 // The last three are not the machine's own: the cores, the KiB in a page and the pages of the
 // kernel that all machines share. /proc/meminfo may only show the machine's limits.
-const usageScript = `cut -d' ' -f1 /proc/uptime; awk '/^usage_usec/{print $2}' /sys/fs/cgroup/cpu.stat
+const usageScript = `grep -hsE "^State:.[RD]" /proc/[0-9]*/task/*/status | wc -l
+cut -d' ' -f1 /proc/uptime; awk '/^usage_usec/{print $2}' /sys/fs/cgroup/cpu.stat
 cat /sys/fs/cgroup/memory.current; awk '/^inactive_file/{print $2}' /sys/fs/cgroup/memory.stat
 awk -F, '{for (i = 1; i <= NF; i++) {split($i, a, "-"); n += a[2] == "" ? 1 : a[2] - a[1] + 1}; print n}' /sys/devices/system/cpu/present
 awk '/KernelPageSize/{print $2; exit}' /proc/self/smaps; awk '/managed/{n += $2} END{print n}' /proc/zoneinfo`
@@ -169,23 +174,25 @@ func (p *pool) usage() (map[string]use, error) {
 			continue
 		}
 		p.ids[m.Name] = m.ID
-		var up, cpu, memory, cache float64
+		var busy, up, cpu, memory, cache float64
 		argv := p.driver.Argv(m.Name, driver.As{Root: true}, "sh", "-c", usageScript)
 		out, err := driver.RunInput(10*time.Second, nil, argv...)
 		var cores, page, pages int
-		n, _ := fmt.Sscan(out, &up, &cpu, &memory, &cache, &cores, &page, &pages)
-		if n == 7 {
+		n, _ := fmt.Sscan(out, &busy, &up, &cpu, &memory, &cache, &cores, &page, &pages)
+		if n == 8 {
 			p.actual = Size{cores, page * pages >> 10}
 		}
-		if err != nil || n < 4 {
+		if err != nil || n < 5 {
 			// Starting, stopping, or too busy to answer: what it had is still taken.
 			if old, ok := p.last[m.ID]; ok {
 				used[m.Name], seen[m.ID] = old.use, old
 			}
 			continue
 		}
-		u := use{mib: math.Max(0, memory-cache) / (1 << 20)}
+		u := use{mib: math.Max(0, memory-cache) / (1 << 20), load: math.Max(0, busy-1)}
 		if old, ok := p.last[m.ID]; ok && up > old.up {
+			before := math.Exp(-(up - old.up) / 60)
+			u.load = old.use.load*before + u.load*(1-before)
 			u.cores = math.Max(0, cpu-old.cpu) / 1e6 / (up - old.up)
 		}
 		used[m.Name], seen[m.ID] = u, counters{up, cpu, u}
@@ -239,7 +246,7 @@ func (p *pool) step() (*Pool, error) {
 		}
 	}
 	shown.Cores, shown.Memory = cores, mib
-	free, others := use{float64(cores), float64(mib)}, use{}
+	free, others := use{cores: float64(cores), mib: float64(mib)}, use{}
 	for name, u := range used {
 		free.cores -= u.cores
 		free.mib -= u.mib
@@ -277,8 +284,9 @@ func (p *pool) step() (*Pool, error) {
 		if most == 0 {
 			most = mib
 		}
-		shown.Machines[name] = Usage{math.Round(used[name].cores*100) / 100, int(used[name].mib), l.cores, most,
-			priorities[name].Level, priorities[name].left(time.Now())}
+		shown.Machines[name] = Usage{Cores: math.Round(used[name].cores*100) / 100, Memory: int(used[name].mib),
+			Load: math.Round(used[name].load*100) / 100, MaxCores: l.cores, MaxMemory: most,
+			Priority: priorities[name].Level, PriorityLeft: priorities[name].left(time.Now())}
 	}
 	p.current = now
 	return shown, nil

@@ -137,22 +137,185 @@ method("prompt_reset", { provider = "string?" }, "Put the base prompt, or a prov
   function(a) return api("DELETE", prompt(a.provider)) end)
 method("schema", {}, "The whole orbs API as OpenAPI 3.1.", function() return api("GET", "schema") end)
 
+-- The picture: what all orbs here use at the top, then a card for each. Colors are the
+-- theme's own, by name.
 local style = rex.tui.style
-local used, dim, bold = style{ fg = "cyan" }, style{ dim = true }, style{ bold = true }
+local bold, dim, line = style{ bold = true }, style{ dim = true }, style{ fg = "bright_black" }
+local color = { cpu = style{ fg = "blue" }, memory = style{ fg = "magenta" }, load = style{ fg = "yellow" } }
+local hot, good, off = style{ fg = "red", bold = true }, style{ fg = "green" }, style{ fg = "bright_black" }
 
--- Solid for what is in use, light for what may still be taken.
-local function bar(now, limit, total, width)
-  local a = math.min(width, math.floor(now / total * width + 0.5))
+local EVERY = 5 -- seconds: the daemon looks as often
+local KEEP = 180 -- looks in a graph, at most: 15 minutes
+local CARD = 9 -- rows, with the empty one below
+
+local function clip(text, width)
+  local out, n = {}, 0
+  for c in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+    n = n + 1
+    if n > width then
+      out[#out] = "…"
+      break
+    end
+    out[n] = c
+  end
+  return table.concat(out), math.min(n, width)
+end
+
+-- A thin line, full for what is in use; up to the limit it could still grow.
+local function gauge(value, limit, total, width, paint)
+  if total <= 0 then return line(("─"):rep(width)) end
+  local a = math.min(width, math.floor(value / total * width + 0.5))
+  if value > 0 and a == 0 then a = 1 end
   local b = math.min(width, math.max(a, math.floor(limit / total * width + 0.5)))
-  return used(("█"):rep(a)), dim(("▒"):rep(b - a) .. ("·"):rep(width - b))
+  if value >= limit * 0.9 then paint = hot end
+  return paint(("━"):rep(a)), line(("━"):rep(b - a) .. ("╌"):rep(width - b))
+end
+
+local steps = { "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" }
+
+-- A graph of the last looks, `rows` high, the newest one at the right.
+local function graph(frame, x, y, width, rows, values, top, paint)
+  for row = 1, rows do
+    local out = {}
+    for i = 1, width do
+      local v = values[#values - width + i]
+      local level = v and math.max(1, math.floor(math.min(v / top, 1) * rows * 8 + 0.5)) or 0
+      local here = level - (rows - row) * 8
+      out[i] = here <= 0 and " " or steps[math.min(8, here)]
+    end
+    frame:print(x, y + row - 1, paint(table.concat(out)))
+  end
+end
+
+local function age(seconds)
+  if not seconds or seconds <= 0 then return "" end
+  if seconds < 3600 then return ("%dm"):format(math.max(1, math.floor(seconds / 60))) end
+  if seconds < 172800 then return ("%dh"):format(math.floor(seconds / 3600)) end
+  return ("%dd"):format(math.floor(seconds / 86400))
+end
+
+local function gb(mib) return mib / 1024 end
+
+local function peak(values, least)
+  for _, v in ipairs(values) do least = math.max(least, v) end
+  return least
+end
+
+-- The top: three gauges, and what they add up to.
+local function draw_total(frame, s)
+  local pool, width = s.pool, frame.width - 4
+  local cores, memory, load = 0, 0, 0
+  for _, m in pairs(pool.machines or {}) do
+    cores, memory, load = cores + m.cores, memory + m.memory, load + (m.load or 0)
+  end
+  local count = #s.orbs == 1 and "1 orb" or #s.orbs .. " orbs"
+  local busy = (pool.busy or "") ~= "" and "  fewer cores while " .. pool.busy .. " is open" or ""
+  frame:print(3, 2, color.cpu("◆ "), bold(s.host or ""), dim("  " .. count .. busy))
+  local bar = width - 9 - 24
+  if bar < 6 then bar = 0 end
+  local function one(y, name, value, limit, text, paint)
+    frame:print(3, y, dim(("%-9s"):format(name)))
+    if bar > 0 then frame:print(12, y, gauge(value, limit, limit, bar, paint)) end
+    local share = limit > 0 and value / limit * 100 or 0
+    frame:print(12 + bar + (bar > 0 and 2 or 0), y, bold(text), dim(("  %d%%"):format(share + 0.5)))
+  end
+  one(4, "CPU", cores, pool.cores, ("%.1f / %g cores"):format(cores, pool.cores), color.cpu)
+  one(5, "Memory", memory, pool.memory, ("%.1f / %.1f GB"):format(gb(memory), gb(pool.memory)), color.memory)
+  one(6, "Load", load, pool.cores, ("%.1f"):format(load), color.load)
+end
+
+local function draw_card(frame, x, y, width, o, m, past, pool)
+  local inner = width - 4
+  local name, n = clip((o.name:gsub("^orb%-", "")), width - 16)
+  local running = m and o.state == "running"
+  local up = running and age(o.uptime) or ""
+  local fill = width - 7 - n - (#up > 0 and #up + 2 or 0)
+  frame:print(x, y, line("╭─ "), (running and good or off)("● "), bold(name), " ", line(("─"):rep(math.max(0, fill))),
+    #up > 0 and dim(" " .. up .. " ") or "", line("╮"))
+  for i = 1, CARD - 3 do
+    frame:print(x, y + i, line("│"))
+    frame:print(x + width - 1, y + i, line("│"))
+  end
+  frame:print(x, y + CARD - 2, line("╰" .. ("─"):rep(width - 2) .. "╯"))
+  x = x + 2
+  if not running then
+    local text = clip(o.error and o.error ~= "" and o.state .. ": " .. o.error or o.state, inner)
+    frame:print(x, y + 3, (o.state == "failed" and hot or dim)(text))
+    return
+  end
+  past = past or { cpu = {}, load = {} }
+  local side = 17 -- the numbers, at the right
+  local wide = inner - side
+  if wide < 6 then
+    frame:print(x, y + 2, color.cpu("CPU    "), ("%.1f / %g"):format(m.cores, m.max_cores))
+    frame:print(x, y + 3, color.memory("Memory "), ("%.1f / %.1f"):format(gb(m.memory), gb(m.max_memory)))
+    frame:print(x, y + 4, color.load("Load   "), ("%.1f"):format(m.load or 0))
+    return
+  end
+  local at = x + wide + 2
+  graph(frame, x, y + 1, wide, 2, past.cpu, peak(past.cpu, 1), color.cpu)
+  frame:print(at, y + 1, color.cpu("CPU"))
+  frame:print(at, y + 2, bold(("%.1f"):format(m.cores)), dim((" / %g cores"):format(m.max_cores)))
+  frame:print(x, y + 4, gauge(m.memory, m.max_memory, pool.memory, wide, color.memory))
+  frame:print(at, y + 3, color.memory("Memory"))
+  frame:print(at, y + 4, bold(("%.1f"):format(gb(m.memory))), dim((" / %.1f GB"):format(gb(m.max_memory))))
+  local load = m.load or 0
+  graph(frame, x, y + 5, wide, 2, past.load, peak(past.load, 1), color.load)
+  frame:print(at, y + 5, color.load("Load"))
+  frame:print(at, y + 6, (load > m.max_cores and hot or bold)(("%.1f"):format(load)))
+end
+
+-- Where the cards go: how many beside each other, and how wide.
+local function columns(width, count)
+  local n = math.max(1, math.min(4, math.floor((width - 2) / 44), math.max(count, 1)))
+  return n, math.min(76, math.floor((width - 4 - (n - 1) * 2) / n))
+end
+
+-- Not in a pcall: Rex can't wait inside one.
+local function ask(path)
+  local r, err = rex.exec({ "env", "ORBS_CLIENT=rex-orbs", orbs, "api", "GET", "/v1/" .. path }, { timeout = 60 })
+  if not r then return nil, tostring(err) end
+  if not r.ok then return nil, (r.stderr:gsub("^orbs: ", ""):gsub("%s+$", "")) end
+  return rex.json.decode(r.stdout)
+end
+
+local function add(list, value)
+  list[#list + 1] = value
+  while #list > KEEP do table.remove(list, 1) end
+  return list
 end
 
 local function look(self)
-  local ok, all = pcall(api, "GET", "orbs")
-  local fine, pool = pcall(api, "GET", "pool")
-  self.state.error = not ok and tostring(all) or nil
-  self.state.orbs = ok and all or {}
-  self.state.pool = fine and pool or nil
+  local all, err = ask("orbs")
+  local pool = ask("pool")
+  if type(pool) ~= "table" then pool = nil end
+  local past = {}
+  for name, m in pairs(pool and pool.machines or {}) do
+    local p = (self.state.past or {})[name] or { cpu = {}, load = {} }
+    past[name] = { cpu = add(p.cpu or {}, m.cores), load = add(p.load or {}, m.load or 0) }
+  end
+  self.state.error, self.state.orbs, self.state.pool, self.state.past = err, all or {}, pool, past
+end
+
+-- The tab of the orb whose card is at (x, y).
+local function open_card(self, e)
+  local c = self.cache.cards
+  if not c or e.y < c.top then return end
+  local column = math.floor((e.x - 3) / (c.width + 2))
+  if e.x < 3 or column >= c.columns then return end
+  local o = self.state.orbs[(math.floor((e.y - c.top) / CARD) + (self.state.scroll or 0)) * c.columns + column + 1]
+  if not o then return end
+  for _, b in ipairs((rex.call("session.list_blocks", { session_id = self.session_id }) or {}).blocks or {}) do
+    if b.label == o.name and b.window_id then
+      rex.call("session.focus_block", { session_id = self.session_id, block_id = b.block_id })
+      return
+    end
+  end
+end
+
+local function scroll(self, by)
+  local c = self.cache.cards
+  if c then self.state.scroll = math.max(0, math.min(c.most, (self.state.scroll or 0) + by)) end
 end
 
 rex.block_type{
@@ -161,32 +324,51 @@ rex.block_type{
   description = "Disposable NixOS machines (orbs) for agents to work in. Shows what each one uses, live. Its methods make, run commands in, and destroy them.",
   methods = methods,
   create = function(self)
+    local r = rex.exec({ "hostname" }, { timeout = 5 })
+    self.state.host = r and r.ok and r.stdout:match("^[^.%s]+") or "This machine"
     self:after(0, look)
-    self:every(2, look)
+    self:every(EVERY, look)
   end,
+  keys = {
+    j = function(self) scroll(self, 1) end,
+    down = function(self) scroll(self, 1) end,
+    k = function(self) scroll(self, -1) end,
+    up = function(self) scroll(self, -1) end,
+  },
+  on = {
+    mouse = function(self, e)
+      if e.kind == "press" and e.button == "left" then open_card(self, e) end
+      if e.button == "wheel_down" then scroll(self, 1) elseif e.button == "wheel_up" then scroll(self, -1) end
+    end,
+  },
   draw = function(self, frame)
-    local s, pool = self.state, self.state.pool
+    local s = self.state
+    frame:fill()
+    self.cache.cards = nil
     if s.error then
-      frame:print(2, 2, s.error)
+      frame:print(3, 2, hot("● "), s.error)
       return
     end
-    if pool then
-      local busy = (pool.busy or "") ~= "" and " while " .. pool.busy .. " is open" or ""
-      frame:print(2, 2, bold(("%g cores and %g GB to share%s"):format(pool.cores, pool.memory / 1024, busy)))
+    if not s.orbs then return end
+    local top = 2
+    if s.pool then
+      draw_total(frame, s)
+      top = 8
     end
-    if #(s.orbs or {}) == 0 then frame:print(2, 4, dim("No orbs.")) end
-    local width = math.max(4, math.min(30, math.floor((frame.width - 48) / 2)))
-    for i, o in ipairs(s.orbs or {}) do
-      local y, m = i + 3, pool and (pool.machines or {})[o.name]
-      local x = frame:print(2, y, ("%-15.14s"):format((o.name:gsub("^orb%-", ""))))
-      if not m or o.state ~= "running" then
-        frame:print(x, y, dim(o.state))
-      else
-        x = frame:print(x, y, bar(m.cores, m.max_cores, pool.cores, width))
-        x = frame:print(x, y, (" %4.1f/%-4g "):format(m.cores, m.max_cores))
-        x = frame:print(x, y, bar(m.memory, m.max_memory, pool.memory, width))
-        frame:print(x, y, (" %4.1f/%.1f GB"):format(m.memory / 1024, m.max_memory / 1024))
-      end
+    if #s.orbs == 0 then
+      frame:print(3, top, dim("No orbs yet. A new tab in this session makes one."))
+      return
     end
+    local n, width = columns(frame.width, #s.orbs)
+    local rows = math.max(1, math.floor((frame.height - top + 2) / CARD))
+    local most = math.max(0, math.ceil(#s.orbs / n) - rows)
+    local skip = math.min(s.scroll or 0, most)
+    self.cache.cards = { top = top, columns = n, width = width, most = most }
+    for i = 1, math.min(rows * n, #s.orbs - skip * n) do
+      local o = s.orbs[skip * n + i]
+      local x, y = 3 + ((i - 1) % n) * (width + 2), top + math.floor((i - 1) / n) * CARD
+      draw_card(frame, x, y, width, o, s.pool and (s.pool.machines or {})[o.name], (s.past or {})[o.name], s.pool)
+    end
+    if most > 0 then frame:print_right(2, dim(("%d of %d  "):format(math.min((skip + rows) * n, #s.orbs), #s.orbs))) end
   end,
 }

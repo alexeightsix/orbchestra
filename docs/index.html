@@ -2475,6 +2475,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
     <i class="a">"orb-fix-login"</i><i class="p">:</i> <i class="p">{</i>
       <i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i>
       <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">,</i>
+      <i class="a">"load"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i>
       <i class="a">"max_cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i>
       <i class="a">"max_memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">,</i>
       <i class="a">"priority"</i><i class="p">:</i> <i class="s">"normal"</i><i class="p">,</i>
@@ -2608,6 +2609,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <figure class="snippet"><figcaption>JSON</figcaption><pre><code><i class="p">{</i>
   <i class="a">"cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i>
   <i class="a">"memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">,</i>
+  <i class="a">"load"</i><i class="p">:</i> <i class="m">0.5</i><i class="p">,</i>
   <i class="a">"max_cores"</i><i class="p">:</i> <i class="m">4</i><i class="p">,</i>
   <i class="a">"max_memory"</i><i class="p">:</i> <i class="m">8192</i><i class="p">,</i>
   <i class="a">"priority"</i><i class="p">:</i> <i class="s">"normal"</i><i class="p">,</i>
@@ -2616,6 +2618,7 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 <dl class="keys">
 <dt>cores</dt><dd>What it uses, on average since the last look.<small>number</small></dd>
 <dt>memory</dt><dd>What it uses, in MiB.<small>integer</small></dd>
+<dt>load</dt><dd>Threads that run or wait for a core or a disk, on average over a minute: more than max_cores is too much work.<small>number</small></dd>
 <dt>max_cores</dt><dd>The most it may use now.<small>number</small></dd>
 <dt>max_memory</dt><dd>The most it may use now, in MiB.<small>integer</small></dd>
 <dt>priority</dt><dd>How much of the pool it gets beside others.<small>string, one of <code class="whole">low</code>, <code class="whole">normal</code>, <code class="whole">high</code></small></dd>

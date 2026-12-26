@@ -5,6 +5,8 @@
 -- is never a second one. Run it once.
 -- A new tab that someone opens in the session, with + or a key, becomes a new orb. When a
 -- session with other tabs in it gets the name, those move to a session with the old name.
+-- The session always has a tab Resources too: what the orbs of this machine use. The same
+-- numbers, from the same API, go to each orb's own tab, where Rex shows them on hover.
 -- It also runs the hooks in orbs-hooks.lua, see hooks.lua.
 local orbs = "@orbs@"
 local session = "Orbs" -- also in orbs.lua and open
@@ -84,6 +86,7 @@ local function look()
     end
     local has_orb = false
     for _, b in ipairs(blocks) do
+      if b.flavor == "dev.orbs.orbs" then has_orb, tabs.resources = true, true end
       tabs[b.label] = { window = w.window_id, label = w.label, block = b.block_id, orb = b.label }
       if b.label:match("^orb%-") then has_orb = true end
     end
@@ -113,6 +116,31 @@ local function open(id, name)
   end
   if not ok then log("tab for " .. name, err) end
   return id
+end
+
+-- The tab with what all orbs here use, before the others. Says whether it is there.
+local tried_resources = 0
+local function show_resources(id, tabs)
+  if tabs.resources then return true end
+  if os.time() - tried_resources < 10 then return false end
+  tried_resources = os.time()
+  local w, err = rex.call("session.new_window", { session_id = id, window_label = "Resources", focus = false,
+    layout = { block = { flavor = "dev.orbs.orbs", label = "Resources" } } })
+  if not w then
+    log("tab Resources", err)
+    return false
+  end
+  local view = rex.call("session.view", { session_id = id })
+  local windows = view and (view.view or view).windows or {}
+  local mine = windows[#windows]
+  for _, one in ipairs(windows) do
+    if one.label == "Resources" then mine = one end
+  end
+  if #windows > 1 and windows[1].window_id ~= mine.window_id then
+    rex.call("session.move_window", { session_id = id, window_id = mine.window_id, before_window_id = windows[1].window_id })
+  end
+  tabs.resources = true
+  return true
 end
 
 local function relabel(id, tab, name)
@@ -201,12 +229,51 @@ local function rename(name, new)
   return name -- not a name an orb can have, or taken
 end
 
+local latest -- the orbs' tabs at the last look
+
+-- Tells each orb's tab what the orb uses: a line of its own beside what the agent says
+-- (OSC 7501), so it changes nothing about that. Only what is new, as an agent draws there too.
+local told = {}
+local function report()
+  if not latest or not latest.id or not next(latest.tabs) then return end
+  local r = rex.exec({ orbs, "api", "GET", "/v1/pool" }, { timeout = 25 })
+  local pool = r and r.ok and rex.json.decode(r.stdout)
+  if type(pool) ~= "table" then return end
+  local now, args = {}, {}
+  for name, tab in pairs(latest.tabs) do
+    local m = (pool.machines or {})[name]
+    if m then
+      local text = ("CPU %.1f of %g cores · Memory %.1f of %.1f GB · Load %.1f"):format(
+        m.cores, m.max_cores, m.memory / 1024, m.max_memory / 1024, m.load or 0)
+      local old = told[tab.block]
+      if old and old.text == text and os.time() - old.at < 60 then
+        now[tab.block] = old
+      else
+        local p = rex.call("block.method", { session_id = latest.id, block_id = tab.block, method = "process", args = {} })
+        if p and p.child then
+          args[#args + 1], args[#args + 2] = tostring(p.child.pid), text
+          now[tab.block] = { text = text, at = os.time() }
+        end
+      end
+    end
+  end
+  told = now
+  if #args == 0 then return end
+  local done, err = rex.exec({ "sh", "-c", [[b() { printf %s "$1" | base64 | tr -d '\n'; }
+while [ $# -gt 1 ]; do
+  tty=$(ps -o tty= -p "$1" | tr -d ' ')
+  case $tty in '' | \?*) ;; *) printf '\033]7501;state=idle:id=orb:title=%s:msg=%s\033\\' "$(b Resources)" "$(b "$2")" >"/dev/$tty" ;; esac
+  shift 2
+done]], "--", unpack(args) }, { timeout = 10 })
+  if not (done and done.ok) then log("resources in the tabs", err or done.stderr) end
+end
+
 local function keep_tabs(found)
   local id, tabs, err, fresh, others = look()
   if err then return log("session " .. session, err) end
   if others then
-    -- A session ends with its last tab, so it gets those of the orbs first.
-    local stays = false
+    -- A session ends with its last tab, so it gets its own first.
+    local stays = show_resources(id, tabs)
     for name in pairs(tabs) do stays = stays or name:match("^orb%-") ~= nil end
     for _, o in ipairs(found) do
       if usable[o.state] and not tabs[o.name] then
@@ -215,14 +282,8 @@ local function keep_tabs(found)
       end
     end
     if not stays then
-      local r, why = rex.exec({ orbs, "api", "POST", "/v1/orbs", "{}" }, { timeout = 25 })
-      if not (r and r.ok) then
-        labels[id] = others.from
-        return log("first orb", why or r.stderr)
-      end
-      local name = rex.json.decode(r.stdout).name
-      open(id, name)
-      seen[name] = os.time()
+      labels[id] = others.from -- again at the next look
+      return
     end
     move_out(id, others)
     return -- what was found is from before
@@ -230,6 +291,12 @@ local function keep_tabs(found)
   if fresh and #fresh > 0 then
     for _, tab in ipairs(fresh) do make(id, tab) end
     return -- what was found is from before them
+  end
+
+  if id then show_resources(id, tabs) end
+  latest = { id = id, tabs = {} }
+  for name, tab in pairs(tabs) do
+    if name:match("^orb%-") then latest.tabs[name] = tab end
   end
 
   local now, before = {}, names
@@ -276,3 +343,4 @@ end
 
 sync()
 rex.every(every, sync)
+rex.every(10, report)

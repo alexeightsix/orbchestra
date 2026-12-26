@@ -31,7 +31,7 @@ func (r *Runtime) Base() (Base, error) {
 			b.State = "running"
 		}
 	}
-	if r.building.Load() {
+	if r.building.Load() || r.asked.Load() {
 		b.State = "building"
 	}
 	b.Error, _ = r.buildError.Load().(string)
@@ -54,7 +54,11 @@ func (r *Runtime) BuildBase(force bool) (Base, error) {
 	if err != nil {
 		return Base{}, err
 	}
+	if !r.asked.CompareAndSwap(false, true) {
+		return Base{}, fail(409, "The base is being built already.")
+	}
 	go func() {
+		defer r.asked.Store(false) // after the error is there to read
 		r.base.Lock()
 		defer r.base.Unlock()
 		reason := ""

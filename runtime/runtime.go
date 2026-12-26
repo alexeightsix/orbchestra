@@ -84,6 +84,7 @@ type Runtime struct {
 	places     places
 	base       sync.Mutex   // one at a time builds or copies the base
 	building   atomic.Bool  // the base is being built
+	asked      atomic.Bool  // from BuildBase on, until it is known how that ended
 	buildError atomic.Value // why the last build by BuildBase failed: a string
 }
 

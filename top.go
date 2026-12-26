@@ -24,7 +24,7 @@ func (u *ui) drawList(width, height int) []string {
 			marks = max(marks, len(text)+1)
 		}
 	}
-	bars := (width - 2 - name - 2 - state - 1 - marks - 27) / 2
+	bars := (width - 2 - name - 2 - state - 1 - marks - 38) / 2
 	if bars = min(bars, 30); bars < 4 {
 		bars = 0 // only the numbers
 	}
@@ -35,6 +35,7 @@ func (u *ui) drawList(width, height int) []string {
 		for _, m := range u.pool.Machines {
 			all.Cores += m.Cores
 			all.Memory += m.Memory
+			all.Load += m.Load
 		}
 		all.MaxCores, all.MaxMemory = float64(u.pool.Cores), u.pool.Memory
 		count := fmt.Sprintf("%d orbs", len(u.orbs))
@@ -146,7 +147,7 @@ func usageOf(m runtime.Usage, pool *runtime.Pool, bars int) []span {
 	line := bar(m.Cores, m.MaxCores, float64(pool.Cores), bars)
 	line = append(line, span{"", fmt.Sprintf("%4.1f/%-4g  ", m.Cores, m.MaxCores)})
 	line = append(line, bar(float64(m.Memory), float64(m.MaxMemory), float64(pool.Memory), bars)...)
-	return append(line, span{"", fmt.Sprintf("%4.1f/%.1f GB", float64(m.Memory)/gb, float64(m.MaxMemory)/gb)})
+	return append(line, span{"", fmt.Sprintf("%4.1f/%.1f GB  load %.1f", float64(m.Memory)/gb, float64(m.MaxMemory)/gb, m.Load)})
 }
 
 // bar is solid for what is in use and light for what may still be taken.

@@ -151,6 +151,6 @@ The rest is in the [documentation](https://alexeightsix.github.io/orbchestra/):
 - Setup script with dry run, update and uninstall; nix-darwin and NixOS modules
 
 **Not there yet**
-- Permissions per orb, a web dashboard, an MCP server: [planned for v2](V2.md)
+- Permissions per orb, set in a Rex pane; an MCP server: [planned for v2](V2.md)
 
 MIT license.

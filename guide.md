@@ -46,6 +46,11 @@ pushed nor copied out is lost when the orb is destroyed.**
     orbs ssh demo ls -l                   # everything after the name goes to ssh
     orbs ssh --config >> ~/.ssh/config    # then `ssh orb-demo`, scp, rsync and editors work too
 
+Orbs can't open SSH to each other, unless you turn that on. It applies to all orbs in seconds:
+
+    orbs config set ssh_between_orbs true    # false: off again, and open connections end
+    orbs config set ssh_from '["laptop"]'    # while it is off, who may besides this host
+
 It reaches the orb at the address that the driver gives it, or over Tailscale. The host key
 is the one that the daemon read in the orb itself.
 

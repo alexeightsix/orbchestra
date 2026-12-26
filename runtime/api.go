@@ -445,6 +445,7 @@ func (r *Runtime) Serve() error {
 	// at 25% growth instead of 100% saves 2 MB of memory, for 0.1% of a core.
 	debug.SetGCPercent(25)
 	go r.Share()
+	go r.WatchSSH()
 	go r.Sweep()
 	go r.Collect()
 

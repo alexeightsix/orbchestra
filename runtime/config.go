@@ -22,6 +22,8 @@ type Config struct {
 	Open           string            `about:"What a new shell runs first."`
 	Tailscale      bool              `about:"Puts each orb on your tailnet by its name."`
 	AuthorizedKeys []string          `toml:"authorized_keys" about:"Files with the public keys that may log in over SSH."`
+	SSHBetweenOrbs bool              `toml:"ssh_between_orbs" about:"Orbs may open SSH to each other. If not, an orb takes it only from this host and from ssh_from."`
+	SSHFrom        []string          `toml:"ssh_from" about:"Other machines of yours that may open SSH to an orb while ssh_between_orbs is off: names or addresses."`
 	Copy           map[string]string `about:"Files and folders to copy into each orb's home: from here = to there."`
 	Share          []string          `about:"Folders of this machine that are live in each orb, read-write: \"/here\", in the orb at the same path, or \"/here:/there\"."`
 	Names          Names
@@ -56,6 +58,7 @@ func defaults() Config {
 		User:           "orb",
 		UID:            501,
 		AuthorizedKeys: []string{},
+		SSHFrom:        []string{},
 		Copy:           map[string]string{},
 		Share:          []string{},
 		Names:          Names{Pattern: "{adjective}-{noun}", Adjectives: []string{}, Nouns: []string{}},

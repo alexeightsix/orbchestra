@@ -471,6 +471,7 @@ func (r *Runtime) start(name string) (Orb, error) {
 	} else if err := r.startShared(name, config, nil); err != nil {
 		return o, err
 	}
+	r.limitNow(name)
 	r.applyPrompt(name)
 	return r.Get(name)
 }

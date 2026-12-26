@@ -56,6 +56,7 @@ rm -rf /var/lib/tailscale/* /etc/machine-id /etc/ssh/ssh_host_*; systemd-machine
 	if err := errors.Join(r.driver.Stop(name), r.driver.Start(name)); err != nil {
 		return err
 	}
+	r.limitNow(name) // before a key gets in
 	if err := r.copyFiles(name, config); err != nil {
 		return err
 	}

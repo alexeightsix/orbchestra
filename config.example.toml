@@ -27,6 +27,11 @@ tailscale = false
 # Public keys that may log in over SSH.
 # authorized_keys = ["~/.ssh/id_ed25519.pub"]
 
+# Orbs may open SSH to each other. If not, an orb takes SSH only from this host and from the
+# machines in ssh_from: names or addresses. `orbs ssh` always works.
+ssh_between_orbs = false
+# ssh_from = ["laptop", "server"]
+
 # Folders of this machine that are live in each orb, read-write: "/here" is at the same path in
 # the orb, "/here:/there" somewhere else (~ there is the orb user's home). Your files are the
 # orb user's there. An orb gets them when it starts; one that isn't there then is left out.

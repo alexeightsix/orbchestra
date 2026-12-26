@@ -4,7 +4,7 @@
 -- This is the only thing that opens the tabs, and it does one thing at a time, so there
 -- is never a second one. Run it once.
 -- A new tab that someone opens in the session, with + or a key, becomes a new orb. When a
--- session with shells in it gets the name, a floating pane asks about those (ask).
+-- session with other tabs in it gets the name, those move to a session with the old name.
 -- It also runs the hooks in orbs-hooks.lua, see hooks.lua.
 local orbs = "@orbs@"
 local session = "Orbs" -- also in orbs.lua and open
@@ -49,25 +49,14 @@ local function is_new(b)
   return ms ~= nil and math.abs(os.time() - ms / 1000) < 10
 end
 
--- Whether nothing but the shell itself runs in a pane.
-local shells = { sh = true, bash = true, zsh = true, fish = true, nu = true }
-local function is_idle(id, block)
-  local p = rex.call("block.method", { session_id = id, block_id = block, method = "process", args = {} })
-  if not (p and p.foreground and shells[p.foreground.name]) then return false end
-  for _, a in ipairs(p.ancestors or {}) do
-    if shells[a.name] then return false end -- a script
-  end
-  return true
-end
-
 local current -- the session's ID at the last look: another one may get the same name
 local labels = {} -- every session's name then
 local function find(all)
-  local id, renamed
+  local id, renamed -- from what
   for _, s in ipairs(all) do
     if s.label == session and (not id or s.session_id == current) then id = s.session_id end
   end
-  renamed = id and labels[id] and labels[id] ~= session
+  renamed = id and labels[id] ~= session and labels[id] or nil
   current, labels = id, {}
   for _, s in ipairs(all) do labels[s.session_id] = s.label end
   return id, renamed
@@ -75,7 +64,7 @@ end
 
 -- The session's ID, and its tabs by the orb they are for. The label of the pane says
 -- which one that is; the tab's own label is what someone may have changed.
--- Then the tabs that are to become an orb, and those to ask about.
+-- Then the tabs that are to become an orb, and what is to move out.
 local function look()
   local all = rex.call("session.list")
   if not all then rex.stop(1) end -- the server went away
@@ -84,26 +73,28 @@ local function look()
   -- Calls about a session only work once attached to it.
   local a, err = rex.session.attach{ session_id = id }
   if not a then
-    if renamed then labels[id] = "" end -- ask at the next look
+    if renamed then labels[id] = renamed end -- for the next look
     return nil, nil, err
   end
-  local tabs, fresh, plain = {}, {}, {}
+  local tabs, fresh, others = {}, {}, {}
   for _, w in ipairs(a.view.windows or {}) do
+    local blocks = {}
     for _, layer in ipairs(w.layers or {}) do
-      for _, b in ipairs(layer.blocks or {}) do
-        local tab = { window = w.window_id, label = w.label, block = b.block_id, orb = b.label }
-        tabs[b.label] = tab
-        if #w.layers == 1 and #layer.blocks == 1 then
-          if renamed and b.label == "shell" then
-            plain[#plain + 1] = tab
-          elseif is_new(b) then
-            fresh[#fresh + 1] = tab
-          end
-        end
-      end
+      for _, b in ipairs(layer.blocks or {}) do blocks[#blocks + 1] = b end
+    end
+    local has_orb = false
+    for _, b in ipairs(blocks) do
+      tabs[b.label] = { window = w.window_id, label = w.label, block = b.block_id, orb = b.label }
+      if b.label:match("^orb%-") then has_orb = true end
+    end
+    if renamed and not has_orb then
+      others[#others + 1] = { window = w.window_id, label = w.label, blocks = blocks }
+      for _, b in ipairs(blocks) do tried[b.block_id] = true end
+    elseif #blocks == 1 and is_new(blocks[1]) then
+      fresh[#fresh + 1] = tabs[blocks[1].label]
     end
   end
-  return id, tabs, nil, fresh, plain
+  return id, tabs, nil, fresh, #others > 0 and { from = renamed, windows = others } or nil
 end
 
 local function open(id, name)
@@ -146,54 +137,60 @@ local function make(id, tab)
   if not ok then log("tab for " .. name, why) end
 end
 
--- Asks about the shells that were in the session before it got its name.
-local asked
-local function ask(id, tabs)
-  local idle = {}
-  for _, tab in ipairs(tabs) do
-    tried[tab.block] = true
-    if is_idle(id, tab.block) then idle[#idle + 1] = tab end
+-- What a tab is called, as far as one can tell.
+local function describe(id, w)
+  local b = w.blocks[1]
+  if not b then return "a tab" end
+  local function get(method)
+    return rex.call("block.method", { session_id = id, block_id = b.block_id, method = method, args = {} }) or {}
   end
-  if #idle == 0 then return end
-  local answer = os.tmpname()
-  local ok, err = rex.call("session.new_layer", {
-    session_id = id,
-    bounds = { 0.25, 0.3, 0.5, 0.35 },
-    focus = true,
-    layout = { block = {
-      flavor = "com.superlogical.terminal.shell",
-      label = "orbs-ask",
-      options = {
-        shell = "none",
-        command = { here .. "ask", answer, tostring(#idle), tostring(#tabs - #idle) },
-        exit = { on_completion = true, quick_exit_threshold_ms = 0 },
-      },
-    } },
-  })
-  if not ok then
-    os.remove(answer)
-    return log("question about the shells", err)
-  end
-  asked = { id = id, tabs = idle, answer = answer }
+  local p, title = get("process"), get("title").title
+  local label = w.label and not w.label:match("^Window %x+$") and w.label
+  local name = label or title and title ~= "" and title or p.foreground and p.foreground.name or b.label
+  return name, p.child and p.child.pid
 end
 
--- Once the question is gone from the session, does what the answer was.
-local function answered(id, tabs)
-  if not asked or (asked.id == id and tabs["orbs-ask"]) then return false end
-  local q, yes = asked, false
-  asked = nil
-  local file = io.open(q.answer)
-  if file then
-    yes = (file:read("*a") or ""):match("^yes") ~= nil
-    file:close()
+-- Shows a notification from a pane's own terminal (OSC 777), so a click on it goes there.
+local function tell(pid, title, text)
+  local function clean(s) return (s:gsub("%c", " ")) end
+  local r, err = rex.exec({ "sh", "-c", [[tty=$(ps -o tty= -p "$1" | tr -d ' ')
+case $tty in '' | \?*) echo "no terminal" >&2; exit 1 ;; esac
+printf '\033]777;notify;%s;%s\033\\' "$2" "$3" >"/dev/$tty"]], "--", tostring(pid), (clean(title):gsub(";", ",")), clean(text) }, { timeout = 5 })
+  if not (r and r.ok) then log("notification", err or r.stderr) end
+end
+
+-- Moves the tabs that aren't orbs to a session of their own, with what runs in them.
+local function move_out(id, others)
+  local name, n = others.from, 1
+  local taken = {}
+  for _, label in pairs(labels) do taken[label] = true end
+  while taken[name] do
+    n = n + 1
+    name = others.from .. " " .. n
   end
-  os.remove(q.answer)
-  if not yes or q.id ~= id then return false end
-  -- Time went by: a shell may be closed, or busy.
-  for _, tab in ipairs(q.tabs) do
-    if is_idle(id, tab.block) then make(id, tab) end
+  local s, err = rex.call("session.create", { label = name })
+  if not s then
+    labels[id] = others.from -- again at the next look
+    return log("session " .. name, err)
   end
-  return true
+  labels[s.session_id] = name
+  rex.session.attach{ session_id = s.session_id }
+  local moved, pid = {}, nil
+  for _, w in ipairs(others.windows) do
+    local what, its = describe(id, w)
+    local ok, why = rex.call("session.transfer_window", { session_id = id, window_id = w.window, to_session_id = s.session_id })
+    if ok then
+      moved[#moved + 1], pid = what, pid or its
+    else
+      log("moving " .. what, why)
+    end
+  end
+  if #moved == 0 then return end
+  local count = #moved == 1 and "1 tab" or #moved .. " tabs"
+  if pid then
+    tell(pid, count .. " moved to " .. name, "The session " .. session .. " is only for orbs. Still running, in "
+      .. name .. ": " .. table.concat(moved, ", "))
+  end
 end
 
 local function rename(name, new)
@@ -205,12 +202,30 @@ local function rename(name, new)
 end
 
 local function keep_tabs(found)
-  local id, tabs, err, fresh, plain = look()
+  local id, tabs, err, fresh, others = look()
   if err then return log("session " .. session, err) end
-  if plain and #plain > 0 then
-    ask(id, plain)
-  elseif answered(id, tabs) then
-    return -- what was found is from before them
+  if others then
+    -- A session ends with its last tab, so it gets those of the orbs first.
+    local stays = false
+    for name in pairs(tabs) do stays = stays or name:match("^orb%-") ~= nil end
+    for _, o in ipairs(found) do
+      if usable[o.state] and not tabs[o.name] then
+        open(id, o.name)
+        seen[o.name], stays = os.time(), true
+      end
+    end
+    if not stays then
+      local r, why = rex.exec({ orbs, "api", "POST", "/v1/orbs", "{}" }, { timeout = 25 })
+      if not (r and r.ok) then
+        labels[id] = others.from
+        return log("first orb", why or r.stderr)
+      end
+      local name = rex.json.decode(r.stdout).name
+      open(id, name)
+      seen[name] = os.time()
+    end
+    move_out(id, others)
+    return -- what was found is from before
   end
   if fresh and #fresh > 0 then
     for _, tab in ipairs(fresh) do make(id, tab) end

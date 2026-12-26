@@ -603,6 +603,7 @@ orbs system schema                  # the whole API, as OpenAPI</code></pre>
 <section class="part"><h3 id="together"><a href="#together">Agents in different orbs</a></h3><div>
 <p>An orb can’t reach the daemon, so by default an agent in it can’t control other orbs. With SSH and <a href="#tailscale">Tailscale</a> it can:</p>
 <pre data-lang="toml" data-name="~/.config/orbs/config.toml"><code>tailscale = true
+ssh_between_orbs = true
 authorized_keys = ["~/.ssh/orbs.pub"]
 
 [copy]
@@ -650,6 +651,8 @@ orbs config unset open</code></pre>
 <dt id="key-open"><a href="#key-open">open</a></dt><dd>What a new shell runs first, such as <code>"claude"</code>. Leaving it gives you the shell.<small>Default: nothing</small></dd>
 <dt id="key-tailscale"><a href="#key-tailscale">tailscale</a></dt><dd>Puts each new orb on <a href="#tailscale">your tailnet</a>.<small>Default: false</small></dd>
 <dt id="key-authorized_keys"><a href="#key-authorized_keys">authorized_keys</a></dt><dd>Public key files on the host. Their keys may log in over SSH.<small>Default: none</small></dd>
+<dt id="key-ssh_between_orbs"><a href="#key-ssh_between_orbs">ssh_between_orbs</a></dt><dd>Orbs may open SSH to each other. If not, an orb takes SSH only from this host and from <code>ssh_from</code>. A change applies to all orbs in seconds, and ends open connections. <code>orbs ssh</code> always works. An orb that can log in to the host can still reach the others through it.<small>Default: false</small></dd>
+<dt id="key-ssh_from"><a href="#key-ssh_from">ssh_from</a></dt><dd>Your other machines that may open SSH to an orb while <code>ssh_between_orbs</code> is off: names or addresses.<small>Default: none</small></dd>
 <dt id="key-copy"><a href="#key-copy">[copy]</a></dt><dd>Files and folders to copy into the orb’s home: <code>"source on the host" = "path in the home"</code>. <code>"~"</code> is the home itself. A source that is missing is an error.<small>Default: none</small></dd>
 <dt id="key-share"><a href="#key-share">share</a></dt><dd><a href="#shared">Shared folders</a>: folders of the host that are live in each orb, read-write. <code>"/here"</code> is at the same path in the orb, <code>"/here:/there"</code> at another one. A path on the host starts with <code>/</code> or <code>~/</code>; in the orb, <code>~</code> is the user’s home.<small>Default: none</small></dd>
 <dt id="key-names"><a href="#key-names">[names]</a></dt><dd>The name of an orb that is <a href="#generated">made without one</a>. <code>pattern</code> is text with <code>{adjective}</code>, <code>{noun}</code>, <code>{number}</code> (the lowest free one) and <code>{date}</code> (month and day). <code>adjectives</code> and <code>nouns</code> are lists of your own words.<small>Default: "{adjective}-{noun}", with words that are built in</small></dd>

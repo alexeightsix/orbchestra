@@ -2,6 +2,9 @@
 # What runs in an orb's tab: tab NAME. Shows the orb being made, says in Rex how that is
 # going, then becomes the orb's shell.
 name=$1
+# For the daemon: its notifications about this orb come from here.
+tabs=$HOME/.local/state/orbs/tabs
+mkdir -p "$tabs" && tty >"$tabs/$name"
 
 # get FIELD: state or notified. Nothing if the orb is gone or the daemon is down.
 get() { @orbs@ api GET "/v1/orbs/$name?log=999999" 2>/dev/null | sed -nE "s/.*\"$1\":\"?([a-z]+).*/\1/p"; }

@@ -107,7 +107,7 @@ func (f *fake) Argv(name string, _ driver.As, command ...string) []string {
 	if command[0] == "ip" {
 		return []string{"echo", "2: eth0    inet " + f.address + "/24 brd"}
 	}
-	if command[len(command)-1] == attachedScript {
+	if strings.HasPrefix(command[len(command)-1], "found=$(find /dev/pts") {
 		return []string{"echo", f.attached}
 	}
 	if command[len(command)-1] == usageScript {
@@ -554,9 +554,8 @@ func TestCollect(t *testing.T) {
 	look("orb-new orb-b orb-c", due, time.Time{}) // the daemon was off
 	look("orb-new orb-b orb-c", due.Add(4*time.Minute), due.Add(4*time.Minute))
 	look("orb-b orb-c", due.Add(6*time.Minute), due.Add(6*time.Minute))
-	want := []string{"orb-a is deleted in 1h. Keep it: orbs gc orb-a --cancel", "orb-b is deleted in 1h. Keep it: orbs gc orb-b --cancel",
-		"orb-new is deleted in 5m. Keep it: orbs gc orb-new --cancel", "orb-new is deleted. What was done to it: orbs logs orb-new"}
-	if !reflect.DeepEqual(told, want) || len(r.marks) > 0 {
+	// A mark, a moved mark and a deletion are logged, but never sent to the host as a notice.
+	if len(told) > 0 || len(r.marks) > 0 {
 		t.Errorf("told %q, marks %v", told, r.marks)
 	}
 }

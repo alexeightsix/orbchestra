@@ -5,6 +5,7 @@ import (
 	"log"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +13,17 @@ import (
 )
 
 // An orb that someone marked is destroyed at the time of its mark. Nothing else ever is.
+
+// idleFor is how long no terminal of an orb may have been used before it is deleted: the
+// setting gc_idle, 10 minutes if there is none.
+func idleFor() time.Duration {
+	if c, err := LoadConfig(); err == nil && c.GCIdle != "" {
+		if d, err := duration(c.GCIdle); err == nil {
+			return d
+		}
+	}
+	return 10 * time.Minute
+}
 
 const (
 	markFor = time.Hour       // if nobody says how long
@@ -78,7 +90,6 @@ func warn(name string, left time.Duration) {
 		}
 	}
 	record(name, fmt.Sprintf("%s marked: deleted in %s", time.Now().Format(time.DateTime), text))
-	notify(name, fmt.Sprintf("%s is deleted in %s. Keep it: orbs gc %s --cancel", name, text, name))
 }
 
 // Collect keeps destroying the orbs whose time has come.
@@ -133,6 +144,7 @@ func (r *Runtime) collect(now, last time.Time) error {
 }
 
 func (r *Runtime) collectOne(id, name string, at, now time.Time) error {
+	idle := idleFor()
 	defer r.hold(name)()
 	r.mu.Lock()
 	changed := !r.marks[id].Equal(at)
@@ -141,7 +153,7 @@ func (r *Runtime) collectOne(id, name string, at, now time.Time) error {
 		return nil
 	}
 	o, err := r.ready(name, "login")
-	if err != nil || o.ID != id || o.State != "stopped" && r.attached(name) {
+	if err != nil || o.ID != id || o.State != "stopped" && r.attached(name, idle) {
 		return nil // the next look tries again
 	}
 	begun := time.Now()
@@ -152,17 +164,21 @@ func (r *Runtime) collectOne(id, name string, at, now time.Time) error {
 		return r.mark(id, &at, now.Add(grace))
 	}
 	note(name, "deleted, because it was marked")
-	notify(name, name+" is deleted. What was done to it: orbs logs "+name)
 	return nil
 }
 
 // An open shell alone says little: Rex keeps a tab for each orb. So this looks at when something
-// was last typed or shown in any terminal of the orb, SSH too.
-const attachedScript = `found=$(find /dev/pts -name '[0-9]*' '(' -amin -10 -o -mmin -10 ')') || exit 1
-if [ -n "$found" ]; then echo yes; else echo no; fi`
+// was last typed or shown in any terminal of the orb, SSH too. An agent that works draws all the
+// time, so one that does is never deleted under its feet.
+func attachedScript(idle time.Duration) string {
+	minutes := strconv.FormatFloat(idle.Minutes(), 'f', 3, 64)
+	return "found=$(find /dev/pts -name '[0-9]*' '(' -amin -" + minutes + " -o -mmin -" + minutes + " ')') || exit 1\n" +
+		"if [ -n \"$found\" ]; then echo yes; else echo no; fi"
+}
 
-// attached says whether someone may be working in the orb: also when it doesn't answer.
-func (r *Runtime) attached(name string) bool {
-	out, err := driver.RunInput(10*time.Second, nil, r.driver.Argv(name, driver.As{}, "sh", "-c", attachedScript)...)
+// attached says whether someone or something may be working in the orb: also when it doesn't
+// answer.
+func (r *Runtime) attached(name string, idle time.Duration) bool {
+	out, err := driver.RunInput(10*time.Second, nil, r.driver.Argv(name, driver.As{}, "sh", "-c", attachedScript(idle))...)
 	return err != nil || strings.TrimSpace(out) != "no"
 }

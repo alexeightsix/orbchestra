@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"maps"
 	"os"
 	"path/filepath"
@@ -77,7 +78,29 @@ rm -rf /var/lib/tailscale/* /etc/machine-id /etc/ssh/ssh_host_*; systemd-machine
 	if config.Tailscale {
 		r.join(name, j)
 	}
+	r.markNew(name, config)
 	return nil
+}
+
+// markNew gives a new orb the mark that the setting gc says, so that none is forgotten.
+func (r *Runtime) markNew(name string, config Config) {
+	if config.GC == "" {
+		return
+	}
+	length, err := duration(config.GC)
+	if err != nil {
+		log.Print("gc: ", err)
+		return
+	}
+	m, _, err := r.find(name)
+	if err == nil {
+		err = r.mark(m.ID, nil, time.Now().Add(length))
+	}
+	if err != nil {
+		log.Print("gc: ", err)
+		return
+	}
+	warn(name, length)
 }
 
 func (r *Runtime) copyBase(name string, config Config, j *job) error {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"runtime"
 	"strconv"
 	"strings"
@@ -95,7 +96,7 @@ func (i Incus) Argv(name string, as As, command ...string) []string {
 	}
 	path := "/run/wrappers/bin:" + home + "/.nix-profile/bin:/etc/profiles/per-user/" + user +
 		"/bin:/run/current-system/sw/bin:/usr/bin:/bin"
-	argv := []string{"incus", "exec", name, tty, "--env", "PATH=" + path, "--env", "HOME=" + home, "--env", "USER=" + user}
+	argv := []string{where("incus"), "exec", name, tty, "--env", "PATH=" + path, "--env", "HOME=" + home, "--env", "USER=" + user}
 	if as.Root {
 		argv = append(argv, "--cwd", "/", "--")
 	} else {
@@ -174,4 +175,13 @@ func (Incus) Pool(cores, mib int) (int, int, error) {
 		}
 	}
 	return cores, mib, nil
+}
+
+// where is the full path of a program, so that whoever runs the command, such as a Rex plugin
+// with a bare PATH, finds it. If it isn't found, the name stays.
+func where(program string) string {
+	if path, err := exec.LookPath(program); err == nil {
+		return path
+	}
+	return program
 }

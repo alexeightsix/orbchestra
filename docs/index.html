@@ -2992,13 +2992,139 @@ orbs<i class="p">.</i><i class="f">on</i><i class="p">(</i><i class="s">"</i><i 
 </dl>
 </div></section>
 <section class="part"><h3 id="write"><a href="#write">Write one</a></h3><div>
+<p>A driver is one Go type. It starts, copies and deletes machines with a tool that is on the host. All the rest is the daemon’s: names, the pool, logins, coding sessions, the API. What you need is a tool that can:</p>
+<ul>
+<li>run NixOS with systemd, in a container or a virtual machine;</li>
+<li>copy a stopped machine, best without copying its disk;</li>
+<li>run a command in a machine from the host, as root and as a user, with and without a terminal;</li>
+<li>change the cores and memory of a machine while it runs.</li>
+</ul>
+<p>The steps, for a tool called <code class="whole">mytool</code>:</p>
 <ol>
-<li>Add a type in <code class="whole">driver/</code> with the methods of <code class="whole">Driver</code>.</li>
-<li>Add it to <code class="whole">Drivers</code> in <code class="whole">driver/driver.go</code>. That order is used when the config names no driver.</li>
-<li>Add its table to <code class="whole">Config</code> in <code class="whole">runtime/config.go</code>, with a default <code class="whole">machine</code>, and return it from <code class="whole">For</code>.</li>
-<li>Add a NixOS module like <code class="whole">nix/incus.nix</code>, which imports <code class="whole">nix/machine.nix</code>, and a configuration in <code class="whole">flake.nix</code>.</li>
+<li>Add the type in <code class="whole">driver/mytool.go</code>. <a href="#driver-code">Below</a> is one to start from.</li>
+<li>Add it to <code class="whole">Drivers</code> in <code class="whole">driver/driver.go</code>. If the config names no driver, the first one that is installed is used:
+<figure class="snippet"><figcaption class="file">driver/driver.go</figcaption><pre><code><i class="p">{</i><i class="s">"mytool"</i><i class="p">,</i> <i class="k">func</i><i class="p">(</i>u User<i class="p">)</i> Driver <i class="p">{</i> <i class="k">return</i> <i class="f">MyTool</i><i class="p">{</i>u<i class="p">}</i> <i class="p">}</i><i class="p">}</i><i class="p">,</i></code></pre></figure></li>
+<li>Give it its settings in <code class="whole">runtime/config.go</code>, in three places: a field in <code class="whole">Config</code>, a default <code class="whole">machine</code> in <code class="whole">defaults</code>, and a case in <code class="whole">For</code>. Its table in <code class="whole">config.toml</code> is then <code class="whole">[mytool]</code>.
+<figure class="snippet"><figcaption class="file">runtime/config.go</figcaption><pre><code>Mytool Host                                             <i class="c">// in Config</i>
+Mytool<i class="p">:</i> <i class="f">Host</i><i class="p">{</i>Machine<i class="p">:</i> <i class="s">"mytool"</i><i class="p">,</i> Share<i class="p">:</i> <i class="p">[</i><i class="p">]</i><i class="n">string</i><i class="p">{</i><i class="p">}</i><i class="p">}</i><i class="p">,</i>     <i class="c">// in defaults</i>
+<i class="k">if</i> driver <i class="p">==</i> <i class="s">"mytool"</i> <i class="p">{</i> <i class="k">return</i> c<i class="p">.</i>Mytool <i class="p">}</i>               <i class="c">// in For</i></code></pre></figure></li>
+<li>Describe its machine in <code class="whole">nix/mytool.nix</code>. Import <code class="whole">nix/machine.nix</code>, which makes any NixOS an orb, and add what your tool needs, mostly the network. <code class="whole">nix/incus.nix</code> is a short example.</li>
+<li>Add both to <code class="whole">flake.nix</code>: the module to <code class="whole">nixosModules</code>, for people with a flake of their own, and a configuration with the name from step 3 to <code class="whole">nixosConfigurations</code>:
+<figure class="snippet"><figcaption class="file">flake.nix</figcaption><pre><code><i class="a">nixosModules</i><i class="a">.</i><i class="a">mytool</i> <i class="p">=</i> ./nix/mytool.nix<i class="p">;</i>
+<i class="a">nixosConfigurations</i><i class="a">.</i><i class="a">mytool</i> <i class="p">=</i> machine <i class="s">"</i><i class="s">x86_64-linux</i><i class="s">"</i> ./nix/mytool.nix<i class="p">;</i></code></pre></figure></li>
+<li><a href="#driver-test">Try it</a>. The API, the command and the Rex plugin need no change.</li>
 </ol>
-<p>The API and the clients need no change.</p>
+</div></section>
+<section class="part"><h3 id="driver-code"><a href="#driver-code">One to start from</a></h3><div>
+<p>The commands of <code class="whole">mytool</code> are made up. Put those of your tool in their place. <code class="whole">run</code>, <code class="whole">Run</code> and <code class="whole">RunInput</code> are in the package: they run a command, and answer with an error that says why it failed.</p>
+<figure class="snippet"><figcaption class="file">driver/mytool.go</figcaption><pre><code><i class="k">package</i> driver
+
+<i class="k">import</i> <i class="p">(</i>
+	<i class="s">"encoding/json"</i>
+	<i class="s">"fmt"</i>
+	<i class="s">"runtime"</i>
+	<i class="s">"time"</i>
+<i class="p">)</i>
+
+<i class="k">type</i> MyTool <i class="k">struct</i><i class="p">{</i> User User <i class="p">}</i>
+
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">Name</i><i class="p">(</i><i class="p">)</i> <i class="n">string</i>         <i class="p">{</i> <i class="k">return</i> <i class="s">"mytool"</i> <i class="p">}</i>
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">Installed</i><i class="p">(</i><i class="p">)</i> <i class="n">bool</i>      <i class="p">{</i> <i class="k">return</i> <i class="f">installed</i><i class="p">(</i><i class="s">"mytool"</i><i class="p">)</i> <i class="p">}</i>
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">RenamesRunning</i><i class="p">(</i><i class="p">)</i> <i class="n">bool</i> <i class="p">{</i> <i class="k">return</i> <i class="k">false</i> <i class="p">}</i>
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">WholeCores</i><i class="p">(</i><i class="p">)</i> <i class="n">bool</i>     <i class="p">{</i> <i class="k">return</i> <i class="k">false</i> <i class="p">}</i>
+
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">Up</i><i class="p">(</i><i class="p">)</i> <i class="n">bool</i> <i class="p">{</i>
+	_<i class="p">,</i> err <i class="p">:=</i> <i class="f">RunInput</i><i class="p">(</i><i class="m">10</i><i class="p">*</i>time<i class="p">.</i>Second<i class="p">,</i> <i class="k">nil</i><i class="p">,</i> <i class="s">"mytool"</i><i class="p">,</i> <i class="s">"status"</i><i class="p">)</i>
+	<i class="k">return</i> err <i class="p">==</i> <i class="k">nil</i>
+<i class="p">}</i>
+
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">Machines</i><i class="p">(</i><i class="p">)</i> <i class="p">(</i><i class="p">[</i><i class="p">]</i>Machine<i class="p">,</i> <i class="n">error</i><i class="p">)</i> <i class="p">{</i>
+	out<i class="p">,</i> err <i class="p">:=</i> <i class="f">RunInput</i><i class="p">(</i>time<i class="p">.</i>Minute<i class="p">,</i> <i class="k">nil</i><i class="p">,</i> <i class="s">"mytool"</i><i class="p">,</i> <i class="s">"list"</i><i class="p">,</i> <i class="s">"--json"</i><i class="p">)</i>
+	<i class="k">if</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+		<i class="k">return</i> <i class="k">nil</i><i class="p">,</i> err
+	<i class="p">}</i>
+	<i class="k">var</i> found <i class="p">[</i><i class="p">]</i><i class="k">struct</i><i class="p">{</i> UUID<i class="p">,</i> Name<i class="p">,</i> State <i class="n">string</i> <i class="p">}</i>
+	<i class="k">if</i> err <i class="p">:=</i> json<i class="p">.</i><i class="f">Unmarshal</i><i class="p">(</i><i class="p">[</i><i class="p">]</i><i class="n">byte</i><i class="p">(</i>out<i class="p">)</i><i class="p">,</i> <i class="p">&amp;</i>found<i class="p">)</i><i class="p">;</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+		<i class="k">return</i> <i class="k">nil</i><i class="p">,</i> err
+	<i class="p">}</i>
+	<i class="k">var</i> machines <i class="p">[</i><i class="p">]</i>Machine
+	<i class="k">for</i> _<i class="p">,</i> m <i class="p">:=</i> <i class="k">range</i> found <i class="p">{</i>
+		machines <i class="p">=</i> <i class="n">append</i><i class="p">(</i>machines<i class="p">,</i> <i class="f">Machine</i><i class="p">{</i>ID<i class="p">:</i> m<i class="p">.</i>UUID<i class="p">,</i> Name<i class="p">:</i> m<i class="p">.</i>Name<i class="p">,</i> Running<i class="p">:</i> m<i class="p">.</i>State <i class="p">==</i> <i class="s">"running"</i><i class="p">}</i><i class="p">)</i>
+	<i class="p">}</i>
+	<i class="k">return</i> machines<i class="p">,</i> <i class="k">nil</i>
+<i class="p">}</i>
+
+<i class="k">func</i> <i class="p">(</i>m MyTool<i class="p">)</i> <i class="f">CreateBase</i><i class="p">(</i>name <i class="n">string</i><i class="p">)</i> <i class="n">error</i> <i class="p">{</i>
+	<i class="k">if</i> err <i class="p">:=</i> <i class="f">run</i><i class="p">(</i><i class="s">"mytool"</i><i class="p">,</i> <i class="s">"create"</i><i class="p">,</i> <i class="s">"nixos"</i><i class="p">,</i> name<i class="p">)</i><i class="p">;</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+		<i class="k">return</i> err
+	<i class="p">}</i>
+	<i class="k">return</i> m<i class="p">.</i><i class="f">Start</i><i class="p">(</i>name<i class="p">)</i>
+<i class="p">}</i>
+
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">Clone</i><i class="p">(</i>source<i class="p">,</i> name <i class="n">string</i><i class="p">)</i> <i class="n">error</i> <i class="p">{</i> <i class="k">return</i> <i class="f">run</i><i class="p">(</i><i class="s">"mytool"</i><i class="p">,</i> <i class="s">"copy"</i><i class="p">,</i> source<i class="p">,</i> name<i class="p">)</i> <i class="p">}</i>
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">Stop</i><i class="p">(</i>name <i class="n">string</i><i class="p">)</i> <i class="n">error</i>          <i class="p">{</i> <i class="k">return</i> <i class="f">run</i><i class="p">(</i><i class="s">"mytool"</i><i class="p">,</i> <i class="s">"stop"</i><i class="p">,</i> name<i class="p">)</i> <i class="p">}</i>
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">Delete</i><i class="p">(</i>name <i class="n">string</i><i class="p">)</i> <i class="n">error</i>        <i class="p">{</i> <i class="k">return</i> <i class="f">run</i><i class="p">(</i><i class="s">"mytool"</i><i class="p">,</i> <i class="s">"delete"</i><i class="p">,</i> <i class="s">"--force"</i><i class="p">,</i> name<i class="p">)</i> <i class="p">}</i>
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">Rename</i><i class="p">(</i>old<i class="p">,</i> new <i class="n">string</i><i class="p">)</i> <i class="n">error</i>    <i class="p">{</i> <i class="k">return</i> <i class="f">run</i><i class="p">(</i><i class="s">"mytool"</i><i class="p">,</i> <i class="s">"rename"</i><i class="p">,</i> old<i class="p">,</i> new<i class="p">)</i> <i class="p">}</i>
+
+<i class="c">// Start returns when the machine is on the network.</i>
+<i class="k">func</i> <i class="p">(</i>m MyTool<i class="p">)</i> <i class="f">Start</i><i class="p">(</i>name <i class="n">string</i><i class="p">)</i> <i class="n">error</i> <i class="p">{</i>
+	<i class="k">if</i> err <i class="p">:=</i> <i class="f">run</i><i class="p">(</i><i class="s">"mytool"</i><i class="p">,</i> <i class="s">"start"</i><i class="p">,</i> name<i class="p">)</i><i class="p">;</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+		<i class="k">return</i> err
+	<i class="p">}</i>
+	online <i class="p">:=</i> m<i class="p">.</i><i class="f">Argv</i><i class="p">(</i>name<i class="p">,</i> <i class="f">As</i><i class="p">{</i>Root<i class="p">:</i> <i class="k">true</i><i class="p">}</i><i class="p">,</i> <i class="s">"systemctl"</i><i class="p">,</i> <i class="s">"start"</i><i class="p">,</i> <i class="s">"network-online.target"</i><i class="p">)</i>
+	<i class="k">var</i> err <i class="n">error</i>
+	<i class="k">for</i> deadline <i class="p">:=</i> time<i class="p">.</i><i class="f">Now</i><i class="p">(</i><i class="p">)</i><i class="p">.</i><i class="f">Add</i><i class="p">(</i>time<i class="p">.</i>Minute<i class="p">)</i><i class="p">;</i> time<i class="p">.</i><i class="f">Now</i><i class="p">(</i><i class="p">)</i><i class="p">.</i><i class="f">Before</i><i class="p">(</i>deadline<i class="p">)</i><i class="p">;</i> time<i class="p">.</i><i class="f">Sleep</i><i class="p">(</i><i class="m">200</i> <i class="p">*</i> time<i class="p">.</i>Millisecond<i class="p">)</i> <i class="p">{</i>
+		<i class="k">if</i> _<i class="p">,</i> err <i class="p">=</i> <i class="f">RunInput</i><i class="p">(</i><i class="m">30</i><i class="p">*</i>time<i class="p">.</i>Second<i class="p">,</i> <i class="k">nil</i><i class="p">,</i> online<i class="p">...</i><i class="p">)</i><i class="p">;</i> err <i class="p">==</i> <i class="k">nil</i> <i class="p">{</i>
+			<i class="k">return</i> <i class="k">nil</i>
+		<i class="p">}</i>
+	<i class="p">}</i>
+	<i class="k">return</i> fmt<i class="p">.</i><i class="f">Errorf</i><i class="p">(</i><i class="s">"%s didn't start: %w"</i><i class="p">,</i> name<i class="p">,</i> err<i class="p">)</i>
+<i class="p">}</i>
+
+<i class="k">func</i> <i class="p">(</i>m MyTool<i class="p">)</i> <i class="f">Argv</i><i class="p">(</i>name <i class="n">string</i><i class="p">,</i> as As<i class="p">,</i> command <i class="p">...</i><i class="n">string</i><i class="p">)</i> <i class="p">[</i><i class="p">]</i><i class="n">string</i> <i class="p">{</i>
+	argv <i class="p">:=</i> <i class="p">[</i><i class="p">]</i><i class="n">string</i><i class="p">{</i><i class="f">where</i><i class="p">(</i><i class="s">"mytool"</i><i class="p">)</i><i class="p">,</i> <i class="s">"exec"</i><i class="p">,</i> name<i class="p">}</i>
+	<i class="k">if</i> as<i class="p">.</i>TTY <i class="p">{</i>
+		argv <i class="p">=</i> <i class="n">append</i><i class="p">(</i>argv<i class="p">,</i> <i class="s">"--tty"</i><i class="p">)</i>
+	<i class="p">}</i>
+	<i class="k">if</i> as<i class="p">.</i>Root <i class="p">{</i>
+		argv <i class="p">=</i> <i class="n">append</i><i class="p">(</i>argv<i class="p">,</i> <i class="s">"--user"</i><i class="p">,</i> <i class="s">"root"</i><i class="p">,</i> <i class="s">"--cwd"</i><i class="p">,</i> <i class="s">"/"</i><i class="p">)</i>
+	<i class="p">}</i> <i class="k">else</i> <i class="p">{</i>
+		argv <i class="p">=</i> <i class="n">append</i><i class="p">(</i>argv<i class="p">,</i> <i class="s">"--user"</i><i class="p">,</i> m<i class="p">.</i>User<i class="p">.</i>Name<i class="p">,</i> <i class="s">"--cwd"</i><i class="p">,</i> m<i class="p">.</i>User<i class="p">.</i><i class="f">Home</i><i class="p">(</i><i class="p">)</i><i class="p">)</i>
+	<i class="p">}</i>
+	<i class="k">return</i> <i class="n">append</i><i class="p">(</i><i class="n">append</i><i class="p">(</i>argv<i class="p">,</i> <i class="s">"--"</i><i class="p">)</i><i class="p">,</i> command<i class="p">...</i><i class="p">)</i>
+<i class="p">}</i>
+
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">Limit</i><i class="p">(</i>name <i class="n">string</i><i class="p">,</i> cores <i class="n">float64</i><i class="p">,</i> mib <i class="n">int</i><i class="p">)</i> <i class="n">error</i> <i class="p">{</i>
+	memory <i class="p">:=</i> <i class="s">"none"</i>
+	<i class="k">if</i> mib <i class="p">&gt;</i> <i class="m">0</i> <i class="p">{</i>
+		memory <i class="p">=</i> fmt<i class="p">.</i><i class="f">Sprintf</i><i class="p">(</i><i class="s">"%dM"</i><i class="p">,</i> mib<i class="p">)</i>
+	<i class="p">}</i>
+	<i class="k">return</i> <i class="f">run</i><i class="p">(</i><i class="s">"mytool"</i><i class="p">,</i> <i class="s">"limit"</i><i class="p">,</i> name<i class="p">,</i> fmt<i class="p">.</i><i class="f">Sprintf</i><i class="p">(</i><i class="s">"--cpu=%.2f"</i><i class="p">,</i> cores<i class="p">)</i><i class="p">,</i> <i class="s">"--memory="</i><i class="p">+</i>memory<i class="p">)</i>
+<i class="p">}</i>
+
+<i class="c">// Pool answers with what the orbs may share. This one has no size of its own to change.</i>
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">Pool</i><i class="p">(</i>cores<i class="p">,</i> mib <i class="n">int</i><i class="p">)</i> <i class="p">(</i><i class="n">int</i><i class="p">,</i> <i class="n">int</i><i class="p">,</i> <i class="n">error</i><i class="p">)</i> <i class="p">{</i>
+	<i class="k">if</i> cores <i class="p">==</i> <i class="m">0</i> <i class="p">{</i>
+		cores <i class="p">=</i> <i class="n">max</i><i class="p">(</i><i class="m">1</i><i class="p">,</i> runtime<i class="p">.</i><i class="f">NumCPU</i><i class="p">(</i><i class="p">)</i><i class="p">-</i><i class="m">1</i><i class="p">)</i>
+	<i class="p">}</i>
+	<i class="k">if</i> mib <i class="p">==</i> <i class="m">0</i> <i class="p">{</i>
+		mib <i class="p">=</i> <i class="m">8192</i>
+	<i class="p">}</i>
+	<i class="k">return</i> cores<i class="p">,</i> mib<i class="p">,</i> <i class="k">nil</i>
+<i class="p">}</i>
+
+<i class="k">func</i> <i class="p">(</i>MyTool<i class="p">)</i> <i class="f">Share</i><i class="p">(</i>name <i class="n">string</i><i class="p">,</i> folders <i class="p">[</i><i class="p">]</i>Folder<i class="p">)</i> <i class="n">error</i> <i class="p">{</i>
+	<i class="k">if</i> err <i class="p">:=</i> <i class="f">run</i><i class="p">(</i><i class="s">"mytool"</i><i class="p">,</i> <i class="s">"unshare"</i><i class="p">,</i> name<i class="p">,</i> <i class="s">"--all"</i><i class="p">)</i><i class="p">;</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+		<i class="k">return</i> err
+	<i class="p">}</i>
+	<i class="k">for</i> _<i class="p">,</i> f <i class="p">:=</i> <i class="k">range</i> folders <i class="p">{</i>
+		<i class="k">if</i> err <i class="p">:=</i> <i class="f">run</i><i class="p">(</i><i class="s">"mytool"</i><i class="p">,</i> <i class="s">"share"</i><i class="p">,</i> name<i class="p">,</i> f<i class="p">.</i>Source<i class="p">,</i> f<i class="p">.</i>Target<i class="p">)</i><i class="p">;</i> err <i class="p">!=</i> <i class="k">nil</i> <i class="p">{</i>
+			<i class="k">return</i> err
+		<i class="p">}</i>
+	<i class="p">}</i>
+	<i class="k">return</i> <i class="k">nil</i>
+<i class="p">}</i></code></pre></figure>
+<p>Real ones: <code class="whole">driver/incus.go</code>, where the limits make the pool, and <code class="whole">driver/orbstack.go</code>, where the pool is a virtual machine with a size of its own.</p>
 </div></section>
 <section class="part"><h3 id="interface"><a href="#interface">The interface</a></h3><div>
 <figure class="snippet"><figcaption class="file">driver/driver.go</figcaption><pre><code><i class="k">type</i> Machine <i class="k">struct</i> <i class="p">{</i>
@@ -3049,13 +3175,35 @@ orbs<i class="p">.</i><i class="f">on</i><i class="p">(</i><i class="s">"</i><i 
 </div></section>
 <section class="part"><h3 id="expects"><a href="#expects">What it must do</a></h3><div>
 <ul>
-<li><code class="whole">Up</code> is asked every few seconds, so it must be quick.</li>
-<li><code class="whole">Machines</code> lists all machines, not only orbs. The daemon picks those that start with <code class="whole">orb-</code>.</li>
-<li><code class="whole">Start</code> returns when commands can run in the machine and it is on the network.</li>
-<li>The command of <code class="whole">Argv</code> must pass input and output through unchanged, unless <code class="whole">TTY</code> is set: the daemon sends archives that way. Without <code class="whole">Root</code> it starts in the user’s home.</li>
-<li>After <code class="whole">Clone</code>, the daemon gives the copy its own machine ID, SSH host keys and Tailscale state.</li>
-<li>To share the pool, the daemon reads <code class="whole">/sys/fs/cgroup</code> in each machine. It must be the machine’s own cgroup v2.</li>
+<li><strong>Looking:</strong> <code class="whole">Up</code> is asked every few seconds, so it must be quick, and it must not start anything. The daemon keeps its answer and that of <code class="whole">Machines</code> for a second, so you need no cache.</li>
+<li><strong>Machines:</strong> <code class="whole">Machines</code> lists all, not only orbs. The daemon picks those that start with <code class="whole">orb-</code>. <code class="whole">ID</code> must stay the same when a machine is renamed, and never be used again: a delete goes by it.</li>
+<li><strong>Base:</strong> <code class="whole">CreateBase</code> makes a plain NixOS that runs and is on the network. The daemon then runs <code class="whole">nixos-rebuild</code> in it.</li>
+<li><strong>Copies:</strong> <code class="whole">Clone</code> gets a stopped machine and leaves a stopped copy. The daemon gives the copy its own machine ID, SSH host keys and Tailscale state.</li>
+<li><strong>Starting:</strong> <code class="whole">Start</code> returns when commands can run in the machine and it is on the network.</li>
+<li><strong>Commands:</strong> what <code class="whole">Argv</code> answers must pass input, output and the exit status through unchanged, unless <code class="whole">TTY</code> is set: the daemon sends archives that way. Without <code class="whole">Root</code> it runs as the user, with all of their groups, and starts in their home. Name the tool by its full path (<code class="whole">where</code>), because clients run this command too, for <code class="whole">orbs shell</code>.</li>
+<li><strong>Limits:</strong> <code class="whole">Limit</code> works on a running machine, every few seconds. If your tool only takes whole cores, answer true to <code class="whole">WholeCores</code>.</li>
+<li><strong>Usage:</strong> the daemon reads <code class="whole">/sys/fs/cgroup</code> in each machine. It must be the machine’s own cgroup v2.</li>
+<li><strong>Pool:</strong> <code class="whole">Pool</code> gets the settings <code class="whole">cpu</code> and <code class="whole">memory</code>, where 0 is up to you, and answers with what there is. If a new size needs a restart of your tool, add the method <code class="whole">Resize</code>, which says how to do that.</li>
+<li><strong>Folders:</strong> <code class="whole">Share</code> replaces the folders that a stopped machine had. In the machine, the files of the host’s user must belong to the machine’s user.</li>
 </ul>
+<p>Limiting SSH between orbs needs nothing from you: <code class="whole">driver.SSH(d, name)</code> works with every driver, through <code class="whole">Argv</code>.</p>
+</div></section>
+<section class="part"><h3 id="driver-test"><a href="#driver-test">Try it</a></h3><div>
+<p>Set the driver, and start the daemon of your copy in place of the one that runs. <code class="whole">orbs rm -f</code> deletes for real, so use a computer without orbs that you need.</p>
+<figure class="snippet"><figcaption class="file">~/.config/orbs/config.toml</figcaption><pre><code><i class="a">driver</i> <i class="p">=</i> <i class="s">"</i><i class="s">mytool</i><i class="s">"</i>
+<i class="a">flake</i> <i class="p">=</i> <i class="s">"</i><i class="s">path:/home/you/orbchestra</i><i class="s">"</i>    <i class="c"># your copy, with the configuration for mytool</i></code></pre></figure>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">go</i> vet ./... <i class="p">&amp;&amp;</i> <i class="f">go</i> test ./...</span>
+<span class="in"><i class="f">go</i> run . system serve</span></code></pre></figure>
+<p>Then, in another terminal, each of these uses another part of the driver:</p>
+<figure class="snippet"><figcaption>Shell</figcaption><pre><code><span class="in"><i class="f">go</i> run . create one                     <i class="c"># CreateBase, Clone, Start</i></span>
+<span class="in"><i class="f">go</i> run . exec one id                    <i class="c"># Argv: the user and the groups</i></span>
+<span class="in"><i class="f">echo</i> hello <i class="p">|</i> <i class="f">go</i> run . exec one cat      <i class="c"># Argv: input and output, unchanged</i></span>
+<span class="in"><i class="f">go</i> run . shell one                      <i class="c"># Argv with a terminal</i></span>
+<span class="in"><i class="f">go</i> run . cp README.md one:              <i class="c"># an archive, through Argv</i></span>
+<span class="in"><i class="f">go</i> run . stats                          <i class="c"># Limit and Pool</i></span>
+<span class="in"><i class="f">go</i> run . rename one two                 <i class="c"># Rename</i></span>
+<span class="in"><i class="f">go</i> run . restart two                    <i class="c"># Stop and Start</i></span>
+<span class="in"><i class="f">go</i> run . rm <i class="a">-f</i> two                      <i class="c"># Delete</i></span></code></pre></figure>
 </div></section>
 </div></section>
 

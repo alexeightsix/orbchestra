@@ -1044,26 +1044,174 @@ ssh you@HOST orbs ls</code></pre></li>
 </dl>
 </div></section>
 <section class="part"><h3 id="write"><a href="#write">Write one</a></h3><div>
+<p>A driver is one Go type. It starts, copies and deletes machines with a tool that is on the host. All the rest is the daemon’s: names, the pool, logins, coding sessions, the API. What you need is a tool that can:</p>
+<ul>
+<li>run NixOS with systemd, in a container or a virtual machine;</li>
+<li>copy a stopped machine, best without copying its disk;</li>
+<li>run a command in a machine from the host, as root and as a user, with and without a terminal;</li>
+<li>change the cores and memory of a machine while it runs.</li>
+</ul>
+<p>The steps, for a tool called <code>mytool</code>:</p>
 <ol>
-<li>Add a type in <code>driver/</code> with the methods of <code>Driver</code>.</li>
-<li>Add it to <code>Drivers</code> in <code>driver/driver.go</code>. That order is used when the config names no driver.</li>
-<li>Add its table to <code>Config</code> in <code>runtime/config.go</code>, with a default <code>machine</code>, and return it from <code>For</code>.</li>
-<li>Add a NixOS module like <code>nix/incus.nix</code>, which imports <code>nix/machine.nix</code>, and a configuration in <code>flake.nix</code>.</li>
+<li>Add the type in <code>driver/mytool.go</code>. <a href="#driver-code">Below</a> is one to start from.</li>
+<li>Add it to <code>Drivers</code> in <code>driver/driver.go</code>. If the config names no driver, the first one that is installed is used:
+<pre data-lang="go" data-name="driver/driver.go"><code>{"mytool", func(u User) Driver { return MyTool{u} }},</code></pre></li>
+<li>Give it its settings in <code>runtime/config.go</code>, in three places: a field in <code>Config</code>, a default <code>machine</code> in <code>defaults</code>, and a case in <code>For</code>. Its table in <code>config.toml</code> is then <code>[mytool]</code>.
+<pre data-lang="go" data-name="runtime/config.go"><code>Mytool Host                                             // in Config
+Mytool: Host{Machine: "mytool", Share: []string{}},     // in defaults
+if driver == "mytool" { return c.Mytool }               // in For</code></pre></li>
+<li>Describe its machine in <code>nix/mytool.nix</code>. Import <code>nix/machine.nix</code>, which makes any NixOS an orb, and add what your tool needs, mostly the network. <code>nix/incus.nix</code> is a short example.</li>
+<li>Add both to <code>flake.nix</code>: the module to <code>nixosModules</code>, for people with a flake of their own, and a configuration with the name from step 3 to <code>nixosConfigurations</code>:
+<pre data-lang="nix" data-name="flake.nix"><code>nixosModules.mytool = ./nix/mytool.nix;
+nixosConfigurations.mytool = machine "x86_64-linux" ./nix/mytool.nix;</code></pre></li>
+<li><a href="#driver-test">Try it</a>. The API, the command and the Rex plugin need no change.</li>
 </ol>
-<p>The API and the clients need no change.</p>
+</div></section>
+<section class="part"><h3 id="driver-code"><a href="#driver-code">One to start from</a></h3><div>
+<p>The commands of <code>mytool</code> are made up. Put those of your tool in their place. <code>run</code>, <code>Run</code> and <code>RunInput</code> are in the package: they run a command, and answer with an error that says why it failed.</p>
+<pre data-lang="go" data-name="driver/mytool.go"><code>package driver
+
+import (
+	"encoding/json"
+	"fmt"
+	"runtime"
+	"time"
+)
+
+type MyTool struct{ User User }
+
+func (MyTool) Name() string         { return "mytool" }
+func (MyTool) Installed() bool      { return installed("mytool") }
+func (MyTool) RenamesRunning() bool { return false }
+func (MyTool) WholeCores() bool     { return false }
+
+func (MyTool) Up() bool {
+	_, err := RunInput(10*time.Second, nil, "mytool", "status")
+	return err == nil
+}
+
+func (MyTool) Machines() ([]Machine, error) {
+	out, err := RunInput(time.Minute, nil, "mytool", "list", "--json")
+	if err != nil {
+		return nil, err
+	}
+	var found []struct{ UUID, Name, State string }
+	if err := json.Unmarshal([]byte(out), &amp;found); err != nil {
+		return nil, err
+	}
+	var machines []Machine
+	for _, m := range found {
+		machines = append(machines, Machine{ID: m.UUID, Name: m.Name, Running: m.State == "running"})
+	}
+	return machines, nil
+}
+
+func (m MyTool) CreateBase(name string) error {
+	if err := run("mytool", "create", "nixos", name); err != nil {
+		return err
+	}
+	return m.Start(name)
+}
+
+func (MyTool) Clone(source, name string) error { return run("mytool", "copy", source, name) }
+func (MyTool) Stop(name string) error          { return run("mytool", "stop", name) }
+func (MyTool) Delete(name string) error        { return run("mytool", "delete", "--force", name) }
+func (MyTool) Rename(old, new string) error    { return run("mytool", "rename", old, new) }
+
+// Start returns when the machine is on the network.
+func (m MyTool) Start(name string) error {
+	if err := run("mytool", "start", name); err != nil {
+		return err
+	}
+	online := m.Argv(name, As{Root: true}, "systemctl", "start", "network-online.target")
+	var err error
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		if _, err = RunInput(30*time.Second, nil, online...); err == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s didn't start: %w", name, err)
+}
+
+func (m MyTool) Argv(name string, as As, command ...string) []string {
+	argv := []string{where("mytool"), "exec", name}
+	if as.TTY {
+		argv = append(argv, "--tty")
+	}
+	if as.Root {
+		argv = append(argv, "--user", "root", "--cwd", "/")
+	} else {
+		argv = append(argv, "--user", m.User.Name, "--cwd", m.User.Home())
+	}
+	return append(append(argv, "--"), command...)
+}
+
+func (MyTool) Limit(name string, cores float64, mib int) error {
+	memory := "none"
+	if mib > 0 {
+		memory = fmt.Sprintf("%dM", mib)
+	}
+	return run("mytool", "limit", name, fmt.Sprintf("--cpu=%.2f", cores), "--memory="+memory)
+}
+
+// Pool answers with what the orbs may share. This one has no size of its own to change.
+func (MyTool) Pool(cores, mib int) (int, int, error) {
+	if cores == 0 {
+		cores = max(1, runtime.NumCPU()-1)
+	}
+	if mib == 0 {
+		mib = 8192
+	}
+	return cores, mib, nil
+}
+
+func (MyTool) Share(name string, folders []Folder) error {
+	if err := run("mytool", "unshare", name, "--all"); err != nil {
+		return err
+	}
+	for _, f := range folders {
+		if err := run("mytool", "share", name, f.Source, f.Target); err != nil {
+			return err
+		}
+	}
+	return nil
+}</code></pre>
+<p>Real ones: <code>driver/incus.go</code>, where the limits make the pool, and <code>driver/orbstack.go</code>, where the pool is a virtual machine with a size of its own.</p>
 </div></section>
 <section class="part"><h3 id="interface"><a href="#interface">The interface</a></h3><div>
 <pre data-lang="go" data-name="driver/driver.go"><code>{{interface}}</code></pre>
 </div></section>
 <section class="part"><h3 id="expects"><a href="#expects">What it must do</a></h3><div>
 <ul>
-<li><code>Up</code> is asked every few seconds, so it must be quick.</li>
-<li><code>Machines</code> lists all machines, not only orbs. The daemon picks those that start with <code>orb-</code>.</li>
-<li><code>Start</code> returns when commands can run in the machine and it is on the network.</li>
-<li>The command of <code>Argv</code> must pass input and output through unchanged, unless <code>TTY</code> is set: the daemon sends archives that way. Without <code>Root</code> it starts in the user’s home.</li>
-<li>After <code>Clone</code>, the daemon gives the copy its own machine ID, SSH host keys and Tailscale state.</li>
-<li>To share the pool, the daemon reads <code>/sys/fs/cgroup</code> in each machine. It must be the machine’s own cgroup v2.</li>
+<li><strong>Looking:</strong> <code>Up</code> is asked every few seconds, so it must be quick, and it must not start anything. The daemon keeps its answer and that of <code>Machines</code> for a second, so you need no cache.</li>
+<li><strong>Machines:</strong> <code>Machines</code> lists all, not only orbs. The daemon picks those that start with <code>orb-</code>. <code>ID</code> must stay the same when a machine is renamed, and never be used again: a delete goes by it.</li>
+<li><strong>Base:</strong> <code>CreateBase</code> makes a plain NixOS that runs and is on the network. The daemon then runs <code>nixos-rebuild</code> in it.</li>
+<li><strong>Copies:</strong> <code>Clone</code> gets a stopped machine and leaves a stopped copy. The daemon gives the copy its own machine ID, SSH host keys and Tailscale state.</li>
+<li><strong>Starting:</strong> <code>Start</code> returns when commands can run in the machine and it is on the network.</li>
+<li><strong>Commands:</strong> what <code>Argv</code> answers must pass input, output and the exit status through unchanged, unless <code>TTY</code> is set: the daemon sends archives that way. Without <code>Root</code> it runs as the user, with all of their groups, and starts in their home. Name the tool by its full path (<code>where</code>), because clients run this command too, for <code>orbs shell</code>.</li>
+<li><strong>Limits:</strong> <code>Limit</code> works on a running machine, every few seconds. If your tool only takes whole cores, answer true to <code>WholeCores</code>.</li>
+<li><strong>Usage:</strong> the daemon reads <code>/sys/fs/cgroup</code> in each machine. It must be the machine’s own cgroup v2.</li>
+<li><strong>Pool:</strong> <code>Pool</code> gets the settings <code>cpu</code> and <code>memory</code>, where 0 is up to you, and answers with what there is. If a new size needs a restart of your tool, add the method <code>Resize</code>, which says how to do that.</li>
+<li><strong>Folders:</strong> <code>Share</code> replaces the folders that a stopped machine had. In the machine, the files of the host’s user must belong to the machine’s user.</li>
 </ul>
+<p>Limiting SSH between orbs needs nothing from you: <code>driver.SSH(d, name)</code> works with every driver, through <code>Argv</code>.</p>
+</div></section>
+<section class="part"><h3 id="driver-test"><a href="#driver-test">Try it</a></h3><div>
+<p>Set the driver, and start the daemon of your copy in place of the one that runs. <code>orbs rm -f</code> deletes for real, so use a computer without orbs that you need.</p>
+<pre data-lang="toml" data-name="~/.config/orbs/config.toml"><code>driver = "mytool"
+flake = "path:/home/you/orbchestra"    # your copy, with the configuration for mytool</code></pre>
+<pre data-lang="sh"><code>go vet ./... &amp;&amp; go test ./...
+go run . system serve</code></pre>
+<p>Then, in another terminal, each of these uses another part of the driver:</p>
+<pre data-lang="sh"><code>go run . create one                     # CreateBase, Clone, Start
+go run . exec one id                    # Argv: the user and the groups
+echo hello | go run . exec one cat      # Argv: input and output, unchanged
+go run . shell one                      # Argv with a terminal
+go run . cp README.md one:              # an archive, through Argv
+go run . stats                          # Limit and Pool
+go run . rename one two                 # Rename
+go run . restart two                    # Stop and Start
+go run . rm -f two                      # Delete</code></pre>
 </div></section>
 </div></section>
 

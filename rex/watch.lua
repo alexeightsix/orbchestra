@@ -3,6 +3,7 @@
 -- what ends it. Renaming a tab renames its orb, and the other way round.
 -- This is the only thing that opens the tabs, and it does one thing at a time, so there
 -- is never a second one. Run it once.
+-- A new tab that someone opens in the session, with + or a key, becomes a new orb.
 -- It also runs the hooks in orbs-hooks.lua, see hooks.lua.
 local orbs = "@orbs@"
 local session = "Orbs" -- also in orbs.lua and open
@@ -38,8 +39,18 @@ local function list()
   down = err
 end
 
+-- A plain shell, a few seconds old. The time is in the ID (UUIDv7), so a pane that is moved
+-- here, or that was here before this started, is never taken for a new one.
+local tried = {}
+local function is_new(b)
+  if b.label ~= "shell" or tried[b.block_id] then return false end
+  local ms = tonumber((b.block_id:gsub("^block:", ""):gsub("-", ""):sub(1, 12)), 16)
+  return ms ~= nil and math.abs(os.time() - ms / 1000) < 10
+end
+
 -- The session's ID, and its tabs by the orb they are for. The label of the pane says
 -- which one that is; the tab's own label is what someone may have changed.
+-- Last, the tabs that are to become an orb.
 local function look()
   local all = rex.call("session.list")
   if not all then rex.stop(1) end -- the server went away
@@ -48,15 +59,18 @@ local function look()
       -- Calls about a session only work once attached to it.
       local a, err = rex.session.attach{ session_id = s.session_id }
       if not a then return nil, nil, err end
-      local tabs = {}
+      local tabs, fresh = {}, {}
       for _, w in ipairs(a.view.windows or {}) do
         for _, layer in ipairs(w.layers or {}) do
           for _, b in ipairs(layer.blocks or {}) do
             tabs[b.label] = { window = w.window_id, label = w.label, block = b.block_id, orb = b.label }
+            if #w.layers == 1 and #layer.blocks == 1 and is_new(b) then
+              fresh[#fresh + 1] = { window = w.window_id, block = b.block_id }
+            end
           end
         end
       end
-      return s.session_id, tabs
+      return s.session_id, tabs, nil, fresh
     end
   end
   return nil, {}
@@ -85,6 +99,23 @@ local function relabel(id, tab, name)
   rex.call("session.set_window_label", { session_id = id, window_id = tab.window, label = name })
 end
 
+-- The shell in the tab becomes the orb's, so the tab stays where it is and in front.
+local function make(id, tab)
+  tried[tab.block] = true
+  local r, err = rex.exec({ orbs, "api", "POST", "/v1/orbs", "{}" }, { timeout = 25 })
+  if not (r and r.ok) then return log("orb for a new tab", err or r.stderr) end
+  local name = rex.json.decode(r.stdout).name
+  relabel(id, tab, name)
+  seen[name] = os.time()
+  local ok, why = rex.call("block.method", {
+    session_id = id,
+    block_id = tab.block,
+    method = "write",
+    args = { data = "\21 clear; exec '" .. here .. "tab' " .. name .. "\r" },
+  })
+  if not ok then log("tab for " .. name, why) end
+end
+
 local function rename(name, new)
   local body = rex.json.encode{ name = new }
   local r, err = rex.exec({ orbs, "api", "PATCH", "/v1/orbs/" .. name, body }, { timeout = 25 })
@@ -94,8 +125,12 @@ local function rename(name, new)
 end
 
 local function keep_tabs(found)
-  local id, tabs, err = look()
+  local id, tabs, err, fresh = look()
   if err then return log("session " .. session, err) end
+  if fresh and #fresh > 0 then
+    for _, tab in ipairs(fresh) do make(id, tab) end
+    return -- what was found is from before them
+  end
 
   local now, before = {}, names
   local function handle(o)

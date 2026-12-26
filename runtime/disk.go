@@ -65,7 +65,7 @@ func (r *Runtime) roomOnDisk() error {
 		return nil
 	}
 	// Not 409, which is about the name: makeNamed would try another.
-	return fail(507, "%s%s Delete one now with `orbs destroy NAME`, or raise the setting %s.disk.",
+	return fail(507, "%s%s Delete one now with `orbs rm --force NAME`, or raise the setting %s.disk.",
 		disk.Warning, r.nextToGo(), r.driver.Name())
 }
 

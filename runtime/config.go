@@ -31,6 +31,7 @@ type Config struct {
 	GCConfirm      string            `toml:"gc_confirm" about:"A command, run by sh with ORB set to the name, before a marked orb is deleted. Exit 0 deletes it; anything else keeps it and takes the mark away. It has 2 minutes. Empty: no one is asked."`
 	Names          Names
 	Log            Log
+	Telemetry      Telemetry
 	Orbstack       Host
 	Incus          Host
 }

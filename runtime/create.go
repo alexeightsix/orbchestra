@@ -62,6 +62,9 @@ rm -rf /var/lib/tailscale/* /etc/machine-id /etc/ssh/ssh_host_*; systemd-machine
 		return err
 	}
 	r.applyPrompt(name)
+	if err := r.applyTelemetry(name, config.Telemetry); err != nil { // WatchTelemetry tries again
+		note(name, "didn't get the telemetry setting: "+err.Error())
+	}
 	if m, _, err := r.find(name); err != nil {
 		return err
 	} else if err := r.keepPriority(m.ID, j.priority); err != nil {

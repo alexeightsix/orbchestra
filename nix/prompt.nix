@@ -21,7 +21,7 @@ let
     };
     codex = {
       # A string in JSON is one in TOML too.
-      write = "jq -Rrs '\"developer_instructions = \" + tojson'";
+      write = "{ jq -Rrs '\"developer_instructions = \" + tojson'; cat /run/orbs/telemetry/codex.toml 2>/dev/null || true; }"; # telemetry.nix
       etc."codex/config.toml".source = "${made}/codex";
     };
     opencode = {
@@ -102,6 +102,6 @@ in
       ++ lib.mapAttrsToList (_: provider: provider.etc) providers
     );
     # At boot, before anyone can log in, and at each switch.
-    system.activationScripts.orbs-prompt = "${lib.getExe command}";
+    system.activationScripts.orbs-prompt.text = "${lib.getExe command}";
   };
 }

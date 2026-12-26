@@ -591,6 +591,21 @@ orbs prompt unset                # back to the flake's</code></pre>
 <dt>Others</dt><dd>Nothing by themselves. Point them to <code>/etc/orbs/prompt.md</code>, which has the first two texts.</dd>
 </dl>
 </div></section>
+<section class="part"><h3 id="usage"><a href="#usage">What they use</a></h3><div>
+<p>The agents in all orbs can send their tokens, cost and models to one place: any receiver of OpenTelemetry, such as <a href="https://github.com/openlit/openlit">OpenLIT</a>. Orbs only connects them.</p>
+<pre data-lang="toml" data-name="~/.config/orbs/config.toml"><code>[telemetry]
+endpoint = "http://server:4318"   # OTLP over HTTP; empty: nothing is sent
+prompts = false                   # true sends what you write and what they answer too</code></pre>
+<p>It reaches orbs that run within seconds, and an agent uses it from its next start. Each orb must have the machine module of this version: <code>orbs rebuild NAME</code>.</p>
+<ul>
+<li>Everything has the labels <code>orb.name</code> and <code>orb.host</code>.</li>
+<li><strong>Claude Code</strong> sends metrics, events and traces, with cost and the repository. It is set up in its managed settings.</li>
+<li><strong>Codex</strong> sends the same, without cost, set up in <code>/etc/codex/config.toml</code>.</li>
+<li><strong>OpenCode</strong> sends traces with tokens and cost. A shell function sets it up, so <code>orbs exec NAME opencode</code>, which has no shell, sends nothing. Programs that OpenCode runs get the endpoint too.</li>
+<li>pi, Antigravity and Grok have nothing built in for this.</li>
+<li>An orb that is deleted while its agent works loses what was not sent yet: seconds, and up to a minute of Codex’s metrics. If the receiver is off, what is sent meanwhile is lost.</li>
+</ul>
+</div></section>
 <section class="part"><h3 id="resources"><a href="#resources">Cores and memory</a></h3><div>
 <p>An agent on the host can see and change what the orbs share:</p>
 <pre data-lang="sh"><code>orbs api GET /v1/pool               # size, limits, what is used and free
@@ -657,6 +672,7 @@ orbs config unset open</code></pre>
 <dt id="key-share"><a href="#key-share">share</a></dt><dd><a href="#shared">Shared folders</a>: folders of the host that are live in each orb, read-write. <code>"/here"</code> is at the same path in the orb, <code>"/here:/there"</code> at another one. A path on the host starts with <code>/</code> or <code>~/</code>; in the orb, <code>~</code> is the user’s home.<small>Default: none</small></dd>
 <dt id="key-names"><a href="#key-names">[names]</a></dt><dd>The name of an orb that is <a href="#generated">made without one</a>. <code>pattern</code> is text with <code>{adjective}</code>, <code>{noun}</code>, <code>{number}</code> (the lowest free one) and <code>{date}</code> (month and day). <code>adjectives</code> and <code>nouns</code> are lists of your own words.<small>Default: "{adjective}-{noun}", with words that are built in</small></dd>
 <dt id="key-log"><a href="#key-log">[log]</a></dt><dd>How much of the <a href="#who">API log</a> is kept: <code>size</code> is the megabytes in a file, <code>files</code> how many stay.<small>Default: 20 and 5</small></dd>
+<dt id="key-telemetry"><a href="#key-telemetry">[telemetry]</a></dt><dd>Where the agents in the orbs send <a href="#usage">what they use</a>: <code>endpoint</code> is an OpenTelemetry receiver, <code>prompts</code> sends the texts too.<small>Default: nothing is sent</small></dd>
 </dl>
 <p>The files of <code>copy</code> and the SSH keys go in when an orb is made and each time you open its shell. Copied files overwrite what is there. Nothing comes back to the host, and what you remove from the config stays in the orbs that have it. Read <a href="#copied">what copying means</a> before you copy a login.</p>
 <p>Opening a shell also sets the orb’s global git name and email to the host’s.</p>

@@ -457,6 +457,7 @@ func (r *Runtime) Serve() error {
 	debug.SetGCPercent(25)
 	go r.Share()
 	go r.WatchSSH()
+	go r.WatchTelemetry()
 	go r.Sweep()
 	go r.Collect()
 

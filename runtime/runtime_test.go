@@ -3,6 +3,7 @@ package runtime
 import (
 	"archive/tar"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"maps"
@@ -103,6 +104,17 @@ func TestDisk(t *testing.T) {
 		if !errors.As(err, &known) || known.Status != 507 || !strings.Contains(err.Error(), "orb-soon") {
 			t.Errorf("a new orb on a full disk: %v", err)
 		}
+	}
+}
+
+func TestTelemetryFor(t *testing.T) {
+	if got := telemetryFor(Telemetry{Prompts: true}, "orb-x"); got != "" {
+		t.Errorf("without an endpoint: %s", got)
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(telemetryFor(Telemetry{Endpoint: "http://server:4318/"}, "orb-x")), &got); err != nil ||
+		got["endpoint"] != "http://server:4318" || got["prompts"] != false || got["orb"] != "orb-x" || got["host"] == "" {
+		t.Errorf("got %v, %v", got, err)
 	}
 }
 
@@ -348,6 +360,9 @@ func TestSetSetting(t *testing.T) {
 		{"copy.~/a", `null`, "\"~/a\" = \"a\"\n", ""},
 		{"orbstack.cpu", `"many"`, "", ""}, // these are refused
 		{"orbstack.memory", `8`, "", ""},
+		{"telemetry.endpoint", `"http://a.b:1/x"`, "\"a\"\n", "\"a\"\n\n[telemetry]\nendpoint = \"http://a.b:1/x\"\n"},
+		{"telemetry.endpoint", `"server:4318"`, "", ""},
+		{"telemetry.endpoint", `"http://a'b"`, "", ""}, // it goes into a shell and a TOML file
 		{"flake", `"-x"`, "", ""},
 		{"nope", `1`, "", ""},
 		{"authorized_keys", `["y"]`, "", ""},

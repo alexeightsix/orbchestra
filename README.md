@@ -113,6 +113,7 @@ The rest is in the [documentation](https://alexeightsix.github.io/orbchestra/):
 **Pool**
 - CPU and memory limits divided again every 5 seconds, by real use
 - Priorities, with an optional time limit
+- Disk limit: a warning from 80% on, a notification when full, and no new orbs until some are deleted
 - `busy_app`: fewer cores for orbs while a chosen host program runs
 - CPU, memory and load per orb and in total, live
 
@@ -139,6 +140,7 @@ The rest is in the [documentation](https://alexeightsix.github.io/orbchestra/):
 **Agents**
 - `orbs guide` teaches an agent to make and use orbs
 - Your own prompt for agents in orbs: for all, or for one agent
+- Tokens, cost and models of Claude Code, Codex and OpenCode to one OpenTelemetry receiver, such as OpenLIT; prompts stay out unless you turn them on
 
 **Rex plugin**
 - A tab per orb, synced both ways on rename

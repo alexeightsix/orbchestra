@@ -13,6 +13,7 @@ in
   imports = [
     "${modulesPath}/virtualisation/lxc-container.nix"
     ./prompt.nix
+    ./telemetry.nix
   ];
 
   options.orbs = {

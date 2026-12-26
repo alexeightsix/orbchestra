@@ -7,6 +7,22 @@ memory, and I wait.
 So I give each agent a machine of its own. I make it for one task, and destroy it when the task is done. I wrote a small
 tool for that, Orbchestra. Its machines are called orbs, and the command is `orbs`.
 
+## What it looks like in Rex
+
+I live in [Rex](https://www.superlogical.com/rex), a terminal with tabs and panes, so the orbs live there too. I open a new
+tab in the session called Orbs, and it becomes an orb with an agent in it. When the orb goes away, so does its tab. The first tab
+always shows what every orb uses, and the total:
+
+<img src="docs/images/rex-resources.png" width="730" alt="The Resources tab in Rex: the total CPU, memory and load, and a card with graphs for each orb">
+
+When I hover over a tab, I see the same numbers for that orb. From the command palette I can make an orb, go to one, move
+a coding session into one, or have one destroyed later. And
+[my own hooks](https://alexeightsix.github.io/orbchestra/#rexhooks) can run when something happens to an orb: give the agent
+its first task when the machine is ready, or play a sound when making it failed.
+[How to turn it on](https://alexeightsix.github.io/orbchestra/#rexinstall) is in the docs.
+
+Rex is optional. The same orbs are on one screen in any terminal, with the command `orbs`:
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ui-dark.png">
   <img src="docs/images/ui-light.png" width="730" alt="The orbs command: the pool and each orb, with its state, priority, cores and memory">
@@ -63,7 +79,7 @@ Read [Security](https://alexeightsix.github.io/orbchestra/#security) before you 
 
 It began as a shell script tied to one terminal. Now it is a daemon with an
 [HTTP API](https://alexeightsix.github.io/orbchestra/#api), and the command is only one of its clients. The
-[plugin for Rex](https://alexeightsix.github.io/orbchestra/#rex) gives each orb a tab, and shows what each one uses.
+Rex plugin is another.
 [An example](https://alexeightsix.github.io/orbchestra/#linear) watches Linear, and starts an agent for each ticket with
 the label `orb`. Agents can [make orbs themselves](https://alexeightsix.github.io/orbchestra/#agents), too.
 

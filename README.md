@@ -100,4 +100,57 @@ The rest is in the [documentation](https://alexeightsix.github.io/orbchestra/):
 [Tailscale](https://alexeightsix.github.io/orbchestra/#tailscale) and
 [hooks](https://alexeightsix.github.io/orbchestra/#rexhooks).
 
+## TL;DR: every feature
+
+**Machines**
+- Disposable NixOS containers, built from one flake or one NixOS module
+- Drivers: OrbStack (macOS), Incus (Linux), behind one Go interface
+- Copied from a prebuilt base; `rebuild` applies config changes to orbs that exist
+- create, run, start, stop, restart, rename, inspect, wait, prune, rm
+- Generated names, from your own pattern and words
+- A half-made orb is removed by itself; its log stays
+
+**Pool**
+- CPU and memory limits divided again every 5 seconds, by real use
+- Priorities, with an optional time limit
+- `busy_app`: fewer cores for orbs while a chosen host program runs
+- CPU, memory and load per orb and in total, live
+
+**Coding sessions**
+- Move or clone one between host, orbs and other hosts: conversation, Git history, branch, uncommitted changes
+- Claude Code, and Codex in part; files checked by SHA-256
+- Shells survive a closed terminal; `open` starts your agent in a new one
+
+**Cleanup**
+- `gc`: delete after a set time, or keep after all
+- Waits until the orb's terminals are idle; an optional command can veto
+
+**Files and access**
+- Shared folders, live and read-write; files copied into each orb's home
+- `orbs ssh` through the driver, with no open port; `orbs cp`
+- SSH between orbs off by default, enforced in each orb with iptables; allowlist for your other machines
+- Optional Tailscale: each orb joins your tailnet, by itself with a key
+
+**API**
+- Go daemon, HTTP over a unix socket, OpenAPI document for generating clients
+- `exec` with captured stdout, stderr and exit code
+- Log of every change: who, what, which orb, how long, how it ended
+
+**Agents**
+- `orbs guide` teaches an agent to make and use orbs
+- Your own prompt for agents in orbs: for all, or for one agent
+
+**Rex plugin**
+- A tab per orb, synced both ways on rename
+- Resources tab with graphs; usage when you hover over a tab
+- Palette actions, notifications, and Lua hooks for 12 events
+- `dev.orbs.orbs` block: the API as methods, for agents
+
+**Interface and setup**
+- Full-screen terminal UI; Docker-like CLI; completion for zsh, bash and fish
+- Setup script with dry run, update and uninstall; nix-darwin and NixOS modules
+
+**Not there yet**
+- Permissions per orb, a web dashboard, an MCP server: [planned for v2](V2.md)
+
 MIT license.
